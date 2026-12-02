@@ -1,0 +1,30 @@
+model MST_GBL_Event {
+  id              String                       @id @default(uuid())
+  documentTypeId  String
+  documentType    MST_GBL_GeneralCode          @relation("DocType", fields: [documentTypeId], references: [id])
+  eventNameId     String
+  eventName       MST_GBL_GeneralCode          @relation("EventName", fields: [eventNameId], references: [id])
+  questionnaireId String?
+  questionnaire   MST_CFG_QuestionaryConfig?   @relation(fields: [questionnaireId], references: [id])
+  eventCode       String
+  nameCode        String
+  description     String?
+  prerequisite    MST_GBL_Event_Prerequisite[] @relation("EventPrerequisites")
+  asPrerequisite  MST_GBL_Event_Prerequisite[] @relation("Prerequisite")
+  clientId        Int
+  companyId       String?
+  company         MST_ADM_Company?             @relation(fields: [companyId], references: [id])
+  createdBy       String
+  createdAt       DateTime                     @default(now())
+  createdById     String
+  createdByRole   String
+  updateAt        DateTime?
+  updateBy        String?
+  subEvents       MST_GBL_Sub_Event[]
+  tripEvents      OPS_PE_TRIP_Event[]
+  tripSubEvents   OPS_PE_TRIP_Sub_Event[]
+  vehicleEvents   OPS_FLT_Vehicle_Event[]
+
+  @@unique([clientId, eventNameId, documentTypeId])
+  @@schema("public")
+}

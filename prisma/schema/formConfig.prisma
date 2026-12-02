@@ -1,0 +1,24 @@
+model MST_CFG_FormConfig {
+  id            String    @id @default(uuid())
+  formName      String
+  key           String?
+  tabKey        String?
+  configType    String?
+  label         String?
+  visible       Boolean   @default(true)
+  condition     Json
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  createdAt     DateTime  @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean   @default(false)
+
+  @@unique([clientId, formName, key], name: "unique_client_formName_key")
+  @@unique([clientId, formName, tabKey], name: "unique_client_formName_tabKey")
+  @@schema("public")
+}

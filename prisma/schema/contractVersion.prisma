@@ -1,0 +1,52 @@
+model CNB_Contract_Version {
+  id                            String                        @id @default(uuid())
+  type                          ContractType
+  versionNo                     String
+  versionDate                   DateTime
+  viewUrl                       String?
+  contractId                    String
+  contract                      CNB_Contract_Header           @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  standardContract              Boolean                       @default(false)
+  contractName                  String
+  minimumChargeUom              String?
+  minimumCharge                 Float?
+  termsAndCondition             String[]                      @default([])
+  loadingCutOffTime             String?                       @db.VarChar(5) // "14:30"
+  arrivalForUnloadingCutOffTime String?                       @db.VarChar(5) // "14:30"
+  nameCode                      String
+  contractVersion               String
+  contractDescription           String?
+  customerProjectName           String?
+  rfpNumber                     String?
+  rfpDate                       DateTime?
+  categoryId                    String
+  category                      MST_GBL_GeneralCode           @relation(fields: [categoryId], references: [id])
+  contractStartDate             DateTime
+  contractEndDate               DateTime
+  isActive                      Boolean
+  vendorId                      String?
+  vendor                        MST_ACT_Vendor?               @relation(fields: [vendorId], references: [id])
+  customerId                    String?
+  billingPartyId                String?
+  billingParty                  MST_CC_BillingParty?          @relation(fields: [billingPartyId], references: [id])
+  companyId                     String
+  company                       MST_ADM_Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  clientId                      Int
+  createdByRole                 String
+  createdById                   String
+  createdBy                     String?
+  createdAt                     DateTime                      @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  contractCode                  String
+  customer                      MST_CC_Customer?              @relation(fields: [customerId], references: [id])
+  rateCharts                    CNB_Contract_Rate[]
+  ntRateCharts                  CNB_Contract_NT_Rate[]
+  liabilities                   CNB_Contract_Liability[]
+  attachments                   MST_GBL_Document[]
+  exception                     CNB_Contract_Exception_Time[]
+  fuelSurcharge                 CNB_Contract_FuelSurcharge[]
+  labourRates                   CNB_Contract_Labour_Rate[]
+
+  @@schema("public")
+}

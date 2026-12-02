@@ -1,0 +1,15 @@
+model MST_OPS_Job_Equipment {
+  id          String              @id @default(uuid())
+  jobId       String?
+  job         MST_OPS_Job?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobMasterId String?
+  jobMaster   MST_OPS_Job_Master? @relation(fields: [jobMasterId], references: [id], onDelete: Cascade)
+  equipmentId String
+  equipment   MST_INV_Item        @relation(fields: [equipmentId], references: [id])
+  locationId  String
+  location    MST_GBL_GeneralCode @relation(fields: [locationId], references: [id])
+  quantity    Int
+  remark      String?
+
+  @@schema("public")
+}

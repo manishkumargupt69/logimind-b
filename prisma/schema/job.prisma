@@ -1,0 +1,60 @@
+model MST_OPS_Job {
+  id                String                       @id @default(uuid())
+  jobLocation       Joblocation?
+  jobNameId         String
+  jobName           MST_OPS_Job_Master           @relation(fields: [jobNameId], references: [id])
+  purposeId         String
+  purpose           MST_GBL_GeneralCode          @relation("purpose", fields: [purposeId], references: [id])
+  timeDuration      Int
+  descriptions      String?
+  subServiceId      String
+  sequence          Int?
+  mandatory         Boolean                      @default(true)
+  jobType           JobType // e.g., transport , non transport
+  serviceId         String
+  service           MST_OPS_Service              @relation(fields: [serviceId], references: [id])
+  subService        MST_OPS_Sub_Service          @relation(fields: [subServiceId], references: [id])
+  isActive          Boolean                      @default(true)
+  resources         Boolean                      @default(false)
+  materials         Boolean                      @default(false)
+  equipments        Boolean                      @default(false)
+  instructions      Boolean                      @default(false)
+  clientId          Int
+  createdAt         DateTime                     @default(now())
+  updateAt          DateTime?
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  updateBy          String?
+  TaskMaster        MST_OPS_Activity[]
+  companyId         String?
+  company           MST_ADM_Company?             @relation(fields: [companyId], references: [id])
+  jobEquipment      MST_OPS_Job_Equipment[]
+  jobResources      MST_OPS_Job_Resource[]
+  materialIssues    MST_OPS_Job_Material_Issue[]
+  jobInstruction    MST_OPS_Job_Instruction[]
+  bookingServiceJob OM_BR_Service_Job[]
+  deletedBy         String?
+  deletedAt         DateTime?
+  deleted           Boolean                      @default(false)
+  bookingJob        OPS_BR_Job[]
+
+  @@unique([clientId, jobNameId, companyId, serviceId, subServiceId])
+  @@schema("public")
+}
+
+enum JobType {
+  TRANSPORT
+  NON_TRANSPORT
+
+  @@schema("public")
+}
+
+enum Joblocation {
+  Delivery
+  Pickup
+  Branch
+  Hub
+
+  @@schema("public")
+}

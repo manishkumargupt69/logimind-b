@@ -1,0 +1,15 @@
+model SU_ApiLog {
+  id           String  @id @default(uuid())
+  clientId     Int?
+  apiName      String
+  apiKey       String?
+  contextType  String?
+  requestBody  Json
+  responseBody Json?
+  status       String // SUCCESS | ERROR
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+
+  @@schema("public")
+}

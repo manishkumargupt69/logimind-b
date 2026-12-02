@@ -1,0 +1,182 @@
+model FLT_ORM_Header {
+  id                           String                      @id @default(uuid())
+  ormNumber                    String
+  ormDate                      DateTime
+  statusId                     String
+  status                       MST_GBL_GeneralCode         @relation("OrmStatus", fields: [statusId], references: [id])
+  submit                       Boolean                     @default(false)
+  vehicleId                    String
+  vehicle                      MST_FLT_Vehicle             @relation(fields: [vehicleId], references: [id])
+  tripSheetId                  String?
+  tripsheetNo                  String?
+  tripSheet                    FLT_TripSheet_Header?       @relation(fields: [tripSheetId], references: [id])
+  tripId                       String?
+  trip                         OPS_PE_TRIP_HEADER?         @relation(fields: [tripId], references: [id])
+  driverId                     String?
+  driverName                   String?
+  driver                       MST_FLT_Driver?             @relation(fields: [driverId], references: [id])
+  maintenanceSupervisorId      String
+  maintenanceSupervisorName    String
+  maintenanceSupervisor        MST_ADM_User                @relation("MaintenanceSupervisor", fields: [maintenanceSupervisorId], references: [id])
+  ormCreationDateTime          DateTime                    @default(now())
+  ormTypeId                    String
+  ormType                      MST_GBL_GeneralCode         @relation("OrmType", fields: [ormTypeId], references: [id])
+  workGroupId                  String
+  workGroup                    MST_INV_Item_Sub_Group      @relation(fields: [workGroupId], references: [id])
+  ormNatureId                  String
+  ormNature                    MST_GBL_GeneralCode         @relation("OrmNature", fields: [ormNatureId], references: [id])
+  nearestBranch                String?
+  ormPlace                     String
+  approxAmount                 Float
+  approvedAmount               Float?                      @default(0)
+  paidByDriver                 Boolean                     @default(false)
+  registeredVendor             Boolean                     @default(false)
+  vendorName                   String?
+  vendorAddress                String?
+  vendorContactNo              String?
+  vendorEmail                  String?
+  paidAmount                   Float?                      @default(0)
+  paidToVendorId               String?
+  paidToVendor                 MST_ACT_Vendor?             @relation(fields: [paidToVendorId], references: [id])
+  driverComments               String?
+  fleetSupervisorRemarks       String?
+  maintenanceSupervisorRemarks String?
+  verifiedDate                 DateTime?
+  verificationRemarks          String?
+  verifiedById                 String?
+  verifiedBy                   String?
+  createTripAdvanceForOrm      Boolean                     @default(false)
+  currentGPSLocation           String?
+  workItemId                   String?
+  workItem                     MST_INV_Item?               @relation(fields: [workItemId], references: [id])
+  gpsLocation                  String?
+  nearestCityId                String?
+  nearestCity                  MST_ADM_GEO_City?           @relation("OrmNearestCity", fields: [nearestCityId], references: [id])
+  attachments                  MST_GBL_Document[]
+  parts                        FLT_ORM_Part[]
+  ormSerials                   FLT_ORM_Part_Serial[]
+  approvals                    MA_WF_Approval[]
+  companyId                    String
+  company                      MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  branchId                     String?
+  branch                       MST_ADM_Branch?             @relation("OrmBranch", fields: [branchId], references: [id])
+  hubLocationId                String?
+  hubLocation                  MST_ADM_Branch?             @relation("OrmHubLocation", fields: [hubLocationId], references: [id])
+  ormLocationCityId            String?
+  ormLocationCity              MST_ADM_GEO_City?           @relation("OrmLocationCity", fields: [ormLocationCityId], references: [id])
+  fleetTrafficId               String?
+  fleetTraffic                 MST_FLT_Fleet_Traffic?      @relation(fields: [fleetTrafficId], references: [id])
+  remark                       String?
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String
+  createdAt                    DateTime                    @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  latitude                     Float?
+  longitude                    Float?
+  source                       String?
+  jobsheetOrmDetails           FLT_JobSheet_ORM_Details[]
+  materialRequests             INV_Material_Request[]
+  remarkHistories              FLT_ORM_Remark_History[]
+
+  @@unique([clientId, companyId, ormNumber])
+  @@index([clientId, companyId, ormDate])
+  @@index([vehicleId])
+  @@index([statusId])
+  @@index([ormTypeId])
+  @@index([workGroupId])
+  @@schema("public")
+}
+
+model FLT_ORM_Part {
+  id                     String                    @id @default(uuid())
+  ormId                  String
+  orm                    FLT_ORM_Header            @relation(fields: [ormId], references: [id], onDelete: Cascade)
+  lineNo                 Int?
+  itemGroupId            String
+  itemGroup              MST_INV_Item_Group        @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId         String
+  itemSubGroup           MST_INV_Item_Sub_Group    @relation(fields: [itemSubGroupId], references: [id])
+  itemId                 String
+  item                   MST_INV_Item              @relation(fields: [itemId], references: [id])
+  qty                    Float
+  oldPartsReturnRequired Boolean                   @default(false)
+  reqQty                 Float?                    @default(0)
+  availableQty           Float?                    @default(0)
+  issueQty               Float?                    @default(0)
+  cost                   Float?                    @default(0)
+  sourceType             String?
+  // From Store Fields
+  locationId             String?
+  location               MST_ADM_Branch?           @relation(fields: [locationId], references: [id])
+  storeId                String?
+  store                  MST_INV_Store?            @relation(fields: [storeId], references: [id])
+  inventoryStatusId      String?
+  inventoryStatus        MST_GBL_Inventory_Status? @relation(fields: [inventoryStatusId], references: [id])
+  stockStatusId          String?
+  stockStatus            MST_GBL_Stock_Status?     @relation(fields: [stockStatusId], references: [id])
+  inventoryTransactionId String?
+  inventoryTransaction   INV_TRX_Header?           @relation(fields: [inventoryTransactionId], references: [id])
+
+  // From Market Fields
+  vendorId               String?
+  vendor                 MST_ACT_Vendor?               @relation(fields: [vendorId], references: [id])
+  unitRate               Float?                        @default(0)
+  taxableAmount          Float?                        @default(0)
+  gstPercentage          Float?                        @default(0)
+  gstAmount              Float?                        @default(0)
+  totalAmount            Float?                        @default(0)
+  // Status & Completion Tracking
+  statusId               String?
+  status                 MST_GBL_GeneralCode?          @relation("OrmPartStatus", fields: [statusId], references: [id])
+  remarks                String?
+  ormPartSerials         FLT_ORM_Part_Serial[]
+  materialRequestDetails INV_Material_Request_Detail[]
+
+  @@unique([ormId, itemId, lineNo])
+  @@index([itemId])
+  @@index([storeId])
+  @@index([vendorId])
+  @@index([locationId])
+  @@index([inventoryTransactionId])
+  @@index([statusId])
+  @@schema("public")
+}
+
+model FLT_ORM_Part_Serial {
+  id        String         @id @default(uuid())
+  ormId     String
+  orm       FLT_ORM_Header @relation(fields: [ormId], references: [id], onDelete: Cascade)
+  ormPartId String
+  ormPart   FLT_ORM_Part   @relation(fields: [ormPartId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      MST_INV_Item   @relation(fields: [itemId], references: [id])
+  serialNo  String
+  createdAt DateTime       @default(now())
+
+  @@unique([ormPartId, serialNo])
+  @@index([ormId])
+  @@index([itemId])
+  @@schema("public")
+}
+
+model FLT_ORM_Remark_History {
+  id             String         @id @default(uuid())
+  ormId          String
+  orm            FLT_ORM_Header @relation(fields: [ormId], references: [id], onDelete: Cascade)
+  remark         String
+  previousRemark String?
+  attachments    MST_GBL_Document[]
+  createdById    String?
+  createdBy      String?
+  createdByRole  String?
+  createdAt      DateTime       @default(now())
+  clientId       Int
+  companyId      String
+  branchId       String?
+
+  @@index([ormId])
+  @@schema("public")
+}

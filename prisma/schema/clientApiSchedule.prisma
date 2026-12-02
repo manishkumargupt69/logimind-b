@@ -1,0 +1,39 @@
+model TRN_Client_API_Schedule {
+  id                String                    @id @default(uuid())
+  assignmentId      String
+  assignment        TRN_Client_API_Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  scheduleName      String                    @default("default")
+  scheduleType      ApiScheduleType           @default(CRON)
+  cronExpression    String?
+  intervalMinutes   Int?
+  timezone          String                    @default("Asia/Kolkata")
+  startAt           DateTime?
+  endAt             DateTime?
+  retryLimit        Int                       @default(0)
+  retryDelaySeconds Int                       @default(0)
+  isActive          Boolean                   @default(true)
+  lastRunAt         DateTime?
+  nextRunAt         DateTime?
+  lastStatus        ApiExecutionStatus?
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  createdAt         DateTime                  @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  executionLogs     TRN_API_Execution_Log[]
+
+  @@unique([assignmentId, scheduleName])
+  @@index([assignmentId, isActive])
+  @@index([scheduleType, isActive])
+  @@schema("public")
+}
+
+enum ApiScheduleType {
+  CRON
+  INTERVAL
+  MANUAL
+  WEBHOOK
+
+  @@schema("public")
+}

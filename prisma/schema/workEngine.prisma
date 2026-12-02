@@ -1,0 +1,26 @@
+model MST_CFG_Work_Engine {
+  id                String                        @id @default(uuid())
+  documentTypeId    String
+  documentType      MST_GBL_GeneralCode           @relation("documentType", fields: [documentTypeId], references: [id])
+  fromDate          DateTime
+  toDate            DateTime
+  autoApprovedAmt   Float?
+  valueBase         Boolean                       @default(true)
+  clientId          Int
+  createdById       String
+  createdByRole     String
+  createdBy         String
+  createdAt         DateTime                      @default(now())
+  updateAt          DateTime?
+  updateBy          String?
+  isDeleted         Boolean                       @default(false)
+  deletedAt         DateTime?
+  deletedBy         String?
+  WorkEngineHistory MST_CFG_Work_Engine_History[]
+  WorkEngineLevel   MST_CFG_Work_Engine_Level[]
+  approval          MA_WF_Approval[]
+  companyId         String
+  company           MST_ADM_Company               @relation(fields: [companyId], references: [id])
+
+  @@schema("public")
+}

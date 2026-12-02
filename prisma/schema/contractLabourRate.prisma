@@ -1,0 +1,19 @@
+model CNB_Contract_Labour_Rate {
+  id                  String                         @id @default(uuid())
+  contractId          String
+  contract            CNB_Contract_Header            @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  geoType             String
+  GeoName             String
+  deliveryZone        String?
+  workSubGroupId      String?
+  workSubGroup        MST_INV_Item_Sub_Group?        @relation(fields: [workSubGroupId], references: [id])
+  workItemId          String?
+  workItem            MST_INV_Item?                  @relation(fields: [workItemId], references: [id])
+  rate                Float?
+  startDate           DateTime
+  endDate             DateTime
+  versionId           String?
+  version             CNB_Contract_Version?          @relation(fields: [versionId], references: [id])
+
+  @@schema("public")
+}

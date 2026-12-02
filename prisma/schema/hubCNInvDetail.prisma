@@ -1,0 +1,18 @@
+model HUB_INV_CN_Detail {
+  id                   String                    @id @default(uuid())
+  hubCNInvId           String
+  hub_CNInv            HUB_INV_CN_Header         @relation(fields: [hubCNInvId], references: [id], onDelete: Cascade)
+  packageNumber        String
+  weight               Float
+  volume               Float
+  scan                 Boolean                   @default(false)
+  activityType         String // receipt, loading, damage, return, delivery
+  remarks              String?
+  damage               Boolean                   @default(false)
+  damageRemarks        String?
+  bayNumberId          String?
+  bayNumber            MST_HUB_BayMaster_Header? @relation(fields: [bayNumberId], references: [id])
+  movementTransactions HUB_INV_CN_Transaction[]  @relation("HubCNInvDetailMovementTransactions")
+
+  @@schema("public")
+}

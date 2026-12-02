@@ -1,0 +1,75 @@
+model MA_WF_Approval {
+  id                        String                @id @default(uuid())
+  documentTypeId            String
+  documentType              MST_GBL_GeneralCode   @relation("documentType", fields: [documentTypeId], references: [id])
+  departmentId              String
+  department                MST_GBL_Department    @relation(fields: [departmentId], references: [id])
+  role                      MA_WF_Approval_Role[]
+  amount                    Float
+  approvedAmount            Float?                @default(0)
+  level                     String
+  status                    String                @default("Pending")
+  clientId                  Int
+  branchId                  String?
+  createdByRole             String
+  createdById               String
+  createdBy                 String?
+  createdAt                 DateTime              @default(now())
+  updateBy                  String?
+  updateAt                  DateTime?
+  approvedBy                String?
+  approvedAt                DateTime?
+  approvedById              String?
+  rejectedBy                String?
+  rejectedAt                DateTime?
+  rejectedById              String?
+  documentName              String?
+  workEngineId              String?
+  workEngine                MST_CFG_Work_Engine?  @relation(fields: [workEngineId], references: [id])
+  prId                      String?
+  pr                        PRC_PR_Header?        @relation(fields: [prId], references: [id])
+  poId                      String?
+  po                        PRC_PO_Header?        @relation(fields: [poId], references: [id])
+  contractId                String?
+  contract                  CNB_Contract_Header?  @relation(fields: [contractId], references: [id])
+  vendorId                  String?
+  vendor                    MST_ACT_Vendor?       @relation(fields: [vendorId], references: [id])
+  gsrnId                    String?
+  gsrn                      PRC_GSRN_Header?      @relation(fields: [gsrnId], references: [id])
+  ormId                     String?
+  orm                       FLT_ORM_Header?       @relation(fields: [ormId], references: [id])
+  jobSheetId                String?
+  jobSheet                  FLT_JobSheet_Header?  @relation(fields: [jobSheetId], references: [id])
+  tripExpenseId             String?
+  tripExpense               FLT_Trip_Expense_Request? @relation(fields: [tripExpenseId], references: [id])
+  tripId                    String?
+  trip                      OPS_PE_TRIP_HEADER?      @relation(fields: [tripId], references: [id])
+  tripAdvanceRequestId      String?
+  tripAdvanceRequest        FLT_Trip_Advance_Request? @relation(fields: [tripAdvanceRequestId], references: [id])
+  repairOrderId             String?
+  repairOrder               MST_Repair_Order?     @relation(fields: [repairOrderId], references: [id])
+  gatePassId                String?
+  gatePass                  MST_Gate_Pass?       @relation(fields: [gatePassId], references: [id])
+  orderTyreId               String?
+  orderTyre                 FLT_Tyre_Order_Transaction?       @relation(fields: [orderTyreId], references: [id])
+  materialRequestId         String?
+  materialRequest           INV_Material_Request? @relation(fields: [materialRequestId], references: [id])
+  remarks                   String?
+
+  @@index([clientId, status, branchId, createdAt])
+  @@index([status, createdAt])
+  @@schema("public")
+}
+
+model MA_WF_Approval_Role {
+  id         String         @id @default(uuid())
+  approvalId String
+  approval   MA_WF_Approval @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  roleId     String
+  role       MST_GBL_Role   @relation(fields: [roleId], references: [id])
+  createdAt  DateTime       @default(now())
+
+  @@index([approvalId])
+  @@index([roleId, approvalId])
+  @@schema("public")
+}

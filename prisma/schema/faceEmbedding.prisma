@@ -1,0 +1,22 @@
+model MST_FACE_Embedding {
+  id         String                     @id @default(uuid())
+  clientId   Int // multi-client isolation
+  entityId   String // driverId ya vendorId ya userId
+  entityType ENTITY_TYPE // DRIVER | VENDOR | EMPLOYEE
+  userId     String? // optional, for auditing or future use
+  embedding  Unsupported("vector(512)")
+  isActive   Boolean                    @default(true)
+  createdAt  DateTime                   @default(now())
+  updatedAt  DateTime
+
+  @@index([clientId, entityType]) // ← YE KEY HAI
+  @@schema("public")
+}
+
+enum ENTITY_TYPE {
+  DRIVER
+  VENDOR
+  EMPLOYEE
+
+  @@schema("public")
+}

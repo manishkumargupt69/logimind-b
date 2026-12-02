@@ -1,0 +1,56 @@
+const authController = require('../auth/auth.controller');
+const notificationController = require('../modules/systemUtility/notification/notification.controller');
+const translationController = require('../modules/masterData/admin/translation/translation.controller');
+const eWayBillController = require('../modules/operation/ewayBill/ewayBill.controller');
+const publicController = require('../modules/public/public.controller');
+const changeAuditLogController = require('../modules/masterData/configuration/changeAuditLog/changeAuditLog.controller');
+const fileUploadController = require('../modules/upload/fileUpload/fileUpload.controller');
+const bulkUploadController = require('../modules/upload/bulkUpload/bulkUpload.controller');
+const approvalController = require('../modules/systemUtility/approval/approval.controller');
+const apiLogController = require('../log/apiLog/apiLog.controller');
+const gpsDataController = require('../thirdParty/gps/gpsData.controller');
+const apiModuleController = require('../modules/systemUtility/apiModule/apiModule.controller');
+const clientApiAssignmentController = require('../modules/systemUtility/clientApiAssignment/clientApiAssignment.controller');
+const clientApiConfigController = require('../modules/systemUtility/clientApiConfig/clientApiConfig.controller');
+const clientApiScheduleController = require('../modules/systemUtility/clientApiSchedule/clientApiSchedule.controller');
+const apiExecutionLogController = require('../log/apiExecutionLog/apiExecutionLog.controller');
+const faceController = require('../thirdParty/face/face.controller');
+const faceLogController = require('../log/faceLog/faceLog.controller');
+const aiController = require('../thirdParty/ai/ai.controller');
+const aiApiLogController = require('../log/aiApiLog/aiApiLog.controller');
+const gpsTrackingController = require('../thirdParty/gps/tracking/tracking.controller');
+const { authLimiter, uploadLimiter } = require('../shared/http/rateLimiter');
+const pushNotificationController = require('../jobs/notifications/pushNotification.controller');
+const aiDocumentTypeController = require('../thirdParty/aiDocument/SubDocumentType/aiDocumentType.controller');
+const aiDocumentSubTypeController = require('../thirdParty/aiDocument/aiDocumentSubType.controller');
+
+module.exports = (app) => {
+    app.get('/', (req, res) => {
+        res.send('Running on PostgresSQL');
+    });
+
+    app.use('/auth', authLimiter, authController);
+    app.use('/notification', notificationController);
+    app.use('/translation', translationController);
+    app.use('/eWayBill', eWayBillController);
+    app.use('/public', publicController);
+    app.use('/changeAudit', changeAuditLogController);
+    app.use('/fileupload', uploadLimiter, fileUploadController);
+    app.use('/bulkUpload', uploadLimiter, bulkUploadController);
+    app.use('/approval', approvalController);
+    app.use('/apiLog', apiLogController);
+    app.use('/gpsData', gpsDataController);
+    app.use('/apiModule', apiModuleController);
+    app.use('/clientApiAssignment', clientApiAssignmentController);
+    app.use('/clientApiConfig', clientApiConfigController);
+    app.use('/clientApiSchedule', clientApiScheduleController);
+    app.use('/apiExecutionLog', apiExecutionLogController);
+    app.use('/face', faceController);
+    app.use('/faceLog', faceLogController);
+    app.use('/ai', aiController);
+    app.use('/aiApiLog', aiApiLogController);
+    app.use('/tracking', gpsTrackingController);
+    app.use('/pushNotification', pushNotificationController);
+    app.use('/aiDocumentType', aiDocumentTypeController);
+    app.use('/aiDocumentSubType', aiDocumentSubTypeController);
+};

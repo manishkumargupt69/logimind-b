@@ -1,0 +1,20 @@
+model OPS_PE_Trip_Equipment_Header_Detail {
+  id                    String                       @id @default(uuid())
+  tripEquipmentId       String
+  tripEquipment         OPS_PE_Trip_Equipment_Header @relation(fields: [tripEquipmentId], references: [id], onDelete: Cascade)
+  selectedBidSupplierId String? // final selected vendor's bidSupplierId
+  selectedBidSupplier   OPS_BID_Supplier?            @relation(fields: [selectedBidSupplierId], references: [id])
+  equipmentId           String
+  equipment             MST_INV_Item                 @relation(fields: [equipmentId], references: [id])
+  description           String?
+  quantity              Int
+  askingPrice           Float?
+  location              String?
+  timeFrom              DateTime?
+  timeTo                DateTime?
+  createdAt             DateTime                     @default(now())
+  createdBy             String?
+  equipmentInfo         OPS_PE_Trip_Equipment_Info[]
+
+  @@schema("public")
+}

@@ -1,0 +1,23 @@
+model MST_FLT_Daily_Fuel_Rate {
+  id            String              @id @default(uuid())
+  Date          DateTime
+  fuelCompanyId String
+  fuelCompany   MST_ACT_Vendor      @relation(fields: [fuelCompanyId], references: [id])
+  cityId        String? // For Data Delete Optional
+  city          MST_ADM_GEO_City?   @relation(fields: [cityId], references: [id])
+  fuelTypeId    String
+  fuelType      MST_GBL_GeneralCode @relation(fields: [fuelTypeId], references: [id])
+  ratePerLitre  Float
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  updateBy      String?
+  createdAt     DateTime            @default(now())
+  updateAt      DateTime?
+  companyId     String?
+  company       MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+
+  @@unique([clientId, Date, cityId, fuelCompanyId, fuelTypeId])
+  @@schema("public")
+}

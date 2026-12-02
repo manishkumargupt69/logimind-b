@@ -1,0 +1,111 @@
+model MST_FLT_Driver {
+  id                          String                       @id @default(uuid())
+  name                        String
+  code                        String
+  nameCode                    String
+  licenseNumber               String
+  autoCodeGenerated           Boolean                      @default(true)
+  licenseTypeId               String?
+  licenseType                 MST_GBL_GeneralCode?         @relation("licenseType", fields: [licenseTypeId], references: [id])
+  licenseValidTill            DateTime?
+  dateOfBirth                 DateTime?
+  dateOfJoining               DateTime?
+  lastStatusDate              DateTime?
+  lastWorkingDay              DateTime?
+  fatherName                  String?
+  motherName                  String?
+  countryId                   String?
+  mobile                      String?
+  email                       String?
+  employmentTypeId            String?
+  employmentType              MST_GBL_GeneralCode?         @relation("employmentType", fields: [employmentTypeId], references: [id])
+  assignedVehicleId           String?
+  assignedVehicleNumber       String?
+  vehicleMaster               MST_FLT_Vehicle?             @relation(fields: [assignedVehicleId], references: [id])
+  photoUrl                    String?
+  faceRegistered              Boolean                      @default(false)
+  clientId                    Int
+  createdByRole               String
+  createdById                 String
+  createdBy                   String
+  updateBy                    String?
+  createdAt                   DateTime                     @default(now())
+  updateAt                    DateTime?
+  addressProofNo              String?
+  alternateContact1           String?
+  alternateContact2           String?
+  guarantorAddress            String?
+  guarantorName               String?
+  guarantorCode               String?
+  guarantorMobile             String?
+  guarantorVerificationStatus String?
+  guarantorVerificationLink   String?
+  guarantorVideoUrl           String?
+  guarantorApprovedAt         DateTime?
+  guarantorRejectedAt         DateTime?
+  guarantorRemarks            String?
+  licenseAddress              String?
+  licenseAuthority            String?
+  licenseIssueDate            DateTime?
+  licenseVerified             Boolean                      @default(false)
+  permAddressLine1            String?
+  permAddressLine2            String?
+  openingBalance              Float?                       @default(0)
+  permCityId                  String?
+  permCity                    MST_ADM_GEO_City?            @relation("PermCity", fields: [permCityId], references: [id])
+  permCountryId               String?
+  permCountry                 MST_ADM_GEO_Country?         @relation("PermCountry", fields: [permCountryId], references: [id])
+  permPincodeId               String?
+  permPincode                 MST_OPS_GEO_PostalCode_Area? @relation("PermPincode", fields: [permPincodeId], references: [id])
+  permStateId                 String?
+  permState                   MST_ADM_GEO_State?           @relation("PermState", fields: [permStateId], references: [id])
+  photoIdNo                   String?
+  statusId                    String
+  status                      MST_GBL_GeneralCode          @relation("driverStatus", fields: [statusId], references: [id])
+  tempAddressLine1            String?
+  tempAddressLine2            String?
+  tempCityId                  String?
+  companyId                   String
+  company                     MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  country                     MST_ADM_GEO_Country?         @relation("DriverCountry", fields: [countryId], references: [id])
+  tempCity                    MST_ADM_GEO_City?            @relation("TempCity", fields: [tempCityId], references: [id])
+  tempCountryId               String?
+  tempCountry                 MST_ADM_GEO_Country?         @relation("TempCountry", fields: [tempCountryId], references: [id])
+  tempPincodeId               String?
+  tempPincode                 MST_OPS_GEO_PostalCode_Area? @relation("TempPincode", fields: [tempPincodeId], references: [id])
+  tempStateId                 String?
+  tempState                   MST_ADM_GEO_State?           @relation("TempState", fields: [tempStateId], references: [id])
+  trip                        OPS_PE_TRIP_HEADER[]
+  tripSheet                   FLT_TripSheet_Header[]
+  ormHeaders                  FLT_ORM_Header[]
+  user                        MST_ADM_User[]
+  maritalStatusId             MaritalStatus?
+  religion                    String?
+  remarks                     String?
+  thumbImpressionUrl          String?
+  driverFaceImageUrl          String?
+  passportNumber              String?
+  accountLedgerId             String?
+  accountLedger               MST_ACT_AccountMaster?       @relation("DriverAccountLedger", fields: [accountLedgerId], references: [id])
+  payCardNumber               String?
+  jobSheetDriver              FLT_JobSheet_Header[]
+  tripAdvanceRequests         FLT_Trip_Advance_Request[]
+  tripExpenseRequests         FLT_Trip_Expense_Request[]
+  documents                   MST_GBL_Document[]
+  driverCounselling           FLT_Driver_Counselling[]
+  depsIncidents               OM_DEPS_Incident[]
+  tyreJobSheets               FLT_Tyre_JobSheet_Header[]
+  materialRequests            INV_Material_Request[]
+
+  @@unique([clientId, code])
+  @@schema("public")
+}
+
+enum MaritalStatus {
+  Single
+  Married
+  Divorced
+  Widowed
+
+  @@schema("public")
+}

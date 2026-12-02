@@ -1,0 +1,13 @@
+model HUB_INV_CN_FC_Detail {
+  id                     String               @id @default(uuid())
+  fcId                   String
+  hub_freighConsolidsate HUB_INV_CN_FC_Header @relation(fields: [fcId], references: [id])
+  inputType              String
+  ghuNumber              String               @map("inputNumber")
+  weight                 Float
+  volume                 Float
+  origin                 String
+  destination            String
+
+  @@schema("public")
+}

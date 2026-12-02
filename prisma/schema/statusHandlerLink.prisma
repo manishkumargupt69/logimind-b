@@ -1,0 +1,9 @@
+model MST_Status_Handler_Link {
+  id              String              @id @default(uuid())
+  statusHandlerId String
+  statusHandler   MST_Status_Handler  @relation(fields: [statusHandlerId], references: [id], onDelete: Cascade)
+  nextStatusId    String
+  nextStatus      MST_GBL_GeneralCode @relation(fields: [nextStatusId], references: [id])
+
+  @@schema("public")
+}

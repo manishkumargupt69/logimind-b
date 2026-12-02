@@ -1,0 +1,21 @@
+model OPS_PE_TRIP_Event {
+  id            String             @id @default(uuid())
+  tripId        String
+  eventId       String?
+  trip          OPS_PE_TRIP_HEADER @relation(fields: [tripId], references: [id])
+  event         MST_GBL_Event?     @relation(fields: [eventId], references: [id])
+  tripNumber    String
+  eventCode     String?
+  eventName     String
+  eventDate     DateTime
+  remark        String?
+  clientId      Int
+  createdBy     String
+  createdAt     DateTime           @default(now())
+  createdById   String
+  createdByRole String
+  VB_Trip_Track VB_Trip_Track[]
+
+  @@index([tripId, eventDate])
+  @@schema("public")
+}

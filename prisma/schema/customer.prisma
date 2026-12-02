@@ -1,0 +1,88 @@
+model MST_CC_Customer {
+  id                               String                                              @id @default(uuid())
+  name                             String
+  code                             String
+  nameCode                         String
+  autoCodeGenerated                Boolean                                             @default(true)
+  mobile                           String?
+  email                            String?
+  cin                              String?
+  grRequired                       Boolean                                             @default(false)
+  rateOnFirstGr                    Boolean                                             @default(false)
+  billingDateManual                Boolean                                             @default(false)
+  address1                         String
+  address2                         String?
+  cityId                           String? // For Data Delete Optional
+  stateId                          String?
+  postalCodeId                     String?
+  countryId                        String?
+  salesPersonId                    String?
+  accountManagerId                 String?
+  website                          String?
+  blacklisted                      Boolean                                             @default(false)
+  CIN                              String?
+  panNo                            String?
+  tanNo                            String?
+  clientVendorCode                 String?
+  clientVendorRating               Int?
+  customerApiKey                   String?
+  supplementaryBillWithoutMainBill Boolean?
+  contractRequired                 Boolean?                                            @default(false)
+  gstDetail                        MST_ADM_GstDetail[]
+  creditLimit                      Float?
+  clientId                         Int
+  createdByRole                    String
+  createdById                      String
+  createdBy                        String
+  createdAt                        DateTime                                            @default(now())
+  updateBy                         String?
+  updateAt                         DateTime?
+  LOBId                            String?
+  categoryId                       String
+  companyTypeId                    String
+  customerGroupId                  String?
+  customerGroup                    MST_CC_Customer_Group?                              @relation(fields: [customerGroupId], references: [id])
+  BillingParty                     MST_CC_BillingParty[]
+  BookingRequest                   OM_BR_Header[]
+  packingMaterialIssueAgainstJobs  OPS_INV_Packing_Material_Issue_Against_Job_Header[]
+  ConsignorConsignee               MST_OPS_Consignor_Consignee[]
+  companyId                        String
+  company                          MST_ADM_Company                                     @relation(fields: [companyId], references: [id])
+  LOB                              MST_GBL_GeneralCode?                                @relation("LOB", fields: [LOBId], references: [id])
+  accountManager                   MST_ADM_User?                                       @relation("AccountManager", fields: [accountManagerId], references: [id])
+  category                         MST_GBL_GeneralCode                                 @relation("Category", fields: [categoryId], references: [id])
+  city                             MST_ADM_GEO_City?                                   @relation(fields: [cityId], references: [id])
+  companyType                      MST_GBL_GeneralCode                                 @relation("CompanyType", fields: [companyTypeId], references: [id])
+  country                          MST_ADM_GEO_Country?                                @relation(fields: [countryId], references: [id])
+  postalCode                       MST_OPS_GEO_PostalCode_Area?                        @relation(fields: [postalCodeId], references: [id])
+  salesPerson                      MST_ADM_User?                                       @relation("SalesPerson", fields: [salesPersonId], references: [id])
+  state                            MST_ADM_GEO_State?                                  @relation(fields: [stateId], references: [id])
+  VehPreferredCustomer             MST_FLT_Vehicle_Customer[]
+  contacts                         MST_CC_Customer_Contact[]
+  customerContracts                CNB_Contract_Header[]
+  customerGHUmap                   MST_CC_Customer_Ghu_Map[]
+  GoodsConsignment                 OM_CN_Header[]
+  customerAddress                  MST_CC_Customer_Address[]
+  isCNSAddAllowed                  Boolean                                             @default(false)
+  version                          CNB_Contract_Version[]
+  userCustomer                     MST_ADM_User_Customer[]
+  shipPoints                       MST_OPS_ShipPoint[]
+  user                             MST_ADM_User[]
+  customerVendorVehMap             MST_ADM_Customer_Vendor_VehicleMapping[]
+  MST_OPS_Stationary               MST_OPS_Stationary[]
+  deletedBy                        String?
+  deletedAt                        DateTime?
+  deleted                          Boolean                                             @default(false)
+  orderBreakAllowed                Boolean                                             @default(false)
+  multiCNAllowed                   Boolean                                             @default(false)
+  CNBreakAllowed                   Boolean                                             @default(false)
+  trips                            OPS_PE_TRIP_HEADER[]
+  tripAdvanceRequests              FLT_Trip_Advance_Request[]
+  questionaryResponses             MST_CFG_QuestionaryResponse[]
+  depsCases                        OM_DEPS_Header[]
+  documents                        MST_GBL_Document[]
+
+  @@unique([clientId, code, deleted])
+  @@index([code])
+  @@schema("public")
+}

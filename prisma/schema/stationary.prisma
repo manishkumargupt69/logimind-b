@@ -1,0 +1,36 @@
+model MST_OPS_Stationary {
+  id                    String                    @id @default(uuid())
+  bookName              String
+  bookTypeId            String
+  bookForId             String
+  natureId              String
+  prefix                String
+  suffix                String?
+  startNumber           Int
+  endNumber             Int
+  padding               Int?                      @default(0)
+  startDate             DateTime
+  endDate               DateTime
+  statusId              String
+  branchId              String?
+  customerId            String?
+  customer              MST_CC_Customer?          @relation(fields: [customerId], references: [id])
+  clientId              Int
+  createdByRole         String
+  createdById           String
+  createdBy             String?
+  createdAt             DateTime                  @default(now())
+  updateBy              String?
+  updateAt              DateTime                  @updatedAt
+  bookFor               MST_GBL_GeneralCode       @relation("BookFor", fields: [bookForId], references: [id])
+  bookType              MST_GBL_GeneralCode       @relation("BookType", fields: [bookTypeId], references: [id])
+  branch                MST_ADM_Branch?           @relation(fields: [branchId], references: [id])
+  nature                MST_GBL_GeneralCode       @relation("Nature", fields: [natureId], references: [id])
+  status                MST_GBL_GeneralCode       @relation("BookStatus", fields: [statusId], references: [id])
+  leaves                MST_OPS_Stationary_Leaf[]
+  deletedBy             String?
+  deletedAt             DateTime?
+  deleted               Boolean                   @default(false)
+
+  @@schema("public")
+}

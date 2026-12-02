@@ -1,0 +1,52 @@
+model FLT_Trip_Expense_Request {
+  id               String                 @id @default(uuid())
+  expenseRequestNo String
+  expenseTypeId    String
+  expenseType      MST_GBL_GeneralCode    @relation("TripExpenseType", fields: [expenseTypeId], references: [id]) // e.g., Toll, Repair, Fuel
+  expenseDate      DateTime
+  vehicleId        String
+  vehicle          MST_FLT_Vehicle        @relation(fields: [vehicleId], references: [id])
+  vehicleNumber    String
+  tripId           String?
+  trip             OPS_PE_TRIP_HEADER?    @relation(fields: [tripId], references: [id])
+  tripNumber       String?
+  tripStatus       String?
+  driverId         String?
+  driver           MST_FLT_Driver?        @relation(fields: [driverId], references: [id])
+  driverCode       String?
+  driverName       String?
+  fleetTrafficId   String?
+  fleetTraffic     MST_FLT_Fleet_Traffic? @relation(fields: [fleetTrafficId], references: [id])
+  fleetTrafficName String?
+  segment          String?
+  expenseAmount    Float // What the driver claims they spent
+  approvedAmount   Float?                 @default(0)
+  remarks          String?
+  expenseStatus    String                 @default("Suspense") // Suspense, Unsettled, Settled
+  statusId         String?
+  status           MST_GBL_GeneralCode?   @relation("ExpenseStatus", fields: [statusId], references: [id])
+  approvalStatus       String                    @default("Pending") // Pending, Approved, Rejected
+  tripAdvanceRequestId String?
+  tripAdvanceRequest   FLT_Trip_Advance_Request? @relation(fields: [tripAdvanceRequestId], references: [id])
+  approvals            MA_WF_Approval[]
+  attachments          MST_GBL_Document[]
+  clientId             Int
+  companyId            String
+  company              MST_ADM_Company           @relation(fields: [companyId], references: [id])
+  branchId             String?
+  createdBy            String
+  createdById          String
+  createdByRole        String
+  createdAt            DateTime                  @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  submit               Boolean                   @default(false)
+
+  @@unique([clientId, companyId, expenseRequestNo])
+  @@index([clientId, companyId, vehicleId])
+  @@index([tripId])
+  @@index([tripAdvanceRequestId])
+  @@index([approvalStatus])
+  @@index([statusId])
+  @@schema("public")
+}

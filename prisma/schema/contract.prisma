@@ -1,0 +1,81 @@
+model CNB_Contract_Header {
+  id                            String                        @id @default(uuid())
+  type                          ContractType
+  buyType                       buyType?
+  buyCompanyId                  String?
+  buyCompany                    MST_ADM_Company?              @relation("buyCompany", fields: [buyCompanyId], references: [id])
+  standardContract              Boolean                       @default(false)
+  contractName                  String
+  nameCode                      String
+  contractVersion               String?
+  contractDescription           String?
+  customerProjectName           String?
+  rfpNumber                     String?
+  rfpDate                       DateTime?
+  statusId                      String?
+  status                        MST_GBL_GeneralCode?          @relation("status", fields: [statusId], references: [id])
+  submit                        Boolean                       @default(false)
+  categoryId                    String
+  category                      MST_GBL_GeneralCode           @relation("category", fields: [categoryId], references: [id])
+  contractStartDate             DateTime
+  contractEndDate               DateTime
+  renewalDate                   DateTime?
+  renewalIncrement              Float?
+  flatSlab                      Boolean                       @default(false)
+  progressiveSlab               Boolean                       @default(false)
+  minimumChargeUom              String?
+  minimumCharge                 Float?
+  termsAndCondition             String[]                      @default([])
+  loadingCutOffTime             String?                       @db.VarChar(5) // "14:30"
+  arrivalForUnloadingCutOffTime String?                       @db.VarChar(5) // "14:30"
+  isActive                      Boolean                       @default(true)
+  customerId                    String?
+  vendorId                      String?
+  vendor                        MST_ACT_Vendor?               @relation(fields: [vendorId], references: [id])
+  billingPartyId                String?
+  billingParty                  MST_CC_BillingParty?          @relation(fields: [billingPartyId], references: [id])
+  companyId                     String
+  company                       MST_ADM_Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  clientId                      Int
+  createdByRole                 String
+  createdById                   String
+  createdBy                     String?
+  createdAt                     DateTime                      @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  contractCode                  String
+  bookings                      OM_BR_Header[]
+  rateCharts                    CNB_Contract_Rate[]
+  ntRateCharts                  CNB_Contract_NT_Rate[]
+  versions                      CNB_Contract_Version[]
+  labourRates                   CNB_Contract_Labour_Rate[]
+  customer                      MST_CC_Customer?              @relation(fields: [customerId], references: [id])
+  attachments                   MST_GBL_Document[]
+  liabilities                   CNB_Contract_Liability[]
+  GoodsConsignment              OM_CN_Header[]
+  approvals                     MA_WF_Approval[]
+  exception                     CNB_Contract_Exception_Time[]
+  fuelSurcharge                 CNB_Contract_FuelSurcharge[]
+  deletedBy                     String?
+  deletedAt                     DateTime?
+  deleted                       Boolean                       @default(false)
+  branchId                      String?
+  branch                        MST_ADM_Branch?               @relation("contractBranch", fields: [branchId], references: [id])
+
+  @@unique([clientId, contractName, contractCode, companyId])
+  @@schema("public")
+}
+
+enum ContractType {
+  BUY
+  SELL
+
+  @@schema("public")
+}
+
+enum buyType {
+  INTERNAL
+  EXTERNAL
+
+  @@schema("public")
+}

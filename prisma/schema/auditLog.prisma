@@ -1,0 +1,17 @@
+model SU_Audit_Log {
+  id            String   @id @default(uuid())
+  moduleName    String
+  screenName    String
+  fieldName     String
+  oldValue      Json?
+  newValue      Json
+  changeSource  String
+  changedBy     String
+  changedAt     DateTime @default(now())
+  recordId      String
+  clientId      Int?
+  createdByRole String?
+  createdById   String?
+
+  @@schema("public")
+}

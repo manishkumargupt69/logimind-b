@@ -1,0 +1,50 @@
+model MST_FLT_Mechanic_Master {
+  id                     String                          @id @default(uuid())
+  mechanicTypeId         String // Own / Market
+  mechanicType           MST_GBL_GeneralCode             @relation("MechanicType", fields: [mechanicTypeId], references: [id])
+  vendorId               String? // If Market
+  vendor                 MST_ACT_Vendor?                 @relation(fields: [vendorId], references: [id])
+  vendorTeamId           String? // If Market
+  vendorTeam             MST_ACT_Vendor_Team?            @relation(fields: [vendorTeamId], references: [id])
+  employeeId             String?                         @unique 
+  employee               MST_ADM_Employee?               @relation(fields: [employeeId], references: [id])
+  name                   String
+  email                  String?
+  phone                  String?
+  skillMatrix            MST_FLT_Mechanic_Skill_Matrix[]
+  isActive               Boolean                         @default(true)
+  companyId              String
+  company                MST_ADM_Company                 @relation(fields: [companyId], references: [id])
+  workGroupId            String
+  workGroup              MST_INV_Item_Group              @relation(fields: [workGroupId], references: [id])
+  clientId               Int
+  createdByRole          String
+  createdById            String
+  createdBy              String?
+  createdAt              DateTime                        @default(now())
+  updateBy               String?
+  updateAt               DateTime?
+  deletedBy              String?
+  deletedAt              DateTime?
+  deleted                Boolean                         @default(false)
+  jobsheetMechanics      FLT_Mechanics_Assigned_To_Jobsheet[]   
+  mechanicWorkLogs       FLT_Mechanic_Work_Log[]          
+
+  @@unique([clientId, employeeId, companyId])
+  @@schema("public")
+}
+
+model MST_FLT_Mechanic_Skill_Matrix {
+  id             String                      @id @default(uuid())
+  mechanicId     String
+  mechanic       MST_FLT_Mechanic_Master     @relation(fields: [mechanicId], references: [id], onDelete: Cascade)
+  workSubGroupId String
+  workSubGroup   MST_INV_Item_Sub_Group      @relation(fields: [workSubGroupId], references: [id])
+  skillLevelId   String
+  skillLevel     MST_GBL_GeneralCode         @relation("MechanicSkillLevel", fields: [skillLevelId], references: [id])
+  fromDate       DateTime
+  toDate         DateTime?
+
+  @@unique([mechanicId, workSubGroupId, skillLevelId, fromDate])
+  @@schema("public")
+}

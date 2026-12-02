@@ -1,0 +1,79 @@
+model MST_OPS_ShipPoint {
+  id                   String                       @id @default(uuid())
+  code                 String
+  name                 String
+  nameCode             String
+  autoCodeGenerated    Boolean                      @default(true)
+  additionalName       String?
+  locationName         String?
+  consigneeType        ConsigneeType?
+  dealerName           String?
+  customerName         String?
+  customerId           String?
+  customer             MST_CC_Customer?             @relation(fields: [customerId], references: [id])
+  address1             String?
+  address2             String?
+  contactPerson        String
+  contactPhone         String
+  contactEmail         String
+  latitude             Float?
+  longitude            Float?
+  Geofencing           GeofencingStatus?
+  geofenceType         String?
+  geofenceShape        String?
+  geofencePolygon      Json?
+  googleLocation       String?
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  createdAt            DateTime                     @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  branchId             String?
+  branch               MST_ADM_Branch?              @relation(fields: [branchId], references: [id])
+  consignorConsignee   MST_OPS_Consignor_Consignee? @relation(fields: [consignorConsigneeId], references: [id])
+  consignorConsigneeId String?
+  cityId               String? // For Data Delete Optional
+  postalCodeId         String? // For Data Delete Optional
+  stateId              String?
+  typeId               String
+  city                 MST_ADM_GEO_City?            @relation(fields: [cityId], references: [id])
+  postalCode           MST_OPS_GEO_PostalCode_Area? @relation(fields: [postalCodeId], references: [id])
+  state                MST_ADM_GEO_State?           @relation(fields: [stateId], references: [id])
+  type                 MST_GBL_GeneralCode          @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  companyId            String
+  company              MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  ScheduleFrom         MST_OPS_Schedule[]           @relation("FromShipPoint")
+  ScheduleTo           MST_OPS_Schedule[]           @relation("ToShipPoint")
+  consignorOf          OM_BR_Header[]               @relation("ConsignorRelation")
+  consigneeOf          OM_BR_Header[]               @relation("ConsigneeRelation")
+  gcConsignorOf        OM_CN_Header[]               @relation("ConsignorRelation")
+  gcConsigneeOf        OM_CN_Header[]               @relation("ConsigneeRelation")
+  depsConsignorOf      OM_DEPS_Header[]             @relation("DepsConsignorRelation")
+  depsConsigneeOf      OM_DEPS_Header[]             @relation("DepsConsigneeRelation")
+  deletedBy            String?
+  deletedAt            DateTime?
+  deleted              Boolean                      @default(false)
+
+  @@unique([clientId, name, companyId, code])
+  @@index([clientId, companyId, deleted, createdAt])
+  @@index([clientId, companyId, branchId, deleted])
+  @@index([clientId, companyId, name])
+  @@schema("public")
+}
+
+enum GeofencingStatus {
+  YES
+  NO
+  NOT_REQUIRED
+
+  @@schema("public")
+}
+
+enum ConsigneeType {
+  DEALER
+  OWN
+
+  @@schema("public")
+}

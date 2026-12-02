@@ -1,0 +1,27 @@
+model HUB_INV_CN_Loading_Header {
+  id                   String                        @id @default(uuid())
+  hubLoadingNumber     String
+  vehicleNumber        String
+  branchId             String
+  branch               MST_ADM_Branch                @relation(fields: [branchId], references: [id])
+  tripId               String
+  tripMaster           OPS_PE_TRIP_HEADER            @relation(fields: [tripId], references: [id])
+  driverName           String
+  loadingDate          DateTime
+  totalWeight          Float
+  totalVolume          Int
+  scheduleId           String?
+  scheduleMaster       MST_OPS_Schedule?             @relation(fields: [scheduleId], references: [id])
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  updateBy             String?
+  createdAt            DateTime                      @default(now())
+  updateAt             DateTime?
+  details              HUB_INV_CN_Loading_Detail[]
+  scanSessions         HUB_INV_Scan_Session_Header[] @relation("HubLoadingScanSession")
+  movementTransactions HUB_INV_CN_Transaction[]      @relation("HubLoadingMovementTransactions")
+
+  @@schema("public")
+}

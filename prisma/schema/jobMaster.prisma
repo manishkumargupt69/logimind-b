@@ -1,0 +1,43 @@
+model MST_OPS_Job_Master {
+  id                String                       @id @default(uuid())
+  jobCode           String
+  jobLocation       Joblocation?
+  jobNameId         String
+  jobName           MST_GBL_GeneralCode          @relation("jobName", fields: [jobNameId], references: [id])
+  purposeId         String
+  purpose           MST_GBL_GeneralCode          @relation("purpose", fields: [purposeId], references: [id])
+  nameCode          String
+  timeDuration      Int
+  descriptions      String?
+  sequence          Int?
+  mandatory         Boolean                      @default(true)
+  jobType           JobType // e.g., transport , non transport
+  isActive          Boolean                      @default(true)
+  resources         Boolean                      @default(false)
+  materials         Boolean                      @default(false)
+  equipments        Boolean                      @default(false)
+  instructions      Boolean                      @default(false)
+  clientId          Int
+  createdAt         DateTime                     @default(now())
+  updateAt          DateTime?
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  updateBy          String?
+  job               MST_OPS_Job[]
+  TaskMaster        MST_OPS_Activity[]
+  jobEquipment      MST_OPS_Job_Equipment[]
+  jobResources      MST_OPS_Job_Resource[]
+  materialIssues    MST_OPS_Job_Material_Issue[]
+  jobInstruction    MST_OPS_Job_Instruction[]
+  deletedBy         String?
+  deletedAt         DateTime?
+  deleted           Boolean                      @default(false)
+  pickup            Boolean                      @default(false) // for transport job
+  delivery          Boolean                      @default(false) // for transport job
+  linehaul          Boolean                      @default(false) // for transport job
+  pickupAndDelivery Boolean                      @default(false) // for transport job
+
+  @@unique([clientId, jobCode, jobNameId])
+  @@schema("public")
+}

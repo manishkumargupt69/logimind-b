@@ -1,0 +1,23 @@
+model PRC_PR_Detail {
+  id                 String                  @id @default(uuid())
+  prId               String
+  PR                 PRC_PR_Header           @relation(fields: [prId], references: [id], onDelete: Cascade)
+  itemSubGroupId     String?
+  itemSubGroup       MST_INV_Item_Sub_Group? @relation(fields: [itemSubGroupId], references: [id])
+  itemId             String
+  item               MST_INV_Item            @relation(fields: [itemId], references: [id])
+  itemCode           String
+  qty                Int
+  uom                String
+  specifications     String
+  preferredVendorId  String?
+  preferredVendor    MST_ACT_Vendor?         @relation(fields: [preferredVendorId], references: [id])
+  estimatedCost      Float
+  totalEstimatedCost Float
+  justification      String
+  remarks            String
+  lineStatusId       String?
+  lineStatus         MST_GBL_GeneralCode?    @relation(fields: [lineStatusId], references: [id])
+
+  @@schema("public")
+}

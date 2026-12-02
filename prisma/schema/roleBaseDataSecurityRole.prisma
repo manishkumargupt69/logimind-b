@@ -1,0 +1,9 @@
+model MST_CFG_RoleBaseDataSecurity_Role {
+  id                     String                       @id @default(uuid())
+  roleId                 String
+  role                   MST_GBL_Role                 @relation(fields: [roleId], references: [id])
+  roleBaseDataSecurityId String
+  roleBaseDataSecurity   MST_CFG_RoleBaseDataSecurity @relation(fields: [roleBaseDataSecurityId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

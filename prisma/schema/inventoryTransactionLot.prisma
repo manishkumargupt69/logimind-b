@@ -1,0 +1,13 @@
+model INV_TRX_Lot {
+  id            String         @id @default(uuid())
+  transactionId String
+  transaction   INV_TRX_Header @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  itemId        String
+  item          MST_INV_Item   @relation(fields: [itemId], references: [id])
+  lotNum        String
+  qty           Float
+  rate          Float?
+  createdAt     DateTime       @default(now())
+
+  @@schema("public")
+}

@@ -1,0 +1,13 @@
+model OM_BR_Instruction {
+  id               String        @id @default(uuid())
+  instructionName  String
+  instructionType  String
+  description      String?
+  isAutoPopulated  Boolean       @default(false)
+  gcId             String?
+  goodsConsignment OM_CN_Header? @relation(fields: [gcId], references: [id])
+  bookingRequestId String?
+  bookingRequest   OM_BR_Header? @relation(fields: [bookingRequestId], references: [id])
+
+  @@schema("public")
+}

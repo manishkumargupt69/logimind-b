@@ -1,0 +1,12 @@
+model MST_OPS_GHU_Equipment {
+  id          String       @id @default(uuid())
+  ghuId       String
+  equipmentId String
+  quantity    Int          @default(1)
+  ghu         MST_OPS_GHU  @relation(fields: [ghuId], references: [id], onDelete: Cascade)
+  equipment   MST_INV_Item @relation(fields: [equipmentId], references: [id])
+  instruction String?
+
+  @@unique([ghuId, equipmentId])
+  @@schema("public")
+}

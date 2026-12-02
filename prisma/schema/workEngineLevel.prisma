@@ -1,0 +1,14 @@
+model MST_CFG_Work_Engine_Level {
+  id           String                           @id @default(uuid())
+  workEngineId String
+  workEngine   MST_CFG_Work_Engine              @relation(fields: [workEngineId], references: [id], onDelete: Cascade)
+  levelId      String
+  level        MST_GBL_GeneralCode              @relation("level", fields: [levelId], references: [id])
+  fromValue    Float
+  toValue      Float
+  departmentId String
+  department   MST_GBL_Department               @relation(fields: [departmentId], references: [id])
+  role         MST_CFG_Work_Engine_Level_Role[]
+
+  @@schema("public")
+}

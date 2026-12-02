@@ -1,0 +1,34 @@
+model OM_BR_Goods {
+  id               String                     @id @default(uuid())
+  ghuid            String
+  ghuName          String
+  ghuCode          String
+  ghuDescription   String?
+  ghuSrNo          String?
+  ghu              MST_OPS_GHU                @relation(fields: [ghuid], references: [id])
+  quantity         Int?
+  weight           Float?
+  totalWeight      Float?
+  totalVolume      Float?
+  totalDistance    Float?
+  totalPackages    Int?
+  weightUom        String?
+  volumeUom        String?
+  goodsValue       Float
+  hsnCode          String?
+  dimensions       String?
+  isHazardous      Boolean
+  materialId       String?
+  material         MST_OPS_Material?          @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  materialGroup    String?
+  bookingRequestId String?
+  gcId             String?
+  gc               OM_CN_Header?              @relation(fields: [gcId], references: [id])
+  bookingRequest   OM_BR_Header?              @relation(fields: [bookingRequestId], references: [id])
+  ArticleMaster    MST_OPS_Article?           @relation(fields: [articleMasterId], references: [id])
+  articleMasterId  String?
+  serials          OM_CN_Goods_Serial[]
+  labelSerials     OM_CN_Goods_Label_Serial[]
+
+  @@schema("public")
+}

@@ -1,0 +1,17 @@
+model OM_CN_Damage {
+  id             String             @id @default(uuid())
+  docType        String
+  docNumber      String
+  branchId       String
+  branch         MST_ADM_Branch     @relation(fields: [branchId], references: [id])
+  damageType     String // e.g., "Package", "Vehicle", "Equipment"
+  damageSeverity String // e.g., "Minor", "Major", "Critical"
+  description    String
+  reportedBy     String
+  reportedDate   DateTime           @default(now())
+  document       MST_GBL_Document[]
+
+  @@schema("public")
+}
+
+// link with cn which is damage

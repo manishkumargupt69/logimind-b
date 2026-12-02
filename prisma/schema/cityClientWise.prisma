@@ -1,0 +1,29 @@
+model MST_ADM_GEO_City_ClientWise {
+  id               String                       @id @default(uuid())
+  cityId           String?
+  city             MST_ADM_GEO_City?            @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  postalCodeId     String?
+  postalCode       MST_OPS_GEO_PostalCode_Area? @relation(fields: [postalCodeId], references: [id], onDelete: Cascade)
+  suburbId         String?
+  suburb           MST_OPS_GEO_Suburb?          @relation(fields: [suburbId], references: [id], onDelete: Cascade)
+  deliveryBranchId String?
+  deliveryBranch   MST_ADM_Branch?              @relation("cityDeliveryBranch", fields: [deliveryBranchId], references: [id])
+  pickupBranchId   String?
+  pickupBranch     MST_ADM_Branch?              @relation("cityPickupBranch", fields: [pickupBranchId], references: [id])
+  hubId            String?
+  hub              MST_ADM_Branch?              @relation("cityHub", fields: [hubId], references: [id])
+  salesOfficeId    String?
+  salesOffice      MST_ADM_Branch?              @relation("citySalesOffice", fields: [salesOfficeId], references: [id])
+  clientId         Int
+  createdByRole    String
+  createdById      String
+  createdBy        String?
+  createdAt        DateTime                     @default(now())
+  updateBy         String?
+  updateAt         DateTime?
+  companyId        String
+  company          MST_ADM_Company              @relation(fields: [companyId], references: [id])
+
+  @@unique([cityId, companyId, clientId])
+  @@schema("public")
+}

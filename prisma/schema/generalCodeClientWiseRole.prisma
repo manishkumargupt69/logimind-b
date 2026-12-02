@@ -1,0 +1,10 @@
+model MST_GBL_GeneralCode_ClientWise_Role {
+  id                      String                         @id @default(uuid())
+  generalCodeClientWiseId String
+  generalCodeClientWise   MST_GBL_GeneralCode_ClientWise @relation(fields: [generalCodeClientWiseId], references: [id], onDelete: Cascade)
+  roleId                  String
+  role                    MST_GBL_Role                   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt               DateTime                       @default(now())
+
+  @@schema("public")
+}

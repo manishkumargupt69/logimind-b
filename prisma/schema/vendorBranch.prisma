@@ -1,0 +1,19 @@
+model MST_ACT_Vendor_Branch {
+  id            String               @id @default(uuid())
+  vendorId      String
+  branchName    String
+  address       String?
+  contactPerson String?
+  email         String?
+  mobile        String?
+  countryId     String?
+  stateId       String?
+  country       MST_ADM_GEO_Country? @relation(fields: [countryId], references: [id])
+  state         MST_ADM_GEO_State?   @relation(fields: [stateId], references: [id])
+  gstNo         String
+  gstVerified   Boolean              @default(false)
+
+  vendor MST_ACT_Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

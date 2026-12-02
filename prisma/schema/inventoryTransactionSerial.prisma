@@ -1,0 +1,11 @@
+model INV_TRX_Serial {
+  id            String         @id @default(uuid())
+  transactionId String
+  transaction   INV_TRX_Header @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  itemId        String
+  item          MST_INV_Item   @relation(fields: [itemId], references: [id])
+  serialNo      String
+  createdAt     DateTime       @default(now())
+
+  @@schema("public")
+}

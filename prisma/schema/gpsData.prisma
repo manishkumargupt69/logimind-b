@@ -1,0 +1,34 @@
+model GPSData {
+  id                String    @id @default(uuid())
+  externalId        Int?
+  city              String?
+  speed             Float?
+  tripId            String?
+  address           String?
+  battery           Int?
+  pincode           String?
+  latitude          Float?
+  longitude         Float?
+  odometer          Int?
+  mainPower         Boolean?
+  satellite         Int?
+  documentNo        String?
+  createdDate       DateTime?
+  yesterdayKm       Int?
+  trackingTime      DateTime?
+  vehicleNumber     String?
+  vehicleStatus     String?
+  signalStrength    Int?
+  statusProvider    String?
+  distanceCovered   String?
+  distanceRemaining String?
+  createdAt         DateTime  @default(now())
+  clientId          Int?
+
+  @@index([vehicleNumber, trackingTime(sort: Desc)]) // vehicle + time range (most used)
+  @@index([tripId]) // filter by trip
+  @@index([trackingTime(sort: Desc)]) // date range queries
+  @@index([documentNo]) // filter by document
+  @@index([vehicleNumber])
+  @@schema("GPSData")
+}

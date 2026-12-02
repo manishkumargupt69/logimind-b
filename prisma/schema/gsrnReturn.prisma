@@ -1,0 +1,70 @@
+model PRC_GSRN_Return_Header {
+  id              String                    @id @default(uuid())
+  returnNumber    String                    @unique
+  returnDate      DateTime                  @default(now())
+  vendorId        String
+  vendor          MST_ACT_Vendor            @relation(fields: [vendorId], references: [id])
+  branchId        String
+  branch          MST_ADM_Branch            @relation(fields: [branchId], references: [id])
+  returnReason    String
+  description     String?
+  statusId        String
+  status          MST_GBL_GeneralCode       @relation("gsrnReturnStatus", fields: [statusId], references: [id])
+  totalAmount     Float                     @default(0)
+  clientId        Int
+  companyId       String
+  company         MST_ADM_Company           @relation(fields: [companyId], references: [id])
+  createdById     String
+  createdByRole   String
+  createdBy       String
+  createdAt       DateTime                  @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+
+  returnDetails   PRC_GSRN_Return_Detail[]
+
+  @@schema("public")
+}
+
+model PRC_GSRN_Return_Detail {
+  id              String                    @id @default(uuid())
+  returnHeaderId  String
+  returnHeader    PRC_GSRN_Return_Header    @relation(fields: [returnHeaderId], references: [id], onDelete: Cascade)
+  gsrnId          String
+  gsrn            PRC_GSRN_Header           @relation(fields: [gsrnId], references: [id])
+  gsrnDetailId    String
+  gsrnDetail      PRC_GSRN_Detail           @relation(fields: [gsrnDetailId], references: [id])
+  deliveryChallan String?
+  invoice         String?
+  srNo            Int
+  itemGroupId     String
+  itemGroup       MST_INV_Item_Group        @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId  String?
+  itemSubGroup    MST_INV_Item_Sub_Group?   @relation(fields: [itemSubGroupId], references: [id])
+  itemId          String
+  item            MST_INV_Item              @relation(fields: [itemId], references: [id])
+  itemCode        String
+  itemDescription String?
+  make            String?
+  uom             String
+  gsrnQty         Float
+  returnQty       Float
+  rate            Float
+  amount          Float
+  remarks         String?
+
+  returnSerials   PRC_GSRN_Return_Serial[]
+
+  @@schema("public")
+}
+
+model PRC_GSRN_Return_Serial {
+  id              String                    @id @default(uuid())
+  returnDetailId  String
+  returnDetail    PRC_GSRN_Return_Detail    @relation(fields: [returnDetailId], references: [id], onDelete: Cascade)
+  serialNo        String
+  itemId          String
+  createdAt       DateTime                  @default(now())
+
+  @@schema("public")
+}

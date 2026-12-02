@@ -1,0 +1,32 @@
+model TRN_Client_API_Assignment {
+  id                    String                    @id @default(uuid())
+  clientId              Int
+  client                MST_GBL_Client            @relation("TRN_Client_API_Assignment_Client", fields: [clientId], references: [clientId])
+  apiId                 String
+  api                   MST_API_List              @relation(fields: [apiId], references: [id], onDelete: Cascade)
+  status                ApiAssignmentStatus       @default(ACTIVE)
+  isCustomConfigAllowed Boolean                   @default(true)
+  remarks               String?                   @db.Text
+  grantedBy             String
+  grantedById           String
+  grantedByRole         String
+  grantedAt             DateTime                  @default(now())
+  updateBy              String?
+  updateAt              DateTime?
+  configs               TRN_Client_API_Config[]
+  schedules             TRN_Client_API_Schedule[]
+  executionLogs         TRN_API_Execution_Log[]
+
+  @@unique([clientId, apiId])
+  @@index([clientId, status])
+  @@index([apiId, status])
+  @@schema("public")
+}
+
+enum ApiAssignmentStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+
+  @@schema("public")
+}

@@ -1,0 +1,77 @@
+model MST_ADM_Employee {
+  id                           String                           @id @default(uuid())
+  firstName                    String
+  lastName                     String?
+  middleName                   String?
+  autoCodeGenerated            Boolean                          @default(true)
+  fullName                     String
+  employeeCode                 String
+  nameCode                     String
+  email                        String                           @unique
+  countryId                    String?
+  phoneNumber                  String
+  departmentId                 String?
+  designationId                String?
+  baseLocationId               String?
+  photoUrl                     String?
+  faceRegistered               Boolean                          @default(false)
+  dob                          DateTime?
+  doj                          DateTime?
+  isActive                     Boolean                          @default(true)
+  roleId                       String
+  role                         MST_GBL_Role                     @relation(fields: [roleId], references: [id])
+  companyId                    String
+  company                      MST_ADM_Company                  @relation(fields: [companyId], references: [id])
+  country                      MST_ADM_GEO_Country?             @relation(fields: [countryId], references: [id])
+  department                   MST_GBL_Department?              @relation("DepartmentEmployee", fields: [departmentId], references: [id])
+  designation                  MST_GBL_GeneralCode?             @relation(fields: [designationId], references: [id])
+  baseLocation                 MST_ADM_Branch?                  @relation("EmployeeBaseLocation", fields: [baseLocationId], references: [id])
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                         @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  hod                          MST_GBL_Department[]             @relation("DepartmentHOD")
+  user                         MST_ADM_User[]
+  supportHeadApplications      MST_ST_Application[]             @relation("ApplicationSupportHead")
+  developmentHeadApplications  MST_ST_Application[]             @relation("ApplicationDevelopmentHead")
+  reportedTickets              OPS_ST_Ticket[]                  @relation("ReportedTickets")
+  ownedTickets                 OPS_ST_Ticket[]                  @relation("OwnedTickets")
+  tripHandlers                 OPS_PE_Trip_Handler_Info[]
+  fixedAssetCurrentAssignments ACT_FA_Register[]                @relation("FixedAssetCurrentAssignment")
+  fixedAssetAssignmentHistory  ACT_FA_Assignment_History[]      @relation("FixedAssetAssignmentHistoryEmployee")
+  mechanicMasters              MST_FLT_Mechanic_Master?
+  brRresourceAssignment        OPS_BR_Job_Resource_Assignment[]
+  questionaryResponses         MST_CFG_QuestionaryResponse[]
+  fleetTrafficSupervisor       MST_FLT_Fleet_Traffic[]
+  mrSupervisors                INV_Material_Request[]           @relation("MRSupervisor")
+  mrEmployees                  INV_Material_Request[]           @relation("MREmployee")        
+  activeInactiveHistory        MST_ADM_Employee_ActiveInactive_History[]
+
+  @@unique([clientId, employeeCode, companyId, isActive])
+  @@schema("public")
+}
+
+model MST_ADM_Employee_ActiveInactive_History {
+  id            String            @id @default(uuid())
+  employeeId    String
+  employee      MST_ADM_Employee  @relation(fields: [employeeId], references: [id])
+  oldIsActive   Boolean?
+  newIsActive   Boolean
+  action        String
+  reason        String?
+  remark        String?
+  changedById   String?
+  changedBy     String?
+  changedByRole String?
+  clientId      Int?
+  companyId     String?
+  createdAt     DateTime          @default(now())
+
+  @@index([employeeId, createdAt])
+  @@index([clientId, createdAt])
+  @@index([newIsActive])
+  @@schema("public")
+}

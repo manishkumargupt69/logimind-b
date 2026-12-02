@@ -1,0 +1,21 @@
+model MST_CFG_RoleBaseDataSecurity {
+  id            String                              @id @default(uuid())
+  processId     String
+  process       MST_GBL_Menu                        @relation("RoleBaseDataSecurityProcessMenu", fields: [processId], references: [id])
+  subProcessId  String
+  subProcess    MST_GBL_Menu                        @relation("RoleBaseDataSecuritySubProcessMenu", fields: [subProcessId], references: [id])
+  roleIds       MST_CFG_RoleBaseDataSecurity_Role[]
+  field         Json                                @default("[]")
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String?
+  createdAt     DateTime                            @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean                             @default(false)
+
+  @@schema("public")
+}

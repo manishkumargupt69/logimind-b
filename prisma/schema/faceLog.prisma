@@ -1,0 +1,44 @@
+model MST_FACE_Log {
+  id                 String      @id @default(uuid())
+  clientId           Int
+  companyId          String?
+  entityId           String? // Verify optional
+  entityType         ENTITY_TYPE
+  userId             String?
+  userName           String?
+  userRole           String?
+  action             FACE_ACTION
+  status             FACE_STATUS
+  name               String? // Verify optional
+  code               String? // Verify optional
+  registeredUrl      String?
+  registeredLeftUrl  String?
+  registeredRightUrl String?
+  verifyUrl          String?
+  confidence         Float?
+  oneToOne           Boolean?
+  ipAddress          String?
+  deviceInfo         String?
+  errorMsg           String?
+  createdAt          DateTime    @default(now())
+
+  @@index([clientId, entityId])
+  @@index([createdAt(sort: Desc)])
+  @@schema("public")
+}
+
+enum FACE_ACTION {
+  REGISTER
+  VERIFY
+  RE_REGISTER
+
+  @@schema("public")
+}
+
+enum FACE_STATUS {
+  SUCCESS
+  FAILED
+  DUPLICATE
+
+  @@schema("public")
+}

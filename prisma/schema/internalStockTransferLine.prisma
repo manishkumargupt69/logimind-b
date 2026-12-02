@@ -1,0 +1,26 @@
+model INV_STN_Detail {
+  id                  String                    @id @default(uuid())
+  istnId              String
+  istn                INV_STN_Header            @relation(fields: [istnId], references: [id], onDelete: Cascade)
+  itemSubGroupId      String
+  itemSubGroup        MST_INV_Item_Sub_Group    @relation(fields: [itemSubGroupId], references: [id])
+  itemId              String
+  item                MST_INV_Item              @relation(fields: [itemId], references: [id])
+  requestedQty        Float
+  pickedQty           Float                     @default(0)
+  pickRemarks         String?
+  dispatchedQty       Float                     @default(0)
+  receivedQty         Float                     @default(0)
+  availableQty        Float
+  uom                 String
+  remarks             String?
+  stockStatusId       String
+  stockStatus         MST_GBL_Stock_Status      @relation("invStockStatus", fields: [stockStatusId], references: [id])
+  inventoryStatusId   String?
+  inventoryStatus     MST_GBL_Inventory_Status? @relation("invInventoryStatus", fields: [inventoryStatusId], references: [id])
+  internalStockSerial INV_STN_Serial[]
+  dispatchSerials     INV_STN_Dispatch_Serial[]
+  receiveSerials      INV_STN_Receive_Serial[]
+
+  @@schema("public")
+}

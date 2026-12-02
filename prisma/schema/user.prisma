@@ -1,0 +1,143 @@
+model MST_ADM_User {
+  id                           String                                @id @default(uuid())
+  name                         String
+  code                         String?
+  userId                       String                                @unique
+  userType                     USERTYPE
+  employeeId                   String?
+  employee                     MST_ADM_Employee?                     @relation(fields: [employeeId], references: [id])
+  driverId                     String?
+  driver                       MST_FLT_Driver?                       @relation(fields: [driverId], references: [id])
+  customerId                   String?
+  customer                     MST_CC_Customer?                      @relation(fields: [customerId], references: [id])
+  vendorId                     String?
+  vendor                       MST_ACT_Vendor?                       @relation(fields: [vendorId], references: [id])
+  vendorTeamId                 String?
+  vendorTeam                   MST_ACT_Vendor_Team?                  @relation(fields: [vendorTeamId], references: [id])
+  nameCode                     String?
+  clientName                   String?
+  departmentId                 String?
+  department                   MST_GBL_Department?                   @relation(fields: [departmentId], references: [id])
+  mobile                       String                                @unique
+  email                        String                                @unique
+  countryId                    String?
+  profilePic                   String?
+  logo                         String?
+  dob                          DateTime?
+  cityId                       String?
+  stateId                      String?
+  postalCodeId                 String?
+  lastLogin                    DateTime?
+  isActive                     Boolean                               @default(true)
+  allowedLogin                 Boolean                               @default(false)
+  pwdHash                      String
+  isAdmin                      Boolean                               @default(false)
+  isSuperAdmin                 Boolean                               @default(false)
+  role                         roles                                 @default(USER)
+  primary                      String?
+  surface                      String?
+  darkTheme                    Boolean?
+  menuMode                     String?
+  menuTheme                    String?
+  topbarTheme                  String?
+  menuProfilePosition          String?
+  fontFamily                   String?
+  otp                          String?
+  mpin                         String?
+  loginOtp                     String?
+  loginOtpExpiry               DateTime?
+  otpExpiry                    DateTime?
+  clientId                     Int
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                               @default(false)
+  loginHistory                 MST_ADM_User_LoginHistory[]
+  activeInactiveHistory        MST_ADM_User_ActiveInactive_History[]
+  failedAttempts               Int                                   @default(0)
+  createdByRole                String?
+  createdById                  String?
+  createdBy                    String?
+  createdAt                    DateTime                              @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  profileUpdateBy              String?
+  profileUpdateAt              DateTime?
+  managedCustomers             MST_CC_Customer[]                     @relation("AccountManager")
+  salesCustomers               MST_CC_Customer[]                     @relation("SalesPerson")
+  Location                     MST_ADM_Branch[]
+  city                         MST_ADM_GEO_City?                     @relation(fields: [cityId], references: [id])
+  country                      MST_ADM_GEO_Country?                  @relation(fields: [countryId], references: [id])
+  defaultRole                  MST_GBL_Role?                         @relation("UserDefaultRole", fields: [defaultRoleId], references: [id])
+  postalCode                   MST_OPS_GEO_PostalCode_Area?          @relation(fields: [postalCodeId], references: [id])
+  state                        MST_ADM_GEO_State?                    @relation(fields: [stateId], references: [id])
+  userCompany                  MST_ADM_User_Company[]
+  Store                        MST_INV_Store[]                       @relation("ContactPerson")
+  companyId                    String?
+  company                      MST_ADM_Company?                      @relation(fields: [companyId], references: [id])
+  defaultRoleId                String?
+  defaultRoleName              String?
+  defaultCompanyId             String?
+  defaultCompanyName           String?
+  defaultBranchId              String?
+  defaultBranchName            String?
+  defaultFinancialYear         String?
+  defaultLanguage              String?
+  userVendor                   MST_ADM_User_Vendor[]
+  userCustomer                 MST_ADM_User_Customer[]
+  ticketHistoryChanges         OPS_ST_TicketHistory[]
+  AssignedTickets              OPS_ST_Ticket[]                       @relation("AssignedTickets")
+  ResolvedTickets              OPS_ST_Ticket[]                       @relation("ResolvedTickets")
+  slaMasterL1                  MST_ST_SubProcess[]                   @relation("LISupportPerson")
+  slaMasterL2                  MST_ST_SubProcess[]                   @relation("L2SupportPerson")
+  slaMasterL3                  MST_ST_SubProcess[]                   @relation("L3SupportPerson")
+  fixedAssetCurrentAssignments ACT_FA_Register[]                     @relation("FixedAssetCurrentAssignmentUser")
+  fixedAssetAssignmentHistory  ACT_FA_Assignment_History[]           @relation("FixedAssetAssignmentHistoryUser")
+  onRoadMaintenanceSupervisor  FLT_ORM_Header[]                      @relation("MaintenanceSupervisor")
+  jobsheetSupervisor           FLT_JobSheet_Header[]                 @relation("supervison")
+  jobsheetTyre                 FLT_JobSheet_Header[]                 @relation("tyreSupervisor")
+  jobsheetBody                 FLT_JobSheet_Header[]                 @relation("bodySupervisor")
+  tyreJobSheetSupervisor       FLT_Tyre_JobSheet_Header[]
+
+  @@unique([clientId, code, userId])
+  @@index([isActive, userId])
+  @@schema("public")
+}
+
+model MST_ADM_User_ActiveInactive_History {
+  id            String       @id @default(uuid())
+  userId        String
+  user          MST_ADM_User @relation(fields: [userId], references: [id])
+  oldIsActive   Boolean
+  newIsActive   Boolean
+  action        String
+  reason        String?
+  remark        String?
+  changedById   String?
+  changedBy     String?
+  changedByRole String?
+  clientId      Int?
+  createdAt     DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@index([newIsActive])
+  @@schema("public")
+}
+
+enum roles {
+  USER
+  ADMIN
+  SUPERADMIN
+
+  @@schema("public")
+}
+
+enum USERTYPE {
+  EMPLOYEE
+  CUSTOMER
+  VENDOR
+  DRIVER
+  VENDORTEAM
+  MECHANIC
+
+  @@schema("public")
+}

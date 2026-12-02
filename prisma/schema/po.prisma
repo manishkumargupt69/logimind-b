@@ -1,0 +1,53 @@
+model PRC_PO_Header {
+  id                   String               @id @default(uuid())
+  rfqId                String?
+  rfq                  PRC_RFQ_Header?      @relation(fields: [rfqId], references: [id])
+  poNumber             String               @unique
+  poDate               DateTime
+  branchId             String
+  branch               MST_ADM_Branch       @relation(fields: [branchId], references: [id])
+  deliveryStoreId      String?
+  deliveryStore        MST_INV_Store?       @relation(fields: [deliveryStoreId], references: [id])
+  vendorId             String
+  vendor               MST_ACT_Vendor       @relation(fields: [vendorId], references: [id])
+  vendorCode           String
+  vendoraddress        String
+  itemNatureId         String?
+  itemNature           MST_GBL_GeneralCode? @relation("itemNature", fields: [itemNatureId], references: [id])
+  itemGroupId          String
+  itemGroup            MST_INV_Item_Group   @relation(fields: [itemGroupId], references: [id])
+  expectedDeliveryDate DateTime?
+  actualDeliveryDate   DateTime?
+  paymentTermId        String?
+  paymentTerm          MST_CC_PaymentTerm?  @relation(fields: [paymentTermId], references: [id])
+  poAmount             Float
+  paymentModeId        String?
+  paymentMode          MST_GBL_GeneralCode? @relation("paymentMode", fields: [paymentModeId], references: [id])
+  deliveryModeId       String?
+  deliveryMode         MST_GBL_GeneralCode? @relation("deliveryMode", fields: [deliveryModeId], references: [id])
+  statusId             String?
+  status               MST_GBL_GeneralCode? @relation("poStatus", fields: [statusId], references: [id])
+  poPaymentStatusId    String?
+  poPaymentStatus      MST_GBL_GeneralCode? @relation("poPaymentStatus", fields: [poPaymentStatusId], references: [id])
+  remarks              String?
+  submit               Boolean              @default(false)
+  PODetails            PRC_PO_Detail[]
+  approvedAmount       Float?              @default(0)
+  clientId             Int?
+  createdByRole        String
+  createdById          String
+  createdBy            String?
+  createdAt            DateTime             @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  latitude             Float?
+  longitude            Float?
+  source               String?
+  GSRN                 PRC_GSRN_Header[]
+  approvals            MA_WF_Approval[]
+  companyId            String?
+  company              MST_ADM_Company?     @relation(fields: [companyId], references: [id])
+  fixedAssetRegisters  ACT_FA_Register[]
+
+  @@schema("public")
+}

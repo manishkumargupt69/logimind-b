@@ -1,0 +1,63 @@
+model MST_GBL_Document {
+  id                      String                           @id @default(uuid())
+  moduleName              String
+  documentType            String
+  documentNumber          String?
+  description             String?
+  attachmentUrl           String
+  issueDate               DateTime?
+  expiryDate              DateTime?
+  clientId                Int
+  createdByRole           String
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                         @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  bookingRequestId        String?
+  customerContractId      String?
+  vehicleId               String?
+  BookingRequest          OM_BR_Header?                    @relation(fields: [bookingRequestId], references: [id])
+  CustomerContract        CNB_Contract_Header?             @relation(fields: [customerContractId], references: [id])
+  vehicles                MST_FLT_Vehicle?                 @relation(fields: [vehicleId], references: [id])
+  goodsConsignmentId      String?
+  GoodsConsignment        OM_CN_Header?                    @relation(fields: [goodsConsignmentId], references: [id])
+  countryId               String?
+  VendorMaster            MST_ACT_Vendor[]
+  hubDamageId             String?
+  hub_Damage              OM_CN_Damage?                    @relation(fields: [hubDamageId], references: [id])
+  versionId               String?
+  ContractVersion         CNB_Contract_Version?            @relation(fields: [versionId], references: [id])
+  opt_ST_TicketId         String?
+  opt_ST_Ticket           OPS_ST_Ticket?                   @relation(fields: [opt_ST_TicketId], references: [id])
+  vendorTeamId            String?
+  vendorTeam              MST_ACT_Vendor_Team?             @relation(fields: [vendorTeamId], references: [id])
+  onRoadMaintenanceId     String?
+  onRoadMaintenance       FLT_ORM_Header?                  @relation(fields: [onRoadMaintenanceId], references: [id])
+  tripAdvanceRequestId    String?
+  tripAdvanceRequest      FLT_Trip_Advance_Request?        @relation(fields: [tripAdvanceRequestId], references: [id])
+  tripExpenseRequestId    String?
+  tripExpenseRequest      FLT_Trip_Expense_Request?        @relation(fields: [tripExpenseRequestId], references: [id])
+  jobSheetId              String?
+  jobSheet                FLT_JobSheet_Header?             @relation(fields: [jobSheetId], references: [id])
+  driverId                String?
+  driver                  MST_FLT_Driver?                  @relation(fields: [driverId], references: [id])
+  driverCounsellingId     String?
+  driverCounselling       FLT_Driver_Counselling?          @relation(fields: [driverCounsellingId], references: [id])
+  tripRouteSegmentEventId String?
+  tripRouteSegmentEvent   OPS_PE_TRIP_Route_Segment_Event? @relation(fields: [tripRouteSegmentEventId], references: [id])
+  driverComplaintId       String?
+  driverComplaint         FLT_Jobsheet_Driver_Complaint?       @relation(fields: [driverComplaintId], references: [id], onDelete: SetNull)
+  preventiveMaintenanceId String?
+  preventiveMaintenance   FLT_Jobsheet_Preventive_Maintenance? @relation(fields: [preventiveMaintenanceId], references: [id], onDelete: SetNull)
+  mechanicAssignmentId     String?
+  mechanicAssignment       FLT_Mechanics_Assigned_To_Jobsheet? @relation(fields: [mechanicAssignmentId], references: [id], onDelete: SetNull)
+  ormRemarkHistoryId       String?
+  ormRemarkHistory         FLT_ORM_Remark_History?             @relation(fields: [ormRemarkHistoryId], references: [id], onDelete: SetNull)
+  customerId               String?
+  customer                 MST_CC_Customer?                    @relation(fields: [customerId], references: [id])
+  tripId                   String?
+  trip                     OPS_PE_TRIP_HEADER?                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

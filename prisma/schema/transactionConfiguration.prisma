@@ -1,0 +1,34 @@
+model MST_CFG_Trx_Configuration {
+  id                       String                 @id @default(uuid())
+  processId                String
+  process                  MST_OPS_Process        @relation(fields: [processId], references: [id])
+  subProcessId             String
+  subProcess               MST_OPS_SubProcess     @relation(fields: [subProcessId], references: [id])
+  transaction              String
+  trxAction                String
+  description              String?
+  creditAccountName        String?
+  creditAccountId          String?
+  creditAccount            MST_ACT_AccountMaster? @relation("creditAccount", fields: [creditAccountId], references: [id])
+  creditAccountDescription String?
+  debitAccountName         String?
+  debitAccountId           String?
+  debitAccount             MST_ACT_AccountMaster? @relation("debitAccount", fields: [debitAccountId], references: [id])
+  debitAccountDescription  String?
+  narration                String?
+  validation               String?
+  valuationrule            String?
+  remarks                  String?
+  clientId                 Int
+  createdByRole            String
+  createdById              String
+  createdBy                String?
+  createdAt                DateTime               @default(now())
+  updateBy                 String?
+  updateAt                 DateTime?
+  deletedBy                String?
+  deletedAt                DateTime?
+  deleted                  Boolean                @default(false)
+
+  @@schema("public")
+}

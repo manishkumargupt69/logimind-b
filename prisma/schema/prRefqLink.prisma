@@ -1,0 +1,9 @@
+model PRC_PR_Rfq_Link {
+  id    String         @id @default(uuid())
+  prId  String
+  pr    PRC_PR_Header  @relation(fields: [prId], references: [id], onDelete: Cascade)
+  rfqId String
+  rfq   PRC_RFQ_Header @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

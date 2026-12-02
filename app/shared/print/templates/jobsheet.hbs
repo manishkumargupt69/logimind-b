@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>{{title}}</title>
+  <style>
+    * {margin: 0;padding: 0;box-sizing: border-box;-webkit-print-color-adjust: exact;print-color-adjust: exact;color-adjust: exact;}
+
+    body {font-family: Arial, sans-serif;font-size: 11px;color: #000;background: #525659;}
+
+    .page {width: 210mm;min-height: 297mm;padding: 8mm 10mm;background: #fff;margin: 10mm auto;box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);page-break-after: always;break-after: page;}
+    .page:last-child {page-break-after: auto;break-after: auto;}
+
+    @media print {@page {size: A4;margin: 0;}
+
+      body {background: #fff;}
+      * {-webkit-print-color-adjust: exact !important;print-color-adjust: exact !important;color-adjust: exact !important;}
+
+      .page {margin: 0;box-shadow: none;page-break-after: always;break-after: page;}
+      .page:last-child {page-break-after: auto;break-after: auto;}
+      }
+
+    .header {display: flex;justify-content: space-between;align-items: center;margin-bottom: 6px;}
+    .header .job-no {font-weight: bold;font-size: 13px;}
+    .header .copy-type {font-weight: bold;font-size: 13px;}
+
+    .section-title {background: #000;color: #fff;font-weight: bold;padding: 2px 5px;font-size: 11px;}
+
+    .detail-table {width: 100%;border-collapse: collapse;border: 1px solid #000;}
+    .detail-table td {border: 1px solid #000;padding: 2px 5px;vertical-align: top;}
+    .detail-table .label {color: #555;white-space: nowrap;}
+    .detail-table .value {font-weight: bold;}
+
+    .dc-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .dc-table th,
+    .dc-table td {border: 1px solid #000;padding: 2px 5px;font-size: 10.5px;text-align: left;}
+    .dc-table th {background: #f0f0f0;font-weight: bold;}
+
+    .orm-box {border: 1px solid #000;margin-bottom: 8px;}
+    .orm-summary-table {width: 100%;border-collapse: collapse;}
+    .orm-summary-table td {border: 1px solid #000;padding: 4px 6px;font-size: 10px;}
+    .orm-summary-table .label {background: #f3f3f3;font-weight: bold;width: 90px;}
+    .orm-items-table {width: 100%;border-collapse: collapse;margin-top: -1px;}
+    .orm-items-table th,
+    .orm-items-table td {border: 1px solid #000;padding: 4px;font-size: 10px;text-align: center;}
+    .orm-items-table th {background: #e9e9e9;font-weight: bold;}
+    .orm-items-table td.item-subgroup,
+    .orm-items-table td.item-subname {text-align: left;padding-left: 8px;}
+
+    .no-record {border: 1px solid #000;border-top: none;padding: 8px;text-align: center;color: #777;}
+    .pm-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .pm-table th,
+    .pm-table td {border: 1px solid #000;padding: 2px 4px;font-size: 10px;text-align: center;}
+    .pm-table th {background: #f0f0f0;font-weight: bold;}
+    .pm-table .left {text-align: left;}
+    .pm-span-header {text-align: center;font-weight: bold;background: #e8e8e8;}
+
+    .mechanic-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .mechanic-table th,
+    .mechanic-table td {border: 1px solid #000;padding: 2px 5px;font-size: 10.5px;text-align: left;}
+    .mechanic-table th {background: #f0f0f0;font-weight: bold;}
+
+    .material-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .material-table th,
+    .material-table td {border: 1px solid #000;padding: 2px 5px;font-size: 10px;text-align: left;}
+    .material-table th {background: #f0f0f0;font-weight: bold;text-align: center;}
+    .material-table td {text-align: center;}
+    .material-table td.left {text-align: left;}
+    
+    .user-line {margin-top: 10px;font-size: 11px;}
+
+    .mt4 {margin-top: 4px;}
+    .mt6 {margin-top: 6px;}
+  </style>
+</head>
+
+<body>
+  {{#each copies}}
+
+  <div class="page">
+
+    <div class="header">
+      <span class="job-no">{{../jobSheetNumber}}</span>
+      <span class="copy-type">{{this}}</span>
+    </div>
+
+    <div class="section-title">
+      JobSheet Detail
+    </div>
+
+    <table class="detail-table">
+
+      <tr>
+
+        <td class="label">JobSheet No</td>
+        <td class="value">{{../jobSheetNumber}}</td>
+
+        <td class="label">JobSheet Type</td>
+        <td>{{default ../type.codeValue "-"}}</td>
+
+        <td class="label">Store</td>
+        <td >{{../selectedStore}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Last JobSheet No.</td>
+        <td class="value">{{../lastJobSheetNo}}</td>
+
+        <td class="label">Location</td>
+        <td>{{../locationName}}</td>
+
+        <td colspan="2" style="padding:0;">
+          <table class="detail-table" style="border:none; margin:0;">
+            <tr>
+              <td class="label" style="border-left:none;">Workshop Type</td>
+              <td style="border-right:none;">{{../workshopType}}</td>
+            </tr>
+            <tr>
+              <td class="label" style="border-left:none; border-bottom:none;">Status</td>
+              <td style="border-right:none; border-bottom:none;">{{default ../status.codeValue "-"}}</td>
+            </tr>
+          </table>
+        </td>
+
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Vehicle No.</td>
+        <td class="value">{{../vehicleNumber}}</td>
+
+        <td class="label">Model</td>
+        <td>{{../modelName}}</td>
+
+        <td class="label">No. Of Tyres</td>
+        <td>{{../totalTyres}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Driver Name</td>
+        <td class="value">{{../driverName}}</td>
+
+        <td class="label">Driver Mobile</td>
+        <td>{{default ../driverMobile "-"}}</td>
+
+        <td class="label">Driver Lic.</td>
+        <td>{{../licenseNumber}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Current KM</td>
+        <td>{{../kmReading}}</td>
+
+        <td class="label">Add KM</td>
+        <td>{{../addKmRun}}</td>
+
+        <td class="label">Previous KM</td>
+        <td>{{../prevKmReading}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">KM Run</td>
+        <td class="value">{{../kmRun}}</td>
+
+        <td class="label">Supervisor</td>
+        <td>{{../supervisorName}}</td>
+
+        <td class="label">Tyre Supervisor</td>
+        <td>{{default ../tyreSupervisorName "-"}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">In Date</td>
+        <td>{{formatDate ../vehicleInDate}}</td>
+
+        <td class="label">Out Date</td>
+        <td>{{formatDate ../vehicleOutDate}}</td>
+
+        <td class="label">Expected Completion</td>
+        <td>{{formatDate ../expectedCompletionDate}}</td>
+
+      </tr>
+
+    </table>
+
+
+    {{#if ../preventiveMaintenances.length}}
+    <div class="section-title mt4">Preventive</div>
+    <table class="pm-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="left">Sr.<br>No</th>
+          <th rowspan="2" class="left">WorkSubGroup-Item</th>
+          <th rowspan="2">Last KM</th>
+          <th colspan="2" class="pm-span-header">Overdue Status</th>
+          <th rowspan="2" class="left">Assigned</th>
+          <th rowspan="2" class="left">Status</th>
+        </tr>
+        <tr>
+          <th>Overdue Km</th>
+          <th>Overdue Days</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each ../preventiveMaintenances}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td class="left">{{#if this.workGroup.itemWorkSubGroup.codeValue}}{{this.workGroup.itemWorkSubGroup.codeValue}} - {{/if}}{{default this.workItem.nameCode (default this.workItem.itemName "-")}}</td>
+          <td>{{default this.lastJobKmRun "-"}}</td>
+          <td>{{default this.overdueKm "-"}}</td>
+          <td>{{default this.overdueDays "-"}}</td>
+          <td class="left">{{#if this.mechanics.length}}
+            {{#each this.mechanics}}{{name}}{{#unless @last}}, {{/unless}}{{/each}}
+            {{else}}
+            -
+           {{/if}}
+           </td>
+          <td class="left">{{default this.workStatus "-"}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if ../driverComplaints.length}}
+    <div class="section-title mt4">
+      Driver Complaints
+    </div>
+
+    <table class="dc-table">
+      <thead>
+        <tr>
+          <th>Sr No</th>
+          <th>Work Sub Group</th>
+          <th>Work Item</th>
+          <th>Complaint</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {{#each ../driverComplaints}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td>
+            {{default workGroup.itemWorkSubGroup.codeValue "-"}}
+          </td>
+          <td>
+            {{default workItem.nameCode "-"}}
+          </td>
+          <td>
+            {{default complaint "-"}}
+          </td>
+          <td>
+            {{default actionRemarks "-"}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if ../ormDetails.length}}
+    <div class="section-title mt4">ORM Details</div>
+
+    {{#each ../ormDetails}}
+    <div class="orm-box">
+      <table class="orm-summary-table">
+        <tr>
+          <td class="label">ORM Type</td>
+          <td>{{default ormType "-"}}</td>
+
+          <td class="label">ORM Nature</td>
+          <td>{{default ormNature "-"}}</td>
+
+          <td class="label">Status</td>
+          <td>{{default ormStatus "-"}}</td>
+        </tr>
+
+        <tr>
+          <td class="label">Location</td>
+          <td>{{default ormPlace "-"}}</td>
+
+          <td class="label">Requested Amount</td>
+          <td>{{default requestedAmount "-"}}</td>
+          <td class="label">Approved Amount</td>
+          <td>{{default approvedAmount "-"}}</td>
+        </tr>
+
+        <tr>
+          <td colspan="4"></td>
+        </tr>
+      </table>
+
+      <table class="orm-items-table">
+        <thead>
+          <tr>
+            <th>Sr No</th>
+            <th>Item Sub Group</th>
+            <th>Item Name</th>
+            <th>Qty</th>
+            <th>Old Part Required</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {{#if items.length}}
+          {{#each items}}
+          <tr>
+            <td>{{add @index 1}}</td>
+            <td class="item-subgroup">{{default itemSubGroup "-"}}</td>
+            <td class="item-subname">{{default itemName "-"}}</td>
+            <td>{{default equipmentQuantity "-"}}</td>
+            <td>
+              {{#if oldPartsRequired}}
+              Yes
+              {{else}}
+              No
+              {{/if}}
+            </td>
+          </tr>
+          {{/each}}
+          {{else}}
+          <tr>
+            <td colspan="5" style="text-align:center">
+              No Items Found
+            </td>
+          </tr>
+          {{/if}}
+        </tbody>
+      </table>
+    </div>
+    {{/each}}
+    {{/if}}
+
+    {{#if ../mechanics.length}}
+    <div class="section-title mt6">Mechanic Detail</div>
+    <table class="mechanic-table">
+      <thead>
+        <tr>
+          <th>Mechanic Name</th>
+          <th>Skill and Level</th>
+          <th>Phone#</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each ../mechanics}}
+        <tr>
+          <td>{{default this.name "-"}}</td>
+          <td>{{#if this.mechanic.skillMatrix.length}}
+            {{#each this.mechanic.skillMatrix}}
+            {{default (coalesce workSubGroup.itemSubGroupName workSubGroup.description) "-"}} - {{default skillLevel.codeValue "-"}}{{#unless @last}}, {{/unless}}
+            {{/each}}
+            {{else}}
+            -
+            {{/if}}
+          </td>
+          <td>{{default this.phone "-"}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if ../materialRequirements.length}}
+    <div class="section-title mt6">Spare Part</div>
+    <table class="material-table">
+      <thead>
+        <tr>
+          <th style="text-align: left;">SubGroup-Item</th>
+          <th>Required Qty</th>
+          <th>Issued Qty</th>
+          <th>Issue Pending</th>
+          <th>Returned Qty</th>
+          <th>Consumed Qty</th>
+          <th>To Be Returned</th>
+          <th>Total Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each ../materialRequirements}}
+        <tr>
+          <td class="left">{{#if this.itemSubGroup.itemSubGroupName}}{{this.itemSubGroup.itemSubGroupName}} - {{/if}}{{default this.item.itemName (default this.item.nameCode "-")}}</td>
+          <td>{{default this.requiredQty "-"}}</td>
+          <td>{{default this.issuedQty "-"}}</td>
+          <td>{{default this.pendingQty "-"}}</td>
+          <td>{{default this.returnedQty "-"}}</td>
+          <td>{{default this.consumedQty "-"}}</td>
+          <td>{{default this.toBeReturned "-"}}</td>
+          <td>{{default this.approxTotalAmount "-"}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if ../missedPreventiveMaintenances.length}}
+    <div class="section-title mt6">Missed Preventive</div>
+    <table class="pm-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="left">Sr.<br>No</th>
+          <th rowspan="2" class="left">Work Item</th>
+          <th rowspan="2" class="left">Work Sub Group</th>
+          <th rowspan="2">Mandatory</th>
+          <th colspan="2" class="pm-span-header">Overdue Status</th>
+        </tr>
+        <tr>
+          <th>Overdue Km</th>
+          <th>Overdue Days</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each ../missedPreventiveMaintenances}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td class="left">{{this.workItem.nameCode}}</td>
+          <td class="left">{{default this.workGroup.itemWorkSubGroup.codeValue "-"}}</td>
+          <td>{{#if this.scheduleDetail.mandatory}}Yes{{else}}No{{/if}}</td>
+          <td>{{default this.overdueKm "-"}}</td>
+          <td>{{default this.overdueDays "-"}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+    {{#if ../driverCounsellings.length}}
+    <div class="section-title mt6">Driver Counselling</div>
+    <table class="dc-table">
+      <thead>
+        <tr>
+          <th>Sr No</th>
+          <th>Incident Date</th>
+          <th>Document Number</th>
+          <th>Counselling Type</th>
+          <th>Fleet Name</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each ../driverCounsellings}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td>{{default this.incidentDate "-"}}</td>
+          <td>{{default this.docNumber "-"}}</td>
+          <td>{{default this.counsellingType "-"}}</td>
+          <td>{{default this.fleetName "-"}}</td>
+          <td>{{default this.remarks "-"}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    {{/if}}
+
+
+
+
+
+
+  </div>
+  {{/each}}
+
+
+</body>
+
+</html>

@@ -1,0 +1,48 @@
+model MST_ADM_GEO_City {
+  id                  String                            @id @default(uuid())
+  cityCode            String // Can We Drive City Code from Postal Code
+  name                String
+  stateId             String
+  countryId           String
+  latitude            Float?
+  longitude           Float?
+  clientId            Int?
+  clientWiseCity      MST_ADM_GEO_City_ClientWise[]
+  isActive            Boolean                           @default(true)
+  createdByRole       String
+  createdById         String
+  createdBy           String?
+  createdAt           DateTime                          @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  BillingParty        MST_CC_BillingParty[]
+  country             MST_ADM_GEO_Country               @relation(fields: [countryId], references: [id])
+  state               MST_ADM_GEO_State                 @relation(fields: [stateId], references: [id])
+  Client              MST_GBL_Client[]
+  CompanyData         MST_ADM_Company[]                 @relation("City_CompanyData")
+  ConsignorConsignee  MST_OPS_Consignor_Consignee[]
+  Customer            MST_CC_Customer[]
+  Location            MST_ADM_Branch[]
+  ShipPoint           MST_OPS_ShipPoint[]
+  suburbs             MST_OPS_GEO_Suburb[]
+  User                MST_ADM_User[]
+  Vendor              MST_ACT_Vendor[]
+  permCity            MST_FLT_Driver[]                  @relation("PermCity")
+  tempCity            MST_FLT_Driver[]                  @relation("TempCity")
+  PostalCode          MST_OPS_GEO_PostalCode[]
+  geoType             MST_ADM_GEO_GeoType[]
+  companyId           String?
+  company             MST_ADM_Company?                  @relation(fields: [companyId], references: [id])
+  customerAddress     MST_CC_Customer_Address[]
+  dailyFuelRate       MST_FLT_Daily_Fuel_Rate[]
+  tripAdvanceRequests FLT_Trip_Advance_Request[]
+  contractFuelCity    CNB_Contract_FuelSurcharge_City[]
+  ormLocationCities   FLT_ORM_Header[]                  @relation("OrmLocationCity")
+  ormNearestCities    FLT_ORM_Header[]                  @relation("OrmNearestCity")
+  deletedBy           String?
+  deletedAt           DateTime?
+  deleted             Boolean                           @default(false)
+
+  @@unique([cityCode, name, stateId, countryId, clientId, companyId])
+  @@schema("public")
+}

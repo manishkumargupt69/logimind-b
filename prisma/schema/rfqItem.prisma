@@ -1,0 +1,20 @@
+model PRC_RFQ_Detail {
+  id                   String                  @id @default(uuid())
+  rfqId                String
+  RFQ                  PRC_RFQ_Header          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  itemSubGroupId       String?
+  itemSubGroup         MST_INV_Item_Sub_Group? @relation(fields: [itemSubGroupId], references: [id])
+  itemCode             String
+  itemId               String
+  item                 MST_INV_Item            @relation(fields: [itemId], references: [id])
+  vendorId             String?
+  vendor               MST_ACT_Vendor?         @relation(fields: [vendorId], references: [id])
+  itemDescription      String?
+  quantity             Float
+  uom                  String
+  specifications       String
+  expectedDeliveryDate DateTime?
+  remarks              String
+
+  @@schema("public")
+}

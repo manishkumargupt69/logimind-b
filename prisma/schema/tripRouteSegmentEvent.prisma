@@ -1,0 +1,25 @@
+model OPS_PE_TRIP_Route_Segment_Event {
+  id             String                    @id @default(uuid())
+  tripId         String
+  trip           OPS_PE_TRIP_HEADER        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  routeSegmentId String
+  routeSegment   OPS_PE_TRIP_Route_Segment @relation(fields: [routeSegmentId], references: [id], onDelete: Cascade)
+  eventType      String
+  cnNumber       String?
+  podStatus      String?
+  podDocuments   MST_GBL_Document[]
+  eventDateTime  DateTime
+  qty            Float?
+  remarks        String?
+  clientId       Int
+  companyId      String?
+  createdBy      String
+  createdById    String
+  createdByRole  String
+  createdAt      DateTime                  @default(now())
+
+  @@index([tripId, eventDateTime])
+  @@index([routeSegmentId, eventType])
+  @@index([cnNumber])
+  @@schema("public")
+}

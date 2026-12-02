@@ -1,0 +1,24 @@
+model OPS_BID_Supplier {
+  id                       String                                @id @default(uuid())
+  vendorId                 String
+  vendor                   MST_ACT_Vendor                        @relation(fields: [vendorId], references: [id])
+  bidId                    String
+  bid                      OPS_BID_Header                        @relation(fields: [bidId], references: [id], onDelete: Cascade)
+  remark                   String?
+  statusId                 String
+  status                   MST_GBL_GeneralCode                   @relation(fields: [statusId], references: [id])
+  interested               Boolean                               @default(false)
+  bidSupplierName          String
+  bidSupplierEmail         String
+  bidSupplierPhone         String
+  bidSupplierResponses     OPS_BID_Supplier_Response[]
+  selectedHandlerDetails   OPS_PE_Trip_Handler_Header_Detail[]
+  selectedEquipmentDetails OPS_PE_Trip_Equipment_Header_Detail[]
+  handlerInfos             OPS_PE_Trip_Handler_Info[]
+  equipmentInfos           OPS_PE_Trip_Equipment_Info[]
+  selectedVehicleTrips     OPS_PE_TRIP_HEADER[]
+  vehicleInfos             OPS_PE_Trip_Vehicle_Info[]
+
+  @@unique([bidId, vendorId])
+  @@schema("public")
+}

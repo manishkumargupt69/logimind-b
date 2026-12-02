@@ -1,0 +1,23 @@
+model MST_CFG_SystemLevel {
+  id             String           @id @default(uuid())
+  level          String
+  parameterName  String
+  parameterValue String
+  impact         String
+  remark         String
+  clientId       Int
+  createdByRole  String
+  createdById    String
+  createdBy      String?
+  createdAt      DateTime         @default(now())
+  updateBy       String?
+  updateAt       DateTime?
+  companyId      String?
+  company        MST_ADM_Company? @relation(fields: [companyId], references: [id])
+  deletedBy      String?
+  deletedAt      DateTime?
+  deleted        Boolean          @default(false)
+  implemented    Boolean          @default(false)
+
+  @@schema("public")
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Booking {{bookingNo}}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; font-size: 11px; color: #000; background: #fff; }
+    .page { width: 210mm; min-height: 297mm; padding: 8mm 10mm; page-break-after: always; }
+    .doc-title { text-align: center; font-size: 16px; font-weight: bold; margin-bottom: 4px; letter-spacing: 1px; }
+    .doc-subtitle { text-align: center; font-size: 11px; margin-bottom: 8px; color: #444; }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+    .header-row .left, .header-row .right { flex: 1; }
+    .header-row .right { text-align: right; }
+    .section-title { background: #000; color: #fff; font-weight: bold; padding: 2px 5px; font-size: 11px; margin-top: 6px; }
+    .detail-table { width: 100%; border-collapse: collapse; border: 1px solid #000; }
+    .detail-table td { border: 1px solid #000; padding: 2px 5px; vertical-align: top; }
+    .detail-table .label { color: #555; white-space: nowrap; width: 90px; }
+    .detail-table .value { font-weight: bold; }
+    .two-col { display: flex; gap: 6px; margin-top: 6px; }
+    .two-col .half { flex: 1; }
+    .party-box { border: 1px solid #000; padding: 4px 6px; font-size: 11px; }
+    .party-box .party-title { font-weight: bold; background: #f0f0f0; padding: 1px 3px; margin-bottom: 3px; }
+    .party-box .row { display: flex; gap: 4px; margin-top: 2px; }
+    .party-box .lbl { color: #666; width: 70px; white-space: nowrap; }
+    .party-box .val { font-weight: bold; flex: 1; }
+    .data-table { width: 100%; border-collapse: collapse; border: 1px solid #000; border-top: none; }
+    .data-table th, .data-table td { border: 1px solid #000; padding: 2px 5px; font-size: 10.5px; }
+    .data-table th { background: #f0f0f0; font-weight: bold; text-align: center; }
+    .data-table td { text-align: center; }
+    .data-table td.left { text-align: left; }
+    .totals-table { width: 100%; border-collapse: collapse; margin-top: 0; }
+    .totals-table td { border: 1px solid #000; padding: 2px 6px; font-size: 10.5px; }
+    .totals-table .lbl { color: #555; text-align: right; width: 70%; }
+    .totals-table .val { font-weight: bold; text-align: right; }
+    .totals-table .grand { font-weight: bold; font-size: 12px; background: #f0f0f0; }
+    .status-badge { display: inline-block; padding: 1px 6px; border: 1px solid #000; font-weight: bold; font-size: 11px; }
+    .signatures { display: flex; justify-content: space-between; margin-top: 40px; padding: 0 10px; }
+    .signatures .sig-block { text-align: center; width: 30%; }
+    .signatures .sig-block .sig-line { border-top: 1px solid #000; margin-bottom: 4px; }
+    .signatures .sig-block .sig-label { font-size: 11px; font-weight: bold; }
+    .user-line { margin-top: 10px; font-size: 11px; }
+    .mt4 { margin-top: 4px; }
+    .mt6 { margin-top: 6px; }
+    .text-right { text-align: right; }
+  </style>
+</head>
+<body>
+
+{{#each copies}}
+<div class="page">
+
+  <!-- Document Title -->
+  <div class="doc-title">Booking Order</div>
+  <div class="doc-subtitle">{{dash ../clientName}}</div>
+
+  <!-- Top Header Row -->
+  <div class="header-row">
+    <div class="left">
+      <strong>Booking No:</strong> {{dash ../bookingNo}}<br>
+      <strong>Date:</strong> {{dash ../brDateTime}}<br>
+      <strong>Status:</strong> <span class="status-badge">{{dash ../status}}</span>
+    </div>
+    <div class="right">
+      <strong>Copy:</strong> {{this}}<br>
+      <strong>Customer Ref:</strong> {{dash ../customerPRRef}}<br>
+    </div>
+  </div>
+
+  <!-- Booking Details -->
+  <div class="section-title">Booking Details</div>
+  <table class="detail-table">
+    <tr>
+      <td class="label">Customer</td>
+      <td class="value" colspan="3">{{dash ../customerName}} ({{dash ../customerCode}})</td>
+    </tr>
+    <tr>
+      <td class="label">From Branch</td>
+      <td class="value">{{dash ../bookingBranch}}</td>
+      <td class="label">To Branch</td>
+      <td class="value">{{dash ../deliveryBranch}}</td>
+    </tr>
+    <tr>
+      <td class="label">Pickup Date</td>
+      <td class="value">{{dash ../pickupDateTime}}</td>
+      <td class="label">Req. Delivery</td>
+      <td class="value">{{dash ../rdd}}</td>
+    </tr>
+    <tr>
+      <td class="label">Packages</td>
+      <td class="value">{{dash ../totalPackages}}</td>
+      <td class="label">Total Weight</td>
+      <td class="value">{{dash ../totalWeight}} kg</td>
+    </tr>
+    <tr>
+      <td class="label">Total Volume</td>
+      <td>{{dash ../totalVolume}} m³</td>
+      <td class="label">Distance</td>
+      <td>{{dash ../totalDistance}} km</td>
+    </tr>
+    {{#if ../remarks}}
+    <tr>
+      <td class="label">Remarks</td>
+      <td colspan="3">{{../remarks}}</td>
+    </tr>
+    {{/if}}
+  </table>
+
+  <!-- Consignor / Consignee -->
+  <div class="two-col">
+    <div class="half">
+      <div class="party-box">
+        <div class="party-title">Consignor (Sender)</div>
+        <div class="row"><span class="lbl">Name</span><span class="val">{{dash ../consignorName}}</span></div>
+        <div class="row"><span class="lbl">Address</span><span class="val">{{dash ../consignorAddress}}</span></div>
+        <div class="row"><span class="lbl">Mobile</span><span class="val">{{dash ../consignorMobile}}</span></div>
+        <div class="row"><span class="lbl">Email</span><span class="val">{{dash ../consignorEmail}}</span></div>
+      </div>
+    </div>
+    <div class="half">
+      <div class="party-box">
+        <div class="party-title">Consignee (Receiver)</div>
+        <div class="row"><span class="lbl">Name</span><span class="val">{{dash ../consigneeName}}</span></div>
+        <div class="row"><span class="lbl">Address</span><span class="val">{{dash ../consigneeAddress}}</span></div>
+        <div class="row"><span class="lbl">Mobile</span><span class="val">{{dash ../consigneeMobile}}</span></div>
+        <div class="row"><span class="lbl">Email</span><span class="val">{{dash ../consigneeEmail}}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shipment Details -->
+  <div class="section-title mt6">Shipment Details</div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Sr.</th>
+        <th>GHU Name</th>
+        <th>GHU Code</th>
+        <th>HSN Code</th>
+        <th>Qty</th>
+        <th>Unit Wt (kg)</th>
+        <th>Total Wt (kg)</th>
+        <th>Dimensions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#if ../shipmentDetails.length}}
+        {{#each ../shipmentDetails}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td class="left">{{dash ghuName}}</td>
+          <td>{{dash ghuCode}}</td>
+          <td>{{dash hsnCode}}</td>
+          <td>{{dash quantity}}</td>
+          <td>{{dash weight}}</td>
+          <td>{{dash totalWeight}}</td>
+          <td>{{dash dimensions}}</td>
+        </tr>
+        {{/each}}
+      {{else}}
+        <tr><td colspan="8" style="text-align:center;color:#888;">No shipment details</td></tr>
+      {{/if}}
+    </tbody>
+  </table>
+
+  <!-- Charges -->
+  <div class="section-title mt6">Charges</div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Sr.</th>
+        <th class="left">Charge Name</th>
+        <th>Basis</th>
+        <th>Amount</th>
+        <th>Tax %</th>
+        <th>Tax Amt</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#if ../charges.length}}
+        {{#each ../charges}}
+        <tr>
+          <td>{{add @index 1}}</td>
+          <td class="left">{{dash chargeName}}</td>
+          <td>{{dash rateBasisCode}}</td>
+          <td class="text-right">{{dash chargeValue}}</td>
+          <td>{{dash taxRate}}</td>
+          <td class="text-right">{{dash taxValue}}</td>
+          <td class="text-right">{{dash totalAmount}}</td>
+        </tr>
+        {{/each}}
+      {{else}}
+        <tr><td colspan="7" style="text-align:center;color:#888;">No charges</td></tr>
+      {{/if}}
+    </tbody>
+  </table>
+
+  <!-- Totals -->
+  <table class="totals-table mt4">
+    <tr>
+      <td class="lbl">Freight Charge</td>
+      <td class="val">{{dash ../freightCharge}}</td>
+    </tr>
+    {{#if ../igstAmount}}
+    <tr>
+      <td class="lbl">IGST</td>
+      <td class="val">{{dash ../igstAmount}}</td>
+    </tr>
+    {{/if}}
+    {{#if ../cgstAmount}}
+    <tr>
+      <td class="lbl">CGST</td>
+      <td class="val">{{dash ../cgstAmount}}</td>
+    </tr>
+    {{/if}}
+    {{#if ../sgstAmount}}
+    <tr>
+      <td class="lbl">SGST</td>
+      <td class="val">{{dash ../sgstAmount}}</td>
+    </tr>
+    {{/if}}
+    <tr>
+      <td class="lbl">Total Tax</td>
+      <td class="val">{{dash ../taxAmount}}</td>
+    </tr>
+    <tr class="grand">
+      <td class="lbl grand">Grand Total</td>
+      <td class="val grand">{{dash ../totalAmount}}</td>
+    </tr>
+  </table>
+
+  <!-- Signatures -->
+  <div class="signatures">
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Customer</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Booking Executive</div>
+    </div>
+    <div class="sig-block">
+      <div class="sig-line"></div>
+      <div class="sig-label">Manager</div>
+    </div>
+  </div>
+  <div class="user-line">Prepared by: {{dash ../createdBy}}</div>
+
+</div>
+{{/each}}
+
+</body>
+</html>

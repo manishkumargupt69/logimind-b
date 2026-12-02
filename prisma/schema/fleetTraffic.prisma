@@ -1,0 +1,26 @@
+model MST_FLT_Fleet_Traffic {
+  id                  String                     @id @default(uuid())
+  branchId            String
+  branch              MST_ADM_Branch             @relation(fields: [branchId], references: [id])
+  fleetTrafficName    String
+  fleetSupervisorId   String?
+  fleetSupervisor     MST_ADM_Employee?          @relation(fields: [fleetSupervisorId], references: [id])
+  fleetTypeId         String?
+  fleetType           MST_GBL_GeneralCode?       @relation("fleetType", fields: [fleetTypeId], references: [id])
+  email               String?
+  clientId            Int
+  createdByRole       String
+  createdById         String
+  createdBy           String
+  createdAt           DateTime                   @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  VehicleMaster       MST_FLT_Vehicle[]          @relation("FleetTraffic")
+  ormHeaders          FLT_ORM_Header[]
+  tripAdvanceRequests FLT_Trip_Advance_Request[]
+  tripExpenseRequests FLT_Trip_Expense_Request[]
+  companyId           String
+  company             MST_ADM_Company            @relation(fields: [companyId], references: [id])
+
+  @@schema("public")
+}

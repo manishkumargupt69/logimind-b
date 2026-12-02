@@ -1,0 +1,9 @@
+model MST_OPS_GEO_Suburb_PostalCode {
+  id               String                      @id @default(uuid())
+  suburbId         String
+  suburb           MST_OPS_GEO_Suburb          @relation(fields: [suburbId], references: [id], onDelete: Cascade)
+  postalCodeAreaId String
+  postalCodeArea   MST_OPS_GEO_PostalCode_Area @relation(fields: [postalCodeAreaId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

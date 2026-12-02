@@ -1,0 +1,15 @@
+model INV_STN_Lot {
+  id                      String         @id @default(uuid())
+  internalStockTransferId String
+  internalStockTransfer   INV_STN_Header @relation(fields: [internalStockTransferId], references: [id], onDelete: Cascade)
+  itemId                  String
+  item                    MST_INV_Item   @relation(fields: [itemId], references: [id])
+  lotNum                  String
+  qty                     Float
+  uom                     String
+  rate                    Float
+  createdAt               DateTime       @default(now())
+
+  @@unique([internalStockTransferId, itemId, lotNum])
+  @@schema("public")
+}

@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delivery Challan cum Issue Slip</title>
+
+  <style>
+    :root {
+      --font: Arial, Helvetica, sans-serif;
+      --fs-base: 11px;
+      --fs-small: 10px;
+      --line-height: 1.4;
+
+      --c-page-bg: #cfcfcf;
+      /* browser background behind document */
+      --c-doc-bg: #ffffff;
+      /* document white background          */
+      --c-th-bg: #e4e4e4;
+      /* table header fill                  */
+      --c-border: #000000;
+      /* all cell borders                   */
+
+      --page-padding: 8mm;
+      --cell-padding: 4px;
+      --kv-padding: 3px 2px;
+      /* inner (key-value) table row padding */
+      --section-gap: 8px;
+      /* vertical gap between table sections */
+
+      --label-col-w: 105px;
+      /* fixed width of key column in kv-tables */
+      --sig-box-h: 100px;
+      /* height of blank signature area          */
+
+      --letterhead-h: 130px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 2px;
+      box-sizing: border-box;
+    }
+
+
+    body {
+      background: var(--c-page-bg);
+      font-family: var(--font);
+      font-size: Calibri, Arial, Helvetica, sans-serif;
+      line-height: var(--line-height);
+      padding: 30px;
+    }
+
+    .letterhead-area {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo img {
+      width: 90px;
+      height: auto;
+    }
+
+    .kv-value {
+      padding-left: 12px;
+    }
+
+    .page {
+
+      width: 210mm;
+
+      min-height: 297mm;
+
+      margin: 0 auto;
+
+      padding: 8mm;
+
+      box-sizing: border-box;
+
+      background: rgb(255, 255, 255);
+
+    }
+
+    .letterhead-area {
+      font-family: Calibri, 'Trebuchet MS', sans-serif;
+      height: var(--letterhead-h);
+
+        {
+          {
+          !-- border: 1px solid black;
+          --
+        }
+      }
+    }
+
+    .tagline{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:12px;
+
+    font-size:11px;
+    font-weight:600;
+
+    border-top:1px solid #dc0505;
+
+    padding:4px 0;
+}
+
+.tagline .phone{
+    font-weight:700;
+}
+
+.tagline .website{
+    color:#d71920;
+}
+
+    .ltd-box {
+
+      display: inline-block;
+
+      background: #d71920;
+
+      color: white;
+
+      padding: 1px 8px;
+
+      border-radius: 20px;
+
+      font-size: 0.85em;
+
+      vertical-align: middle;
+
+    }
+
+    .dc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .dc-table th,
+    .dc-table td {
+      border: 1px solid var(--c-border);
+      padding: var(--cell-padding);
+      vertical-align: top;
+      font-size: var(--fs-base);
+      overflow-wrap: anywhere;
+
+        {
+          {
+          !-- word-break: break-word;
+          --
+        }
+      }
+    }
+
+    .dc-table th {
+      background: var(--c-th-bg);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .dc-table.section {
+      margin-top: var(--section-gap);
+    }
+
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .kv-table td {
+      border: none !important;
+      padding: var(--kv-padding);
+      vertical-align: top;
+      font-size: var(--fs-base);
+    }
+
+    /* Fixed-width left column (the "label" side) */
+    .kv-table .kv-label {
+      width: var(--label-col-w);
+      font-weight: bold;
+      white-space: nowrap;
+      padding-right: 8px;
+    }
+
+
+    /* ================================================================
+       UTILITY CLASSES
+    ================================================================ */
+    .u-center {
+      text-align: center;
+    }
+
+    .u-right {
+      text-align: right;
+    }
+
+    .u-left {
+      text-align: left;
+    }
+
+    .u-bold {
+      font-weight: bold;
+    }
+
+    .u-small {
+      font-size: var(--fs-small);
+    }
+
+    /* Inline label appearing inside a value cell (e.g. "  State: Assam") */
+    .u-inline-label {
+      font-weight: bold;
+      margin-left: 18px;
+    }
+
+    /* Blank area reserved for a physical (wet-ink) signature */
+    .sig-box {
+      height: var(--sig-box-h);
+    }
+
+    /* Generic paragraph inside a cell */
+    p {
+      font-size: inherit;
+      line-height: var(--line-height);
+    }
+
+
+    @page {
+      size: A4 portrait;
+      
+      margin: 10mm 5mm 10mm 5mm;
+    }
+
+    @media print {
+
+      .no-break {
+      page-break-inside: avoid;
+      break-inside: avoid;
+  }
+
+      html,
+      body {
+
+        width: 210mm;
+
+        height: 297mm;
+
+        margin: 0;
+
+        padding: 0;
+
+        background: rgb(255, 255, 255);
+
+        -webkit-print-color-adjust: exact;
+
+        print-color-adjust: exact;
+
+      }
+
+      .page {
+
+        width: 210mm;
+
+        min-height: 297mm;
+
+        margin: 0;
+
+        padding: 0mm;
+
+        box-shadow: none;
+
+        overflow: hidden;
+        
+      }
+
+      body {
+
+        zoom: 100%;
+
+      }
+
+    }
+  </style>
+</head>
+
+<body>
+
+  {{#each invoices}}
+  <div class="invoice">
+
+
+
+    <div class="page">
+
+      <div class="letterhead-area">
+        <div class="left-head">
+
+          <div class="company-name">
+            <h1>
+              {{company_prefix}}
+              <span class="ltd-box">
+                {{company_suffix}}
+              </span>
+            </h1>
+          </div>
+          <div class="tagline">
+            {{company_banner.record_title_1}}
+
+            |
+
+            {{company_banner.record_title_2}}
+
+            &nbsp;&nbsp;
+
+            ☎ {{company_banner.phone}}
+
+            &nbsp;&nbsp;
+
+            🌐 {{company_banner.website}}
+
+          </div>
+        </div>
+
+        <div class="logo">
+          <img src="https://www.agarwalpackers.co.in/images/apml_logo_icon.png" alt="APML Logo">
+        </div>
+      </div>
+
+
+      <table class="dc-table">
+
+        <!-- ── Document Title ───────────────────────────────────────── -->
+        <tr>
+          <th colspan="2">DELIVERY CHALLAN cum ISSUE SLIP</th>
+        </tr>
+        <tr>
+          <th colspan="2">(See {{rule_reference}})</th>
+        </tr>
+
+        <!-- ── Supplier | Customer — column headers ─────────────────── -->
+        <tr>
+          <th width="50%">Supplier Details</th>
+          <th width="50%">Customer/Receiver/Bill to Details</th>
+        </tr>
+
+        <!-- ── Supplier | Customer — data ───────────────────────────── -->
+        <tr>
+
+          <!-- Supplier Details -->
+          <td>
+            <table class="kv-table">
+              <tr>
+                <td class="kv-label">Name:</td>
+                <td>{{supplier_details.name}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">Address:</td>
+                <td>{{supplier_details.address}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">State Code:</td>
+                <td>
+                  {{supplier_details.state_code}}
+                  <span class="u-inline-label">State:</span>
+                  {{supplier_details.state}}
+                </td>
+              </tr>
+              <tr>
+                <td class="kv-label">GSTIN:</td>
+                <td>{{supplier_details.gstin}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">Type:</td>
+                <td>{{supplier_details.type}}</td>
+              </tr>
+            </table>
+          </td>
+
+          <!-- Customer / Receiver / Bill To Details -->
+          <td>
+            <table class="kv-table">
+              <tr>
+                <td class="kv-label">Name:</td>
+                <td>{{customer_receiver_bill_to_details.name}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">Address:</td>
+                <td>{{customer_receiver_bill_to_details.address}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">State Code:</td>
+                <td>
+                  {{customer_receiver_bill_to_details.state_code}}
+                  <span class="u-inline-label">State:</span>
+                  {{customer_receiver_bill_to_details.state}}
+                </td>
+              </tr>
+              <tr>
+                <td class="kv-label">GSTIN:</td>
+                <td>{{customer_receiver_bill_to_details.gstin}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">GC No.:</td>
+                <td>
+                  {{customer_receiver_bill_to_details.gc_no}}
+                  <span class="u-inline-label">GC Date:</span>
+                  {{customer_receiver_bill_to_details.gc_date}}
+                </td>
+              </tr>
+            </table>
+          </td>
+
+        </tr>
+
+        <!-- ── Document Details | Consignee — column headers ────────── -->
+        <tr>
+          <th>Document Details</th>
+          <th>Consignee/Ship to Details</th>
+        </tr>
+
+        <!-- ── Document Details | Consignee — data ──────────────────── -->
+        <tr>
+
+          <!-- Document Details -->
+          <td>
+            <table class="kv-table">
+              <tr>
+                <td class="kv-label">Deliver Challan No:</td>
+                <td>{{document_details.delivery_challan_no}}</td>
+              </tr>
+              <tr>
+                <td class="kv-value">Delivery Challan Date:</td>
+                <td>{{document_details.delivery_challan_date}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">Place of Supply:</td>
+                <td>{{document_details.place_of_supply}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">RCM Flag:</td>
+                <td>{{document_details.rcm_flag}}</td>
+              </tr>
+              <tr>
+                <!-- Full label is in static text; variable holds only the reg. number -->
+                <td colspan="2" class="u-small">
+                  Registered with Carriage by Road Act. 2007 No:
+                  {{document_details.road_act_no}}
+                </td>
+              </tr>
+            </table>
+          </td>
+
+          <!-- Consignee / Ship To Details -->
+          <td>
+            <table class="kv-table">
+              <tr>
+                <td class="kv-label">Name:</td>
+                <td>{{consignee_ship_to_details.name}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">Address:</td>
+                <td>{{consignee_ship_to_details.address}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">GRN Location:</td>
+                <td>{{consignee_ship_to_details.grn_location}}</td>
+              </tr>
+              <tr>
+                <td class="kv-label">State Code:</td>
+                <td>
+                  {{consignee_ship_to_details.state_code}}
+                  <span class="u-inline-label">State:</span>
+                  {{consignee_ship_to_details.state}}
+                </td>
+              </tr>
+              <tr>
+                <td class="kv-label">GSTIN:</td>
+                <td>{{consignee_ship_to_details.gstin}}</td>
+              </tr>
+            </table>
+          </td>
+
+        </tr>
+
+      </table><!-- /TABLE 1 -->
+
+
+      <!-- ══════════════════════════════════════════════════════════════
+       TABLE 2 · BILL DETAILS
+
+       Column widths — adjust percentages in <colgroup> below.
+       All 13 values must sum to 100%.
+         S.No  Desc   HSN   MatType UOM  Qty  Rate  Tax  ←CGST→  ←SGST→  Total
+          4%   23%    9%     7%      5%   6%   6%   8%   5%  5%  5%  5%   8%
+  ══════════════════════════════════════════════════════════════ -->
+      <table class="dc-table section">
+
+        <colgroup>
+          <col style="width:4%"> <!-- S.No.          -->
+          <col style="width:21%"> <!-- Description    -->
+          <col style="width:8%"> <!-- HSN Code       -->
+          <col style="width:8%"> <!-- Material Type  -->
+          <col style="width:5%"> <!-- UOM            -->
+          <col style="width:6%"> <!-- Qty            -->
+          <col style="width:6%"> <!-- Rate (Rs.)     -->
+          <col style="width:9%"> <!-- Taxable Amt    -->
+          <col style="width:5%"> <!-- CGST Rate      -->
+          <col style="width:5%"> <!-- CGST Amount    -->
+          <col style="width:5%"> <!-- SGST Rate      -->
+          <col style="width:5%"> <!-- SGST Amount    -->
+          <col style="width:9%"> <!-- Total (Rs.)    -->
+        </colgroup>
+
+        <tbody>
+
+          <!-- Section title -->
+          <tr>
+            <th colspan="13">BILL DETAILS</th>
+          </tr>
+
+          <!-- Column headers — row 1 of 2 -->
+          <tr>
+            <th rowspan="2">S.<br>No.</th>
+            <th rowspan="2" class="u-left" style="padding-left:4px">Description Of Goods</th>
+            <th rowspan="2">HSN<br>Code</th>
+            <th rowspan="2">Material<br>Type</th>
+            <th rowspan="2">UOM</th>
+            <th rowspan="2">Qty</th>
+            <th rowspan="2">Rate<br>(Rs.)</th>
+            <th rowspan="2">Taxable<br>Amt</th>
+            <th colspan="2">CGST</th>
+            <th colspan="2">SGST</th>
+            <th rowspan="2">Total<br>(Rs.)</th>
+          </tr>
+
+          <!-- Column headers — row 2 of 2 (CGST / SGST sub-columns) -->
+          <tr>
+            <th>Rate</th>
+            <th>Amt</th>
+            <th>Rate</th>
+            <th>Amt</th>
+          </tr>
+
+          <!-- ── Bill line items (Handlebars each loop) ─────────────── -->
+          {{#each bill_details}}
+          <tr>
+            <td class="u-center">{{s_no}}</td>
+            <td>{{description_of_goods}}</td>
+            <td class="u-center">{{hsn_code}}</td>
+            <td class="u-center">{{material_type}}</td>
+            <td class="u-center">{{uom}}</td>
+            <td class="u-right">{{qty}}</td>
+            <td class="u-right">{{rate_rs}}</td>
+            <td class="u-right">{{taxable_amt}}</td>
+            <td class="u-right">{{cgst_rate}}</td>
+            <td class="u-right">{{cgst_amount}}</td>
+            <td class="u-right">{{sgst_rate}}</td>
+            <td class="u-right">{{sgst_amount}}</td>
+            <td class="u-right u-bold">{{total_rs}}</td>
+          </tr>
+          {{/each}}
+
+          <!-- Grand Total -->
+          <tr>
+            <td colspan="12" class="u-right u-bold">Grand Total :</td>
+            <td class="u-right u-bold">{{summary.grand_total}}</td>
+          </tr>
+
+          <!-- Amount in words -->
+          <tr>
+            <td colspan="13">
+              <span class="u-bold">Amount in Words : - </span>{{summary.amount_in_words}}
+            </td>
+          </tr>
+
+        </tbody>
+      </table><!-- /TABLE 2 -->
+
+
+      <!-- ══════════════════════════════════════════════════════════════
+       TABLE 3 · LEGAL NOTE & AUTHORISED SIGNATORY
+  ══════════════════════════════════════════════════════════════ -->
+<div class="no-break">
+
+      <table class="dc-table section">
+        <tbody>
+
+          <!-- Header row -->
+          <tr>
+            <th width="50%" class="u-left" style="padding-left:6px">
+              Rule 55 of the CGST Act, 2017
+            </th>
+            <th width="50%">
+              CIN: {{legal_text.cin}}
+            </th>
+          </tr>
+
+          <!-- Content row -->
+          <tr>
+            <td>
+              <p class="u-small">{{legal_text.rule_55_note}}</p>
+            </td>
+            <td class="u-center">
+              <p class="u-bold" style="margin-bottom:4px">For {{sign_off.for}}</p>
+              <div class="sig-box"></div>
+            </td>
+          </tr>
+
+          <!-- Entry by / Authorised signatory -->
+          <tr>
+            <td class="u-bold u-small">Entry By : {{sign_off.entry_by}}</td>
+            <td class="u-center u-bold">{{sign_off.authorised_signatory}}</td>
+          </tr>
+
+        </tbody>
+      </table><!-- /TABLE 3 -->
+
+</div>
+      <!-- ══════════════════════════════════════════════════════════════
+       TABLE 4 · FOR INTERNAL USE ONLY
+  ══════════════════════════════════════════════════════════════ -->
+<div class="no-break">
+
+      <table class="dc-table section">
+        <tbody>
+
+          <!-- Section title -->
+          <tr>
+            <th colspan="5">For Internal use only</th>
+          </tr>
+
+          <!-- Blank spacer row (matches PDF layout — do not remove) -->
+          <tr>
+            <td colspan="5" style="height:14px"></td>
+          </tr>
+
+          <!-- Column headers -->
+          <tr>
+            <th style="width:40px">S.No.</th>
+            <th>GRN NO</th>
+            <th>GRN DATE</th>
+            <th>GRN AMT</th>
+            <th>REMARKS</th>
+          </tr>
+
+          <!-- ── GRN rows (Handlebars each loop) ───────────────────── -->
+          {{#each internal_use_only.grn_rows}}
+          <tr>
+            <td class="u-center">{{s_no}}</td>
+            <td>{{grn_no}}</td>
+            <td>{{grn_date}}</td>
+            <td class="u-right">{{grn_amt}}</td>
+            <td>{{remarks}}</td>
+          </tr>
+          {{/each}}
+
+          {{!-- <!-- Blank trailing row -->
+          <tr>
+            <td colspan="5" style="height:28px">&nbsp;</td>
+          </tr> --}}
+
+        </tbody>
+      </table><!-- /TABLE 4 -->
+</div>
+    </div><!-- /page -->
+
+
+    <script>
+      /**
+       * NUMBER FORMATTER
+       * After Handlebars fills in the values, this script reformats every
+       * right-aligned numeric cell to exactly 2 decimal places using
+       * Indian comma grouping (en-IN locale).
+       *
+       * Selector : td.u-right  (all right-aligned data cells)
+       * Skips    : cells whose content is non-numeric after removing commas
+       * Runs     : once on DOMContentLoaded
+       */
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('td.u-right').forEach(function (td) {
+          var raw = td.textContent.trim().replace(/,/g, '');
+          var num = parseFloat(raw);
+          if (!isNaN(num) && raw !== '') {
+            td.textContent = num.toLocaleString('en-IN', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+            });
+          }
+        });
+      });
+    </script>
+
+  </div>
+
+  {{/each}}
+</body>
+
+</html>

@@ -1,0 +1,12 @@
+model OM_CN_Goods_Serial {
+  id               String      @id @default(uuid())
+  shipmentDetailId String
+  shipmentDetail   OM_BR_Goods @relation(fields: [shipmentDetailId], references: [id], onDelete: Cascade)
+  ghuid            String
+  ghu              MST_OPS_GHU @relation(fields: [ghuid], references: [id])
+  serialNo         String
+  createdAt        DateTime    @default(now())
+
+  // @@unique([shipmentDetailId, serialNo])
+  @@schema("public")
+}

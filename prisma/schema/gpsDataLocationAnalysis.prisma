@@ -1,0 +1,19 @@
+model GPSData_Location_Analysis {
+  locationId             String   @id @map("location_id")
+  latitude               Float
+  longitude              Float
+  address                String
+  totalVehicles          Int      @map("total_vehicles")
+  totalStops             Int      @map("total_stops")
+  avgDurationMinutes     Float    @map("avg_duration_minutes")
+  avgDurationHours       Float    @map("avg_duration_hours")
+  totalTimeSpentMinutes  Float    @map("total_time_spent_minutes")
+  totalTimeSpentHours    Float    @map("total_time_spent_hours")
+  maxStopDurationMinutes Int      @map("max_stop_duration_minutes")
+  minStopDurationMinutes Int      @map("min_stop_duration_minutes")
+  vehiclesList           Json     @map("vehicles_list")
+  createdAt              DateTime @default(now())
+
+  @@unique([locationId, latitude, longitude])
+  @@schema("GPSData")
+}

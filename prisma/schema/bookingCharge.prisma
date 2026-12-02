@@ -1,0 +1,32 @@
+model OM_BR_Charge {
+  id               String                             @id @default(uuid())
+  chargeTypeId     String
+  chargeName       String
+  chargeRate       Float
+  chargeable       Boolean                            @default(true)
+  rateBasisCode    String
+  chargeValue      Float
+  taxRate          Int
+  materialGroup    String?
+  taxValue         Float
+  totalAmount      Float
+  bookingRequestId String?
+  isAutoPopulated  Boolean                            @default(false)
+  gcId             String?
+  goodsConsignment OM_CN_Header?                      @relation(fields: [gcId], references: [id])
+  bookingRequest   OM_BR_Header?                      @relation(fields: [bookingRequestId], references: [id])
+  chargeType       MST_INV_Item                       @relation(fields: [chargeTypeId], references: [id])
+  includingCharge  OM_BR_Charge_IncludingChargeType[]
+
+  @@schema("public")
+}
+
+model OM_BR_Charge_IncludingChargeType {
+  id           String        @id @default(uuid())
+  brChargeId   String?
+  brCharge     OM_BR_Charge? @relation(fields: [brChargeId], references: [id], onDelete: Cascade)
+  chargeTypeId String
+  chargeType   MST_INV_Item  @relation(fields: [chargeTypeId], references: [id])
+
+  @@schema("public")
+}

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{title}}</title>
+<style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      color-adjust: exact;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      color: #000;
+      background: #525659;
+    }
+
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 8mm 10mm;
+      background: #fff;
+      margin: 10mm auto;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+      page-break-after: always;
+      break-after: page;
+    }
+
+    /* No shadow/gap after the very last page, and no trailing blank page on print */
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* --- PRINT ONLY ---
+       @page margin:0 stops the browser from adding its own default print
+       margin ON TOP OF the 297mm page div (that double-margin overflow is
+       exactly what was pushing every page onto an extra blank sheet). */
+    @media print {
+      @page {
+        size: A4;
+        margin: 0;
+      }
+
+      body {
+        background: #fff;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+
+      .page {
+        margin: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .header .job-no {
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .header .copy-type {
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .section-title {
+      background: #000;
+      color: #fff;
+      font-weight: bold;
+      padding: 2px 5px;
+      font-size: 11px;
+    }
+
+    .details-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #000;
+    }
+
+    .details-table td {
+      border: 1px solid #000;
+      padding: 2px 5px;
+      vertical-align: top;
+    }
+
+    .details-table .label {
+      color: #555;
+      white-space: nowrap;
+    }
+
+    .details-table .value {
+      font-weight: bold;
+    }
+    .items-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #000;
+  margin-top: 6px;
+}
+
+.items-table th,
+.items-table td {
+  border: 1px solid #000;
+  padding: 4px 5px;
+  font-size: 11px;
+}
+
+.items-table th {
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+
+.items-table td {
+  vertical-align: middle;
+}
+.signature-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 30px;
+}
+
+.signature-table td {
+  width: 25%;
+  text-align: center;
+  vertical-align: bottom;
+  padding-top: 40px;
+  font-size: 11px;
+}
+
+.text-center {
+  text-align: center;
+}
+    .user-line {
+      margin-top: 10px;
+      font-size: 11px;
+    }
+
+    .mt4 {
+      margin-top: 4px;
+    }
+
+    .mt6 {
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+
+
+<div class="page">
+
+    <div class="header">
+
+        <div class="company-name">
+            {{companyName}}
+        </div>
+
+        <div class="report-title">
+            OFF ROAD MEMO (ORM)
+        </div>
+
+        <div class="copy-name">
+            ORM
+        </div>
+
+    </div>
+
+    <table class="details-table">
+
+        <tr>
+            <td>
+                <strong>ORM No.</strong><br>
+                {{ormNumber}}
+            </td>
+
+            <td>
+                <strong>ORM Type</strong><br>
+                {{ormType}}
+            </td>
+
+            <td>
+                <strong>ORM Location</strong><br>
+                {{ormLocation}}
+            </td>
+
+            <td>
+                <strong>Nearest City</strong><br>
+                {{nearestCity}}
+            </td>
+        </tr>
+
+        <tr>
+
+            <td>
+                <strong>Work Group</strong><br>
+                {{workGroup}}
+            </td>
+
+            <td>
+                <strong>Work Item</strong><br>
+                {{workItem}}
+            </td>
+
+            <td>
+                <strong>ORM Nature</strong><br>
+                {{ormNature}}
+            </td>
+
+            <td>
+                <strong>ORM Date</strong><br>
+                {{ormDate}}
+            </td>
+
+        </tr>
+
+        <tr>
+
+            <td>
+                <strong>Requested Amount</strong><br>
+                {{requestedAmount}}
+            </td>
+
+            <td>
+                <strong>Approved Amount</strong><br>
+                {{approvedAmount}}
+            </td>
+
+            <td>
+                <strong>Current GPS Location</strong><br>
+                {{currentGPSLocation}}
+            </td>
+
+            <td>
+                <strong>Nearest Branch</strong><br>
+                {{nearestBranch}}
+            </td>
+
+        </tr>
+
+        <tr>
+
+            <td>
+                <strong>Trip Status</strong><br>
+                {{tripStatus}}
+            </td>
+
+            <td>
+                <strong>Vehicle</strong><br>
+                {{vehicleNumber}}
+            </td>
+
+            <td>
+                <strong>Maintenance Supervisor</strong><br>
+                {{maintenanceSupervisor}}
+            </td>
+
+            <td>
+                <strong>Trip Sheet No.</strong><br>
+                {{tripSheetNumber}}
+            </td>
+
+        </tr>
+
+        <tr>
+
+            <td>
+                <strong>Trip No.</strong><br>
+                {{tripNumber}}
+            </td>
+
+            <td>
+                <strong>Driver Name</strong><br>
+                {{driverName}}
+            </td>
+
+            <td>
+                <strong>Driver Mobile</strong><br>
+                {{driverMobile}}
+            </td>
+
+            <td>
+                <strong>Fleet Traffic</strong><br>
+                {{fleetTraffic}}
+            </td>
+
+        </tr>
+
+        <tr>
+
+            <td colspan="2">
+                <strong>Driver Comments</strong><br>
+                {{driverComments}}
+            </td>
+
+            <td>
+                <strong>Fleet Supervisor Remarks</strong><br>
+                {{fleetSupervisorRemarks}}
+            </td>
+
+            <td>
+                <strong>Maintenance Supervisor Remarks</strong><br>
+                {{maintenanceSupervisorRemarks}}
+            </td>
+
+        </tr>
+
+    </table>
+
+    <br>
+
+    <h3>Parts Details</h3>
+
+    <table class="items-table">
+
+        <thead>
+
+        <tr>
+
+            <th>Sr No.</th>
+
+            <th>Item Sub Group</th>
+
+            <th>Item Name</th>
+
+            <th>Equipment Qty</th>
+
+            <th>Old Parts Required</th>
+
+        </tr>
+
+        </thead>
+
+        <tbody>
+
+        {{#each parts}}
+
+        <tr>
+
+            <td>{{inc @index}}</td>
+
+            <td>{{itemSubGroup}}</td>
+
+            <td>{{itemName}}</td>
+
+            <td style="text-align:center;">
+                {{equipmentQuantity}}
+            </td>
+
+            <td style="text-align:center;">
+                {{#if oldPartsRequired}}
+                    Yes
+                {{else}}
+                    No
+                {{/if}}
+            </td>
+
+        </tr>
+
+        {{/each}}
+
+        {{#unless parts.length}}
+
+        <tr>
+
+            <td colspan="5" style="text-align:center;">
+                No Parts Available
+            </td>
+
+        </tr>
+
+        {{/unless}}
+
+        </tbody>
+
+    </table>
+
+        <br><br>
+
+    <table class="signature-table">
+
+        <tr>
+
+            <td>
+                ___________________________<br>
+                Driver Signature
+            </td>
+
+            <td>
+                ___________________________<br>
+                Maintenance Supervisor
+            </td>
+
+            <td>
+                ___________________________<br>
+                Fleet Supervisor
+            </td>
+
+            <td>
+                ___________________________<br>
+                Authorized Signatory
+            </td>
+
+        </tr>
+
+    </table>
+
+</div>
+
+
+
+</body>
+
+</html>

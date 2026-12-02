@@ -1,0 +1,23 @@
+model FLT_Vehicle_Daily_Kilometer {
+  id            String           @id @default(uuid())
+  vehicleId     String
+  vehicle       MST_FLT_Vehicle  @relation(fields: [vehicleId], references: [id])
+  vehicleNumber String
+  date          DateTime
+  opKilometer   Float
+  runKilometer  Float
+  cbKilometer   Float
+  clientId      Int
+  companyId     String?
+  company       MST_ADM_Company? @relation(fields: [companyId], references: [id])
+  createdBy     String
+  createdById   String
+  createdByRole String
+  createdAt     DateTime         @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+
+  @@unique([clientId, vehicleId, vehicleNumber, date])
+  @@index([vehicleNumber])
+  @@schema("public")
+}

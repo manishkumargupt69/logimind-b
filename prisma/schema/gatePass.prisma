@@ -1,0 +1,79 @@
+model MST_Gate_Pass {
+  id                      String                       @id @default(uuid())
+  gpNumber                String
+  gpDate                  DateTime
+  locationId              String
+  location                MST_ADM_Branch               @relation(fields: [locationId], references: [id])
+  storeId                 String?
+  store                   MST_INV_Store?               @relation(fields: [storeId], references: [id])
+  vendorId                String
+  vendor                  MST_ACT_Vendor               @relation(fields: [vendorId], references: [id])
+  vendorName              String?
+  vendorAddress           String?
+  orderType               String?                       
+  purposeId               String?
+  purpose                 MST_GBL_GeneralCode?         @relation("gatePassPurpose", fields: [purposeId], references: [id])
+  statusId                String
+  status                  MST_GBL_GeneralCode          @relation("gatePassStatus", fields: [statusId], references: [id])
+  remarks                 String?
+  totalValue              Float                        @default(0)
+  isReturnable            Boolean                      @default(false)
+  companyId               String
+  company                 MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  clientId                Int
+  createdByRole           String
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                     @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  dispatchDate            DateTime?
+  dispatchBy              String?
+  dispatchById            String?
+  dispatchAt              DateTime?
+  deletedBy               String?
+  deletedAt               DateTime?
+  deleted                 Boolean                      @default(false)
+  gatePassItems           MST_Gate_Pass_Item[]
+  approvals               MA_WF_Approval[]
+  gatePassSerials         MST_Gate_Pass_Serial[]
+
+  @@unique([clientId, companyId, gpNumber])
+  @@schema("public")
+}
+
+model MST_Gate_Pass_Item {
+  id                      String                       @id @default(uuid())
+  gatePassId              String
+  gatePass                MST_Gate_Pass                @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+  itemId                  String 
+  item                    MST_INV_Item                 @relation(fields: [itemId], references: [id])
+  itemName                String?
+  inventoryStatusId       String 
+  inventoryStatus         MST_GBL_Inventory_Status     @relation(fields: [inventoryStatusId], references: [id])
+  stockStatusId           String 
+  stockStatus             MST_GBL_Stock_Status         @relation(fields: [stockStatusId], references: [id])
+  stockQuantity           Float                        @default(0)
+  uom                     String?
+  dispatchQty             Float                        @default(0)
+  reason                  String?
+  remark                  String?
+  gatePassSerials         MST_Gate_Pass_Serial[]
+
+  @@schema("public")
+}
+
+model MST_Gate_Pass_Serial {
+  id                  String                @id @default(uuid())
+  gatePassId          String
+  gatePass            MST_Gate_Pass        @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+  gatePassItemId      String
+  gatePassItem        MST_Gate_Pass_Item   @relation(fields: [gatePassItemId], references: [id], onDelete: Cascade)
+  itemId              String
+  item                MST_INV_Item          @relation(fields: [itemId], references: [id])
+  serialNo            String
+  createdAt           DateTime              @default(now())
+
+  @@unique([gatePassItemId, serialNo])
+  @@schema("public")
+}

@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Quotation - APML</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      color: #000;
+      background: #fff;
+    }
+
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 0;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header-img {
+      width: 100%;
+      display: block;
+    }
+
+    .footer-img {
+      width: 100%;
+      display: block;
+      margin-top: auto;
+    }
+
+    .content {
+      padding: 4mm 8mm;
+      flex: 1;
+    }
+
+    .quotation-banner {
+      background: #e02020;
+      color: #fff;
+      text-align: center;
+      font-weight: bold;
+      font-size: 13px;
+      padding: 3px 0;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+
+    .top-info-table {
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+
+    .ti-label {
+      font-weight: bold;
+      white-space: nowrap;
+      padding: 2px 0;
+    }
+
+    .ti-sep {
+      padding: 2px 6px;
+    }
+
+    .ti-value {
+      padding: 2px 0;
+      font-weight: normal;
+    }
+
+    .client-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+
+    .cl-label {
+      font-weight: bold;
+      white-space: nowrap;
+      padding: 2px 0;
+      vertical-align: top;
+    }
+
+    .cl-sep {
+      padding: 2px 6px;
+      vertical-align: top;
+    }
+
+    .cl-value {
+      padding: 2px 0;
+      vertical-align: top;
+    }
+
+    .top-info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+    }
+
+    .top-info .left-block {
+      flex: 1;
+    }
+
+    .right-block {
+      border: 1px solid #000;
+      padding: 4px 8px;
+      font-size: 10px;
+      text-align: left;
+      min-width: 160px;
+    }
+
+    .gstin-row {
+      display: flex;
+      align-items: stretch;
+      margin-top: 4px;
+      border: 1px solid #000;
+    }
+
+    .gstin-label {
+      background: #e02020;
+      color: #fff;
+      font-weight: bold;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .gstin-number {
+      padding: 4px 8px;
+      font-weight: bold;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+    }
+
+    .gstin-state {
+      font-size: 9px;
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    .info-row {
+      margin-bottom: 2px;
+    }
+
+    .info-row span {
+      font-weight: bold;
+    }
+
+    .client-box {
+      border: 1px solid #000;
+      padding: 5px 8px;
+      margin-bottom: 6px;
+      display: flex;
+      gap: 10px;
+      font-size: 10.5px;
+    }
+
+    .client-box .client-left {
+      flex: 1;
+    }
+
+    .client-box .client-right {
+      flex: 1;
+    }
+
+    .field-row {
+      margin-bottom: 3px;
+    }
+
+    .field-value {
+      font-weight: bold;
+    }
+
+    .section-title-gray {
+      background: #d0d0d0;
+      font-weight: bold;
+      text-align: center;
+      padding: 3px 5px;
+      font-size: 11px;
+      margin-bottom: 4px;
+      border: 1px solid #aaa;
+    }
+
+    .dear-block {
+      font-size: 10.5px;
+      margin-bottom: 6px;
+    }
+
+    .dear-block p {
+      margin-bottom: 3px;
+    }
+
+    .particulars-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 4px;
+      font-size: 10.5px;
+    }
+
+    .particulars-table th {
+      background: #d0d0d0;
+      border: 1px solid #aaa;
+      padding: 3px 6px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .particulars-table td {
+      border: 1px solid #aaa;
+      padding: 3px 6px;
+    }
+
+    .amt {
+      text-align: right;
+      font-weight: bold;
+    }
+
+    .gst-block {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+      gap: 10px;
+    }
+
+    .gst-block .left-note {
+      flex: 1.5;
+      font-style: italic;
+      font-size: 10px;
+      color: #333;
+      border: 1px solid #aaa;
+      padding: 4px 6px;
+    }
+
+    .totals-box {
+      flex: 1;
+    }
+
+    .totals-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+
+    .totals-table td {
+      border: 1px solid #aaa;
+      padding: 2px 6px;
+    }
+
+    .grand-total {
+      background: #e02020;
+      color: #fff;
+      font-weight: bold;
+    }
+
+    .right {
+      text-align: right;
+    }
+
+    .payment-section {
+      margin-bottom: 6px;
+      font-size: 10.5px;
+    }
+
+    .payment-section ol {
+      padding-left: 14px;
+      margin-bottom: 6px;
+    }
+
+    .payment-section ol li {
+      margin-bottom: 2px;
+    }
+
+    .payment-flex {
+      display: flex;
+      gap: 10px;
+    }
+
+    .cancel-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+
+    .cancel-table th,
+    .cancel-table td {
+      border: 1px solid #aaa;
+      padding: 2px 6px;
+      text-align: center;
+    }
+
+    .cancel-table th {
+      background: #d0d0d0;
+      font-weight: bold;
+    }
+
+    .bank-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+
+    .bank-table td {
+      border: 1px solid #aaa;
+      padding: 2px 6px;
+    }
+
+    .blabel {
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .bvalue {
+      font-weight: bold;
+    }
+
+    .terms-section,
+    .transit-section,
+    .exclusions-section,
+    .restricted-section,
+    .todo-section {
+      font-size: 10px;
+      margin-bottom: 6px;
+    }
+
+    .terms-section ul,
+    .transit-section ul,
+    .exclusions-section ul,
+    .restricted-section ul,
+    .todo-section ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .terms-section ul li,
+    .transit-section ul li,
+    .exclusions-section ul li,
+    .restricted-section ul li,
+    .todo-section ul li {
+      margin-bottom: 2px;
+    }
+
+    .terms-section ul li::before,
+    .transit-section ul li::before,
+    .exclusions-section ul li::before,
+    .restricted-section ul li::before,
+    .todo-section ul li::before {
+      content: "* ";
+    }
+
+    .transit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10px;
+      margin-top: 6px;
+      margin-bottom: 6px;
+    }
+
+    .transit-table th,
+    .transit-table td {
+      border: 1px solid #aaa;
+      padding: 3px 6px;
+      text-align: center;
+    }
+
+    .transit-table th {
+      background: #d0d0d0;
+      font-weight: bold;
+    }
+
+    .checklist-section {
+      display: flex;
+      gap: 10px;
+      font-size: 10px;
+      margin-bottom: 6px;
+    }
+
+    .checklist-section .col {
+      flex: 1;
+    }
+
+    .checklist-section ul {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .checklist-section ul li {
+      margin-bottom: 2px;
+    }
+
+    .checklist-section ul li::before {
+      content: "* ";
+    }
+
+    .ancillary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10px;
+      margin-bottom: 6px;
+    }
+
+    .ancillary-table td {
+      border: 1px solid #aaa;
+      padding: 3px 8px;
+    }
+
+    .check {
+      color: green;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .generated-by {
+      font-size: 10px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .bold {
+      font-weight: bold;
+    }
+
+    .mt4 {
+      margin-top: 4px;
+    }
+
+    .mt6 {
+      margin-top: 6px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- PAGE 1 -->
+  <div class="page">
+    <img class="header-img" src="/images/header.png" alt="APML Header" />
+    <div class="content">
+      <div class="quotation-banner">QUOTATION</div>
+
+
+      <div class="top-info">
+        <div class="left-block">
+          <table class="top-info-table">
+            <tr>
+              <td class="ti-label">Quotation No.</td>
+              <td class="ti-sep">:</td>
+              <td class="ti-value">{{data.quotationNo}}</td>
+              <td class="ti-label" style="padding-left:10mm;">Date</td>
+              <td class="ti-sep">:</td>
+              <td class="ti-value">{{data.date}}</td>
+            </tr>
+            <tr>
+              <td class="ti-label">Vehicle Type</td>
+              <td class="ti-sep">:</td>
+              <td class="ti-value">{{data.vehicleType}}</td>
+              <td class="ti-label" style="padding-left:10mm;">CFT</td>
+              <td class="ti-sep">:</td>
+              <td class="ti-value">{{data.cft}}</td>
+            </tr>
+            <tr>
+              <td class="ti-label">Pay Mode</td>
+              <td class="ti-sep">:</td>
+              <td class="ti-value" colspan="3">{{data.payMode}}</td>
+            </tr>
+          </table>
+        </div>
+        <div class="right-block">
+          <div>Registered with carriage by Road Act,2007</div>
+          <div>Pan No.: <span class="bold">{{data.panNo}}</span></div>
+          <div class="gstin-row">
+            <div class="gstin-label">GSTIN</div>
+            <div class="gstin-number">{{data.gstin}}</div>
+          </div>
+          <div class="gstin-state">({{data.gstinState}})</div>
+        </div>
+      </div>
+
+      <div class="client-box">
+        <div class="client-left">
+          <table class="client-table">
+            <tr>
+              <td class="cl-label" colspan="3">To,</td>
+            </tr>
+            <tr>
+              <td class="cl-label">Mr.Ms. /M/s</td>
+              <td class="cl-sep">:</td>
+              <td class="cl-value"><span class="bold">{{data.client.name}}</span></td>
+            </tr>
+            <tr>
+              <td class="cl-label">Name of Company</td>
+              <td class="cl-sep">:</td>
+              <td class="cl-value">{{data.client.company}}</td>
+            </tr>
+            <tr>
+              <td class="cl-label">Client GST No.</td>
+              <td class="cl-sep">:</td>
+              <td class="cl-value"><span class="bold">{{data.client.gstNo}}</span></td>
+            </tr>
+            <tr>
+              <td class="cl-label">GST Exempted</td>
+              <td class="cl-sep">:</td>
+              <td class="cl-value"><span class="bold">{{data.client.gstExempted}}</span></td>
+            </tr>
+          </table>
+        </div>
+        <div class="client-right">
+          <table class="client-table">
+            <tr>
+              <td class="cl-label">Address</td>
+              <td class="cl-sep">:</td>
+              <td class="cl-value"><span class="bold">{{data.client.address}}</span></td>
+            </tr>
+            <tr>
+              <td class="cl-label" style="padding-top:6px;">Movement Date</td>
+              <td class="cl-sep" style="padding-top:6px;">:</td>
+              <td class="cl-value" style="padding-top:6px;"><span class="bold">{{data.client.movementDate}}</span></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-title-gray">{{data.serviceType}}</div>
+
+      <div class="dear-block">
+        <p><span class="bold">Dear Sir/Madam,</span></p>
+        <p>We thank you for your valuable enquiry for transportation of used household goods from <span
+            class="bold">{{data.from}}</span> to <span class="bold">{{data.to}}</span></p>
+        <p>We are pleased to quote our rates for the same as under:</p>
+      </div>
+
+      <table class="particulars-table">
+        <thead>
+          <tr>
+            <th colspan="2">PARTICULARS</th>
+            <th>Regular</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>*</td>
+            <td>Freight charges for transportation of used household goods for personal use</td>
+            <td class="amt">₹ {{data.freight}}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="gst-block">
+        <div class="left-note">
+          GST exempted for an unregistered person and unregistered casual tax payer, (as per notification no
+          32/2017-central Tax rate) otherwise extra @ 18%
+        </div>
+        <div class="totals-box">
+          <table class="totals-table">
+            <tr>
+              <td>Gross Freight</td>
+              <td class="right">₹ {{data.freight}}.00</td>
+            </tr>
+            <tr>
+              <td>0.00 % SGST</td>
+              <td class="right">₹ {{data.sgst}}.00</td>
+            </tr>
+            <tr>
+              <td>0.00 % CGST</td>
+              <td class="right">₹ {{data.cgst}}.00</td>
+            </tr>
+            <tr>
+              <td>0.00 % IGST</td>
+              <td class="right">₹ {{data.igst}}.00</td>
+            </tr>
+            <tr class="grand-total">
+              <td>GRAND TOTAL</td>
+              <td class="right">₹ {{data.grandTotal}}.00</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <table class="particulars-table mt4">
+        <thead>
+          <tr>
+            <th>Advance Receipt No</th>
+            <th>Advance Receipt Date</th>
+            <th>Advance Receipt Amount</th>
+            <th>Payment Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each data.advanceReceipts}}
+          <tr>
+            <td>{{this.receiptNo}}</td>
+            <td>{{this.receiptDate}}</td>
+            <td class="right">{{this.amount}}</td>
+            <td>{{this.paymentMode}}</td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      <div style="font-size:10px; margin-top:3px;"><span class="bold">Advance Amount Collected : ₹
+          {{data.advanceAmountCollected}}/-</span></div>
+
+      <div class="section-title-gray mt6">PAYMENT TERMS</div>
+      <div class="payment-section">
+        <ol>
+          {{#each data.paymentTerms.terms}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ol>
+        <div class="payment-flex">
+          <div style="flex:1;">
+            <table class="cancel-table">
+              <thead>
+                <tr>
+                  <th>No. days left for packing</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#each data.paymentTerms.cancellationCharges}}
+                <tr>
+                  <td>{{this.days}}</td>
+                  <td>{{this.amount}}</td>
+                </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+          <div style="flex:1;">
+            <div class="bold mt4" style="margin-bottom:4px;">Account details for NEFT / RTGS / IMPS:</div>
+            <table class="bank-table">
+              <tr>
+                <td class="blabel">Bank Name :</td>
+                <td class="bvalue">{{data.paymentTerms.bankDetails.bankName}}</td>
+              </tr>
+              <tr>
+                <td class="blabel">Bank Branch :</td>
+                <td class="bvalue">{{data.paymentTerms.bankDetails.bankBranch}}</td>
+              </tr>
+              <tr>
+                <td class="blabel">Account Type :</td>
+                <td class="bvalue">{{data.paymentTerms.bankDetails.accountType}}</td>
+              </tr>
+              <tr>
+                <td class="blabel">Account No. :</td>
+                <td class="bvalue">{{data.paymentTerms.bankDetails.accountNo}}</td>
+              </tr>
+              <tr>
+                <td class="blabel">IFSC Code :</td>
+                <td class="bvalue">{{data.paymentTerms.bankDetails.ifscCode}}</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title-gray">GENERAL TERMS &amp; CONDITIONS</div>
+      <div class="terms-section">
+        <ul>
+          {{#each data.generalTerms}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+    </div>
+    <img class="footer-img" src="/images/footer.png" alt="APML Footer" />
+  </div>
+
+  <!-- PAGE 2 -->
+  <div class="page">
+    <div class="content">
+      <table class="transit-table mt4">
+        <thead>
+          <tr>
+            <th>Goods Type</th>
+            <th colspan="4">Used House Hold Goods</th>
+            <th>Used CAR</th>
+          </tr>
+          <tr>
+            <th>Type of Consignment</th>
+            <th colspan="2">Full Truck Load</th>
+            <th>Cubes (Metro to Metro)</th>
+            <th>Shared / APML Lite</th>
+            <th>Metro to Metro</th>
+          </tr>
+          <tr>
+            <th></th>
+            <th>Regular Vehicle</th>
+            <th>Smart Vehicle</th>
+            <th></th>
+            <th></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Kms Run / Per Day</td>
+            <td>Upto 370 Kms</td>
+            <td>Upto 425 Kms</td>
+            <td>Upto 250 Kms + 02 Days</td>
+            <td>Upto 200 Kms + 03 Days</td>
+            <td>Upto 200 Kms</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="terms-section">
+        <ul>
+          {{#each data.clientInstructions}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+
+      <div class="section-title-gray">TRANSIT RISK COVERAGE</div>
+      <div class="transit-section">
+        <p>{{data.transitRiskCoverage.description}}</p>
+        <ul class="mt4">
+          {{#each data.transitRiskCoverage.points}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+
+      <div class="section-title-gray">QUOTATION EXCLUSIONS</div>
+      <div class="exclusions-section">
+        <ul>
+          {{#each data.quotationExclusions}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+
+      <div class="section-title-gray">RESTRICTED ITEMS</div>
+      <div class="restricted-section">
+        <ul>
+          {{#each data.restrictedItems}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+
+
+
+    </div>
+    <img class="footer-img" src="/images/footer.png" alt="APML Footer" />
+  </div>
+
+  <!-- PAGE 3 -->
+  <div class="page">
+    <div class="content">
+      <div class="section-title-gray">TO BE DONE BY CLIENT BEFORE PACKING</div>
+      <div class="todo-section">
+        <ul>
+          {{#each data.toBedoneByclient}}
+          <li>{{this}}</li>
+          {{/each}}
+        </ul>
+      </div>
+
+      <div class="section-title-gray">DOCUMENT CHECKLIST</div>
+      <div class="checklist-section mt4">
+        <div class="col">
+          <ul>
+            {{#each data.documentChecklist.left}}
+            <li>{{this}}</li>
+            {{/each}}
+          </ul>
+        </div>
+        <div class="col">
+          <ul>
+            {{#each data.documentChecklist.right}}
+            <li>{{this}}</li>
+            {{/each}}
+          </ul>
+        </div>
+      </div>
+
+      <div class="bold mt6" style="font-size:10.5px;">Cost of ancillary services (in relation to transportation by Road)
+        included:</div>
+      <table class="ancillary-table mt4">
+        <tr>
+          <td><span class="check">✓</span></td>
+          <td>Loading</td>
+          <td><span class="check">✓</span></td>
+          <td>Unloading</td>
+          <td><span class="check">✓</span></td>
+          <td>Freight on Value</td>
+        </tr>
+        <tr>
+          <td><span class="check">✓</span></td>
+          <td>Packing</td>
+          <td><span class="check">✓</span></td>
+          <td>Unpacking</td>
+          <td></td>
+          <td></td>
+        </tr>
+      </table>
+
+      <div class="generated-by mt6">
+        <div>Generated by.: {{data.generatedBy}}</div>
+        <div>Phone No: {{data.phoneNo}}</div>
+        <div>Download Date: {{data.downloadDate}}</div>
+      </div>
+    </div>
+    <img class="footer-img" src="/images/footer.png" alt="APML Footer" />
+  </div>
+
+</body>
+
+</html>

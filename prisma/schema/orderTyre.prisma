@@ -1,0 +1,60 @@
+model FLT_Tyre_Order_Transaction {
+  id            String                              @id @default(uuid())
+  billNo        String?
+  billDate      DateTime                            @default(now())
+  vendorId      String
+  vendor        MST_ACT_Vendor                      @relation(fields: [vendorId], references: [id])
+  locationId    String
+  location      MST_ADM_Branch                      @relation(fields: [locationId], references: [id])
+  storeId       String
+  store         MST_INV_Store                       @relation(fields: [storeId], references: [id])
+  orderType     OrderType
+  noOfTyres     Int
+  balanceQty    Int?
+  submit        Boolean                             @default(false)
+  scrapDate     DateTime
+  saleRemarks   String?
+  statusId      String
+  status        MST_GBL_GeneralCode                 @relation(fields: [statusId], references: [id])
+  tyres         FLT_Tyre_Order_Transaction_Detail[]
+  companyId     String
+  clientId      Int
+  createdById   String
+  createdByRole String
+  createdBy     String
+  createdAt     DateTime                            @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean                             @default(false)
+  gsrn          PRC_GSRN_Header[]
+  approvals     MA_WF_Approval[]
+
+  @@schema("public")
+}
+
+model FLT_Tyre_Order_Transaction_Detail {
+  id           String                     @id @default(uuid())
+  orderId      String
+  order        FLT_Tyre_Order_Transaction @relation(fields: [orderId], references: [id])
+  tyreId       String
+  tyre         MST_FLT_Tyre_Master        @relation(fields: [tyreId], references: [id])
+  saleAmount   Float?
+  claimAmount  Float?
+  remarks      String?
+  initialDepth Float?
+  currentDepth Float?
+  initialKm    Float?
+  currentKm    Float?
+
+  @@schema("public")
+}
+
+enum OrderType {
+  Scrap
+  Claim
+  Remould
+
+  @@schema("public")
+}

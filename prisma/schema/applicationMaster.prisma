@@ -1,0 +1,29 @@
+model MST_ST_Application {
+  id                    String              @id @default(uuid())
+  applicationName       String
+  applicationDevURL     String?
+  applicationStagingURL String?
+  applicationProdURL    String?
+  technologyFrontEnd    String?
+  technologyBackEnd     String?
+  technologyDatabase    String?
+  contactPerson         String?
+  supportHeadId         String?
+  supportHead           MST_ADM_Employee?   @relation("ApplicationSupportHead", fields: [supportHeadId], references: [id])
+  developmentHeadId     String?
+  developmentHead       MST_ADM_Employee?   @relation("ApplicationDevelopmentHead", fields: [developmentHeadId], references: [id])
+  clientId              Int
+  createdAt             DateTime            @default(now())
+  updateAt              DateTime?
+  createdBy             String
+  createdById           String
+  createdByRole         String
+  updateBy              String?
+  ms_st_SubProcess      MST_ST_SubProcess[]
+  opt_ST_Ticket         OPS_ST_Ticket[]
+  deletedBy             String?
+  deletedAt             DateTime?
+  deleted               Boolean             @default(false)
+
+  @@schema("public")
+}

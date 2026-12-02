@@ -1,0 +1,10 @@
+model MST_ADM_User_Customer {
+  id         String          @id @default(uuid())
+  userId     String
+  customerId String
+  user       MST_ADM_User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer   MST_CC_Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, customerId])
+  @@schema("public")
+}

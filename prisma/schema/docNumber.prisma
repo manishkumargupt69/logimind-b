@@ -1,0 +1,30 @@
+model MST_ADM_DOC_Number {
+  id            String              @id @default(uuid())
+  prefix        String
+  typeId        String
+  type          MST_GBL_GeneralCode @relation(fields: [typeId], references: [id])
+  branch        Boolean             @default(false)
+  julianDate    Boolean             @default(false)
+  year          String?
+  month         String?
+  day           String?
+  dateFormat    String?
+  startNumber   Int
+  endNumber     Int
+  currentNumber Int
+  padding       Int
+  suffix        String?
+  isActive      Boolean             @default(false)
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  createdAt     DateTime            @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  companyId     String?
+  company       MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+
+  @@unique([typeId, clientId, companyId])
+  @@schema("public")
+}

@@ -1,0 +1,11 @@
+model CNB_Contract_Rate_ChargeType {
+  id              String                @id @default(uuid())
+  contractRateId  String?
+  contractRate    CNB_Contract_Rate?    @relation(fields: [contractRateId], references: [id], onDelete: Cascade)
+  chargeTypeId    String
+  chargeType      MST_INV_Item          @relation(fields: [chargeTypeId], references: [id])
+  conractRateNTId String?
+  contractRateNT  CNB_Contract_NT_Rate? @relation(fields: [conractRateNTId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

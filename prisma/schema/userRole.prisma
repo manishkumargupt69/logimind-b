@@ -1,0 +1,10 @@
+model MST_ADM_User_Role {
+  id            String               @id @default(uuid())
+  roleId        String
+  role          MST_GBL_Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  userCompanyId String
+  userCompany   MST_ADM_User_Company @relation(fields: [userCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([roleId, userCompanyId], map: "user_role_index")
+  @@schema("public")
+}

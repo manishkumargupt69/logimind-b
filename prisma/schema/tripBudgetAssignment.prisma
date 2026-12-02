@@ -1,0 +1,44 @@
+model FLT_Trip_Budget_Assignment {
+  id                      String                 @id @default(uuid())
+  tripId                  String
+  trip                    OPS_PE_TRIP_HEADER     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripNumber              String
+  vehicleNumber           String
+  driver                  String
+  tripSheetNo             String
+  budgetedAdvCash         Float?                 @default(0)
+  budgetedHSD             Float                  @default(0)
+  budgetAmount            Float                  @default(0)
+  routeKm                 Float?                 @default(0)
+  advReqHSD               Float?                 @default(0)
+  advReqHSDAmount         Float?                 @default(0)
+  advReqAmount            Float?                 @default(0)
+  advHSDDisbursed         Float?                 @default(0)
+  advHSDDisbursedAmount   Float?                 @default(0)
+  advDisbursedAmount      Float?                 @default(0)
+  balancedAmount          Float?                 @default(0)
+  accountedAmount         Float?                 @default(0)
+  accountedHSD            Float?
+  budgetMatrixId          String?
+  budgetMatrix            MST_FLT_Budget_Matrix? @relation(fields: [budgetMatrixId], references: [id])
+  otherBudgetedCash       Float?
+  advReqOtherAmount       Float?                 @default(0)
+  advOtherDisbursedAmount Float?                 @default(0)
+  remarks                 String?
+  lastUpdatedBy           String?
+  clientId                Int
+  companyId               String
+  company                 MST_ADM_Company        @relation(fields: [companyId], references: [id])
+  createdBy               String
+  createdById             String
+  createdByRole           String
+  createdAt               DateTime               @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+
+  @@unique([tripId, budgetMatrixId, clientId, companyId, vehicleNumber])
+  @@index([tripId])
+  @@index([budgetMatrixId])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

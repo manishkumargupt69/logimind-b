@@ -1,0 +1,25 @@
+model MST_CFG_SLA_Master {
+  id             String              @id @default(uuid())
+  slaCategoryId  String
+  slaCategory    MST_GBL_GeneralCode @relation("slaMasterSlaCategory", fields: [slaCategoryId], references: [id])
+  serviceLevelId String
+  serviceLevel   MST_GBL_GeneralCode @relation("slaMasterServiceLevel", fields: [serviceLevelId], references: [id])
+  KPIId          String
+  KPI            MST_GBL_GeneralCode @relation("slaMasterKpi", fields: [KPIId], references: [id])
+  target         Float?
+  clientId       Int
+  companyId      String?
+  company        MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+  createdByRole  String
+  createdById    String
+  createdBy      String?
+  createdAt      DateTime            @default(now())
+  updateBy       String?
+  updateAt       DateTime?
+  deletedAt      DateTime?
+  deletedBy      String?
+  deleted        Boolean             @default(false)
+
+  @@unique([slaCategoryId, serviceLevelId, KPIId, clientId, companyId, deleted], name: "unique_sla_master")
+  @@schema("public")
+}

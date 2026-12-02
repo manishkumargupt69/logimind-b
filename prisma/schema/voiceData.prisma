@@ -1,0 +1,88 @@
+model VoiceData_CallLog {
+  id                                   String    @id @default(uuid())
+  callNumber                           String   
+  callVlogNumber                       String    
+  callStartTime                        DateTime? 
+  callEndTime                          DateTime? 
+  duration                             String?  
+  callType                             String?  
+  callCli                              String?   
+  callLeadId                           String?   
+  callServiceName                      String?   
+  callAgentName                        String?   
+  callAgentTerminal                    String?   
+  callAgentLoginId                     String?   
+  callEndTypeName                      String?  
+  callTrunkNumber                      String?  
+  callReadFlag                         String?   
+  callDni                              String?   
+  subDisposition                       String?   
+  callConference                       String?   
+  callPeerDisconnected                 String?   
+  fixAgent                             String? 
+  summary                              String?
+  transcription                        String?
+  sentiment                            String?
+  filename                             String? 
+  remark                               String?
+  sentiment_customer                   String? 
+  sentiment_executive                  String? 
+  sop_filled_form                      String?
+  sop_survey_suggested                 String?
+  time_taken_answer                    String?
+  feedback                             String?
+  callback                             String?
+  language_spoken                      String?
+  escalation_risk                      String?
+  missed_opportunity_flag              String?
+  call_outcome                         String?
+  talk_ratio                           String?
+  next_followup_committed              String?
+  objection_reason                     String?
+  problem_resolving_skill              String?
+  executive_interested_disinterested   String?
+  suggested_booking                    String?
+  rating                               String?
+  comments                             String?
+  greeting                             String?
+  ownership_resolution                 String?
+  sop_adherence                        String?
+  communication_tone                   String?
+  closing_followup                     String?
+  improvement_suggested                String?
+  positive_words                       String?
+  negative_words                       String?
+  stopwords                            String?
+  customer_repeat_count                String?
+  executive_word_sharpness             String?
+  executive_speech_rate                String?
+  call_fresh_repeat                    String?
+  false_commitment                     String?
+  risk_coverage                        String?
+  transit_time                         String?
+  enquiry_escalation_analysis          Json?
+  small_item_booking_request           Json?
+  repeat_call_escalation_flag          String?
+  agent_negotiation_effort             Json?
+  same_call_booking_status             String?  
+  clientId                             Int?
+  createdAt                            DateTime  @default(now())
+  agentAudits                          AI_Agent_Audit[]
+ 
+  @@schema("public")
+}
+
+model AI_Agent_Audit {
+  id                String                @id @default(uuid())
+  agentId           String
+  agent             VoiceData_CallLog     @relation(fields: [agentId], references: [id])
+  agentLoginId      String
+  agentName         String?
+  rating            String?
+  avgRating         String?
+  weekStartDate     DateTime?
+  weekEndDate       DateTime?
+  createdAt         DateTime             @default(now())
+
+  @@schema("public")
+}

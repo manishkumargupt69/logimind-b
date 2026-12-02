@@ -1,0 +1,45 @@
+model MST_ADM_Skill_Master_Header {
+  id            String                        @id @default(uuid())
+  workGroupId   String
+  workGroup     MST_INV_Item_Group            @relation("SkillMasterWorkGroup", fields: [workGroupId], references: [id])
+  companyId     String?
+  company       MST_ADM_Company?              @relation(fields: [companyId], references: [id])
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String?
+  createdAt     DateTime                      @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  details       MST_ADM_Skill_Master_Detail[]
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean                       @default(false)
+
+  @@unique([clientId, workGroupId, companyId])
+  @@schema("public")
+}
+
+model MST_ADM_Skill_Master_Detail {
+  id                  String                                 @id @default(uuid())
+  skillMasterHeaderId String
+  skillMasterHeader   MST_ADM_Skill_Master_Header            @relation(fields: [skillMasterHeaderId], references: [id], onDelete: Cascade)
+  workSubGroupId      String
+  workSubGroup        MST_INV_Item_Sub_Group                 @relation("SkillMasterWorkSubGroup", fields: [workSubGroupId], references: [id])
+  skillDescription    String?
+  skillSets           MST_ADM_Skill_Master_Detail_SkillSet[]
+
+  @@unique([skillMasterHeaderId, workSubGroupId])
+  @@schema("public")
+}
+
+model MST_ADM_Skill_Master_Detail_SkillSet {
+  id                  String                      @id @default(uuid())
+  skillMasterDetailId String
+  skillMasterDetail   MST_ADM_Skill_Master_Detail @relation(fields: [skillMasterDetailId], references: [id], onDelete: Cascade)
+  skillSetId          String
+  skillSet            MST_GBL_GeneralCode         @relation("SkillMasterSkillSet", fields: [skillSetId], references: [id])
+
+  @@unique([skillMasterDetailId, skillSetId])
+  @@schema("public")
+}

@@ -1,0 +1,16 @@
+model MST_FLT_Vehicle_Trailer_History {
+  id                   String           @id @default(uuid())
+  vehicleId            String
+  vehicle              MST_FLT_Vehicle  @relation("VehicleHorseHistory", fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicleNumber        String?
+  trailerVehicleId     String?
+  trailerVehicle       MST_FLT_Vehicle? @relation("VehicleTrailerHistory", fields: [trailerVehicleId], references: [id])
+  trailerVehicleNumber String?
+  fromDate             DateTime
+  toDate               DateTime?
+  remarks              String?
+  createdAt            DateTime         @default(now())
+  updateAt             DateTime?
+
+  @@schema("public")
+}

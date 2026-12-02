@@ -1,0 +1,35 @@
+model MST_FLT_Vehicle_Type {
+  id                      String                                   @id @default(uuid())
+  vehicleType             String
+  vehicleTypeDesc         String?
+  length                  Float?
+  lengthUom               String?
+  capacity                Float
+  capacityUom             String?
+  bodyTypeId              String?
+  bodyType                MST_GBL_GeneralCode?                     @relation("bodyType", fields: [bodyTypeId], references: [id])
+  vehicleCategoryId       String?
+  vehicleCategory         MST_GBL_GeneralCode?                     @relation("vehicleCategory", fields: [vehicleCategoryId], references: [id])
+  transportModeId         String?
+  transportMode           MST_GBL_GeneralCode?                     @relation("transportMode", fields: [transportModeId], references: [id])
+  companyId               String?
+  company                 MST_ADM_Company?                         @relation(fields: [companyId], references: [id])
+  clientId                Int
+  createdById             String
+  createdByRole           String
+  createdBy               String
+  createdAt               DateTime                                 @default(now())
+  updateAt                DateTime?
+  updateBy                String?
+  contractRate            CNB_Contract_Rate[]
+  VehicleMaster           MST_FLT_Vehicle[]                        @relation("VehicleType")
+  tripAdvanceBudgetMatrix MST_FLT_Budget_Matrix[]
+  scheduleMasters         MST_OPS_Schedule[]
+  Trip                    OPS_PE_TRIP_HEADER[]
+  customerVendorVehMap    MST_ADM_Customer_Vendor_VehicleMapping[]
+  OM_BR_Header            OM_BR_Header[]
+  OM_CN_Header            OM_CN_Header[]
+  carrier                 MST_OPS_Carrier[]
+
+  @@schema("public")
+}

@@ -1,0 +1,31 @@
+model VB_Package_Track {
+  id            String              @id @default(uuid())
+  packageNumber String
+  status        String // in-transit, delivered, delayed, damaged
+  bookingId     String?
+  booking       OM_BR_Header?       @relation(fields: [bookingId], references: [id])
+  gcId          String
+  gc            OM_CN_Header        @relation(fields: [gcId], references: [id])
+  tripId        String?
+  trip          OPS_PE_TRIP_HEADER? @relation(fields: [tripId], references: [id])
+  timeStamp     DateTime
+  fromBranchId  String
+  fromBranch    MST_ADM_Branch      @relation("PackageTrackingFromLocation", fields: [fromBranchId], references: [id])
+  toBranchId    String
+  toBranch      MST_ADM_Branch      @relation("PackageTrackingToLocation", fields: [toBranchId], references: [id])
+  createdBy     String
+  createdById   String
+  createdByRole String
+  remarks       String
+  clientId      Int
+  companyId     String
+  company       MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  createdAt     DateTime            @default(now())
+
+  @@index([packageNumber, timeStamp(sort: Desc)])
+  @@index([gcId, timeStamp(sort: Desc)])
+  @@index([tripId, timeStamp(sort: Desc)])
+  @@index([bookingId, timeStamp(sort: Desc)])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

@@ -1,0 +1,155 @@
+model MST_ADM_Branch {
+  id                            String                             @id @default(uuid())
+  branchName                    String
+  branchCode                    String
+  branchActualCode              String?
+  nameCode                      String                             @default("Auto")
+  branchOpenDate                DateTime?
+  branchAddress1                String
+  branchAddress2                String?
+  latitude                      Float?
+  longitude                     Float?
+  zoneId                        String?
+  zone                          MST_OPS_GEO_Zone?                  @relation(fields: [zoneId], references: [id])
+  branchManagerId               String?
+  clientId                      Int
+  createdByRole                 String
+  createdById                   String
+  createdBy                     String
+  createdAt                     DateTime                           @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  billFormat                    String?
+  billSeries                    String?
+  branchStatusId                String
+  contactEmail                  String?
+  contactPerson                 String?
+  countryId                     String?
+  contactPhone                  String?
+  crdrFormat                    String?
+  creditNoteSeries              String?
+  debitNoteSeries               String?
+  branchCloseDate               DateTime?
+  cityId                        String?
+  postalCodeId                  String?
+  stateId                       String?
+  deletedBy                     String?
+  deletedAt                     DateTime?
+  deleted                       Boolean                            @default(false)
+  BillingParty                  MST_CC_BillingParty[]
+  companyId                     String
+  company                       MST_ADM_Company                    @relation(fields: [companyId], references: [id])
+  branchManager                 MST_ADM_User?                      @relation(fields: [branchManagerId], references: [id])
+  branchStatus                  MST_GBL_GeneralCode                @relation("branchStatus", fields: [branchStatusId], references: [id])
+  baseLocationEmployees         MST_ADM_Employee[]                 @relation("EmployeeBaseLocation")
+  branchTypes                   MST_ADM_Branch_Type[]
+  city                          MST_ADM_GEO_City?                  @relation(fields: [cityId], references: [id])
+  country                       MST_ADM_GEO_Country?               @relation(fields: [countryId], references: [id])
+  postalCode                    MST_OPS_GEO_PostalCode_Area?       @relation(fields: [postalCodeId], references: [id])
+  state                         MST_ADM_GEO_State?                 @relation(fields: [stateId], references: [id])
+  StationaryBook                MST_OPS_Stationary[]
+  userBranch                    MST_ADM_User_Branch[]
+  BookingBranch                 OM_BR_Header[]                     @relation("BookingBranch")
+  OriginBranch                  OM_BR_Header[]                     @relation("OriginBranch")
+  DestinationBranch             OM_BR_Header[]                     @relation("DestinationBranch")
+  fromInternalStockTransfer     INV_STN_Header[]                   @relation("FromLocation")
+  toInternalStockTransfer       INV_STN_Header[]                   @relation("ToLocation")
+  RFQ                           PRC_RFQ_Header[]                   @relation("deliveryLocation")
+  AccountMaster                 MST_ACT_AccountMaster[]
+  Procurement_Po                PRC_PO_Header[]
+  Store                         MST_INV_Store[]                    @relation("Location")
+  bookingGoodsConsignments      OM_CN_Header[]                     @relation("BookingBranch")
+  originGoodsConsignments       OM_CN_Header[]                     @relation("OriginBranch")
+  destinationGoodsConsignments  OM_CN_Header[]                     @relation("DestinationBranch")
+  inventoryTransaction          INV_TRX_Header[]
+  onHandInventory               INV_OnHand_Header[]
+  gsrn                          PRC_GSRN_Header[]
+  gsrnReturns                   PRC_GSRN_Return_Header[]
+  PR                            PRC_PR_Header[]                    @relation("requiredBranch")
+  BayMaster                     MST_HUB_BayMaster_Header[]
+  CNTrackingFromLocation        VB_CN_Track[]                      @relation("CNTrackingFromLocation")
+  CNTrackingToLocation          VB_CN_Track[]                      @relation("CNTrackingToLocation")
+  packageFromLocation           VB_Package_Track[]                 @relation("PackageTrackingFromLocation")
+  packageToLocation             VB_Package_Track[]                 @relation("PackageTrackingToLocation")
+  hub_freighConsolidsate        HUB_INV_CN_FC_Header[]
+  hub_Loading                   HUB_INV_CN_Loading_Header[]
+  hub_receiving                 HUB_INV_CN_Receiving_Header[]
+  hubScanSessions               HUB_INV_Scan_Session_Header[]      @relation("HubScanSessionBranch")
+  hub_CNInvBranch               HUB_INV_CN_Header[]                @relation("branch")
+  hub_CNInvNextLocation         HUB_INV_CN_Header[]                @relation("nextLocation")
+  hub_CNInvSource               HUB_INV_CN_Header[]                @relation("HubCNInvSource")
+  hub_CNInvDestination          HUB_INV_CN_Header[]                @relation("HubCNInvDestination")
+  hubInventoryTransactionFrom   HUB_INV_CN_Transaction[]           @relation("HubMovementTransactionSource")
+  hubInventoryTransactionTo     HUB_INV_CN_Transaction[]           @relation("HubMovementTransactionTarget")
+  hub_Damage                    OM_CN_Damage[]
+  FleetTraffic                  MST_FLT_Fleet_Traffic[]
+  bookingJob                    OPS_BR_Job[]
+  citySalesOffice               MST_ADM_GEO_City_ClientWise[]      @relation("citySalesOffice")
+  pickupCity                    MST_ADM_GEO_City_ClientWise[]      @relation("cityPickupBranch")
+  deliveryCity                  MST_ADM_GEO_City_ClientWise[]      @relation("cityDeliveryBranch")
+  hubCity                       MST_ADM_GEO_City_ClientWise[]      @relation("cityHub")
+  onHandInventoryLot            INV_OnHand_Lot[]
+  rfqBranch                     PRC_RFQ_Header[]                   @relation("rfqBranch")
+  prBranch                      PRC_PR_Header[]                    @relation("prBranch")
+  internalStockTransferBranch   INV_STN_Header[]                   @relation("branch")
+  shipPoint                     MST_OPS_ShipPoint[]
+  onHandInventorySerial         INV_OnHand_Serial[]
+  onHandInventoryDayWise        INV_OnHand_DayWise[]
+  vendorAssociatedBranch        MST_ACT_Vendor_Associated_Branch[]
+  vendors                       MST_ACT_Vendor[]                   @relation("vendorBranch")
+  contracts                     CNB_Contract_Header[]              @relation("contractBranch")
+  vehicleControllingLocation    MST_FLT_Vehicle[]                  @relation("VehicleControllingLocation")
+  accountVouchers               ACT_TRN_Voucher_Header[]
+  accountVoucherLines           ACT_TRN_Voucher_Detail[]
+  ledgerEntries                 ACT_TRN_Ledger[]
+  fixedAssetRegisters           ACT_FA_Register[]
+  fixedAssetCurrentAssignment   ACT_FA_Register[]                  @relation("FixedAssetCurrentAssignmentLocation")
+  fixedAssetAssignmentHistory   ACT_FA_Assignment_History[]        @relation("FixedAssetAssignmentHistoryLocation")
+  offeredService                MST_ADM_Branch_Offered_Service[]
+  tripSheet                     FLT_TripSheet_Header[]
+  trips                         OPS_PE_TRIP_HEADER[]               @relation("TripBranch")
+  ormBranches                   FLT_ORM_Header[]                   @relation("OrmBranch")
+  ormHubLocations               FLT_ORM_Header[]                   @relation("OrmHubLocation")
+  tyreCurrentLocations          MST_FLT_Tyre_Master[]              @relation("TyreCurrentLocation")
+  tyreIssueLocations            MST_FLT_Tyre_History[]             @relation("TyreIssueLocation")
+  tyreReceiptLocations          MST_FLT_Tyre_History[]             @relation("TyreReceiptLocation")
+  jobsheets                     FLT_JobSheet_Header[]
+  tyreOrders                    FLT_Tyre_Order_Transaction[]
+  repairOrders                  MST_Repair_Order[]
+  gatePasses                    MST_Gate_Pass[]
+  tyreScrapLocation             MST_FLT_Tyre_Scrap[]
+  tyreRemouldLocation           MST_FLT_Tyre_Remould[]
+  tyreClaimLocation             MST_FLT_Tyre_Claim[]
+  tyreStockTransferFromLocation MST_FLT_Tyre_Stock_Transfer[]      @relation("TyreStockTransferFromLocation")
+  tyreStockTransferToLocation   MST_FLT_Tyre_Stock_Transfer[]      @relation("TyreStockTransferToLocation")
+  depsBookingBranches           OM_DEPS_Header[]                   @relation("DepsBookingBranch")
+  depsDeliveryBranches          OM_DEPS_Header[]                   @relation("DepsDeliveryBranch")
+  tyreJobSheetLocation          FLT_Tyre_JobSheet_Header[]
+  materialRequests              INV_Material_Request[]
+  ormParts                      FLT_ORM_Part[]
+  standardApiTemp               STD_API_Temp[]
+  workItemsAgainstJobSheet      FLT_WorkItem_Against_Jobsheet[]
+
+  @@unique([clientId, branchCode, companyId, branchName])
+  @@schema("public")
+}
+
+model MST_ADM_Branch_Type {
+  id       String              @id @default(uuid())
+  branchId String
+  branch   MST_ADM_Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  typeId   String
+  type     MST_GBL_GeneralCode @relation(fields: [typeId], references: [id])
+
+  @@schema("public")
+}
+
+model MST_ADM_Branch_Offered_Service {
+  id        String         @id @default(uuid())
+  serviceId String
+  service   MST_INV_Item   @relation(fields: [serviceId], references: [id])
+  branchId  String
+  branch    MST_ADM_Branch @relation(fields: [branchId], references: [id])
+
+  @@schema("public")
+}

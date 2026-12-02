@@ -1,0 +1,44 @@
+model MST_CFG_ProcessLevel {
+  id                   String                 @id @default(uuid())
+  parentProcessLevelId String?
+  moduleId             String
+  module               MST_GBL_Menu           @relation("ProcessLevelModuleMenu", fields: [moduleId], references: [id])
+  processScope         ProcessScope
+  subModuleId          String
+  subModule            MST_GBL_Menu           @relation("ProcessLevelSubModuleMenu", fields: [subModuleId], references: [id])
+  componentId          String?
+  component            MST_GBL_Menu?          @relation("ProcessLevelComponentMenu", fields: [componentId], references: [id])
+  moduleName           String
+  subModuleName        String
+  componentName        String?
+  parameterName        String
+  parameterValue       String
+  impact               String
+  remark               String
+  isTemplate           Boolean                @default(false)
+  isActive             Boolean                @default(true)
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String?
+  createdAt            DateTime               @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  deletedBy            String?
+  deletedAt            DateTime?
+  companyId            String?
+  company              MST_ADM_Company?       @relation(fields: [companyId], references: [id])
+  parentProcessLevel   MST_CFG_ProcessLevel?  @relation("ProcessLevelOverrides", fields: [parentProcessLevelId], references: [id])
+  overrides            MST_CFG_ProcessLevel[] @relation("ProcessLevelOverrides")
+  implemented          Boolean                @default(false)
+
+  @@unique([parentProcessLevelId, clientId, companyId])
+  @@schema("public")
+}
+
+enum ProcessScope {
+  Company
+  Module
+
+  @@schema("public")
+}

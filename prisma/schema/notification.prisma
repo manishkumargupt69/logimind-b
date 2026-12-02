@@ -1,0 +1,44 @@
+model SU_MNA_Msg {
+  id            String             @id @default(uuid())
+  mode          mode
+  subject       String?
+  message       String
+  status        NotificationStatus @default(Pending)
+  errorMessage  String?
+  mobile        String?
+  email         String?
+  userId        String?
+  meta          Json?
+  retryCount    Int                @default(0)
+  msgid         String?
+  createdByRole String
+  createdById   String
+  createdBy     String?
+  createdAt     DateTime           @default(now())
+  sendAt        DateTime?
+  sendBy        String?
+  errorAt       DateTime?
+  deleted       Boolean            @default(false)
+  clientId      Int?
+  read          Boolean            @default(false)
+
+  @@schema("public")
+}
+
+enum mode {
+  email
+  sms
+  whatsapp
+  FCM
+
+  @@schema("public")
+}
+
+enum NotificationStatus {
+  Pending
+  Sent
+  Failed
+  Retrying
+
+  @@schema("public")
+}

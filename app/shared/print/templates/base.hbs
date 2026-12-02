@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{title}}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #000; background: #fff; }
+    .page { width: 210mm; min-height: 297mm; padding: 10mm; margin: 0 auto; background: #fff; }
+    table { width: 100%; border-collapse: collapse; }
+    td, th { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
+    th { background: #f0f0f0; font-weight: bold; text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .text-bold { font-weight: bold; }
+    .text-lg { font-size: 14px; }
+    .text-xl { font-size: 18px; }
+    .section { margin-bottom: 8px; }
+    .section-title { font-weight: bold; font-size: 13px; background: #ddd; padding: 3px 6px; margin-bottom: 4px; }
+    .no-border td, .no-border th { border: none; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .header-logo img { max-height: 50px; }
+    .header-info { text-align: right; }
+    .divider { border-top: 1px solid #000; margin: 6px 0; }
+    @media print {
+      body { margin: 0; }
+      .page { padding: 5mm; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    {{{body}}}
+  </div>
+  <script>
+    window.onload = function () { window.print(); };
+  </script>
+</body>
+</html>

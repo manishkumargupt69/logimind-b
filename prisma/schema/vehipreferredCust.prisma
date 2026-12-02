@@ -1,0 +1,9 @@
+model MST_FLT_Vehicle_Customer {
+  id              String          @id @default(uuid())
+  customerId      String
+  customer        MST_CC_Customer @relation(fields: [customerId], references: [id])
+  vehicleMasterId String
+  vehicleMaster   MST_FLT_Vehicle @relation(fields: [vehicleMasterId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

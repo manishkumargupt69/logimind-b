@@ -1,0 +1,64 @@
+model MST_OPS_Article {
+  id                      String                             @id @default(uuid())
+  articleCategoryId       String?
+  articleCode             String
+  articleName             String
+  nameCode                String?
+  articleDescription      String?
+  articleLocationId       String?
+  fragile                 Boolean                            @default(false)
+  cratingRequired         Boolean                            @default(false)
+  weightKg                Float?
+  pieces                  Int?
+  dimensionLength         Float?
+  dimensionWidth          Float?
+  dimensionHeight         Float?
+  dimensionUom            String?
+  volumeCalculated        Float?
+  volumeUom               String?
+  volumeWithoutPacking    Float?
+  volumeWithPacking       Float?
+  installationRequired    Boolean                            @default(false)
+  deinstallationRequired  Boolean                            @default(false)
+  deinstallationEffortHrs Float?
+  deinstallationCost      Float?
+  installationEffortHrs   Float?
+  installationCostPerUnit Float?
+  usedInId                String?
+  usedIn                  MST_GBL_GeneralCode?               @relation("Article_UsedIn", fields: [usedInId], references: [id])
+  remarks                 String?
+  isActive                Boolean                            @default(true)
+  clientId                Int
+  createdAt               DateTime                           @default(now())
+  updatedAt               DateTime                           @updatedAt
+  updateBy                String?
+  createdBy               String
+  createdByRole           String
+  createdById             String
+  articleCategory         MST_GBL_GeneralCode?               @relation("Article_Category", fields: [articleCategoryId], references: [id])
+  articleLocation         MST_GBL_GeneralCode?               @relation("Article_Location", fields: [articleLocationId], references: [id])
+  skills                  MST_OPS_Article_Skill[]
+  packingMaterials        MST_OPS_Article_Packing_Material[]
+  ShipmentDetail          OM_BR_Goods[]
+  companyId               String
+  company                 MST_ADM_Company                    @relation(fields: [companyId], references: [id])
+  bookingArticles         OM_BR_Article[]
+  MaterialIssue           MST_OPS_Job_Material_Issue[]
+  bookingMaterialIssue    OPS_BR_Job_Material_Issue[]
+  deletedBy               String?
+  deletedAt               DateTime?
+  deleted                 Boolean                            @default(false)
+
+  @@unique([companyId, articleCode, clientId, articleName])
+  @@schema("public")
+}
+
+model MST_OPS_Article_Skill {
+  id        String              @id @default(uuid())
+  articleId String
+  skillId   String
+  article   MST_OPS_Article     @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  skill     MST_GBL_GeneralCode @relation(fields: [skillId], references: [id])
+
+  @@schema("public")
+}

@@ -1,0 +1,19 @@
+model MST_CC_Customer_Address {
+  id            String                       @id @default(uuid())
+  customerId    String
+  customer      MST_CC_Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  addressTypeId String
+  addressType   MST_GBL_GeneralCode          @relation("CustomerAddressType", fields: [addressTypeId], references: [id])
+  address1      String
+  address2      String?
+  cityId        String? // for delete data
+  city          MST_ADM_GEO_City?            @relation(fields: [cityId], references: [id])
+  stateId       String
+  state         MST_ADM_GEO_State            @relation(fields: [stateId], references: [id])
+  postalCodeId  String?
+  postalCode    MST_OPS_GEO_PostalCode_Area? @relation(fields: [postalCodeId], references: [id])
+  countryId     String
+  country       MST_ADM_GEO_Country          @relation(fields: [countryId], references: [id])
+
+  @@schema("public")
+}

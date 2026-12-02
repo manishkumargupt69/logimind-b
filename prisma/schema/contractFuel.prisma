@@ -1,0 +1,14 @@
+model CNB_Contract_FuelSurcharge {
+  id                      String                            @id @default(uuid())
+  contractId              String
+  contract                CNB_Contract_Header               @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  baseValue               Float // Diesel price or base value for percentage
+  baseDate                DateTime
+  fuelPercentageOfFreight Float // 40
+  fuelChangePercentage    Int // Percentage/fixed
+  versionId               String?
+  version                 CNB_Contract_Version?             @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  fuelCity                CNB_Contract_FuelSurcharge_City[]
+
+  @@schema("public")
+}

@@ -1,0 +1,62 @@
+model ACT_TRN_Voucher_Header {
+  id                      String                   @id @default(uuid())
+  voucherNo               String
+  voucherDate             DateTime
+  voucherType             String // ISTN-DISPATCH, ISTN-RECEIVE, GSRN etc.
+  referenceType           String? // ISTN, GC, BOOKING, etc.
+  referenceId             String?
+  referenceNumber         String?
+  branchId                String
+  branch                  MST_ADM_Branch           @relation(fields: [branchId], references: [id])
+  companyId               String
+  company                 MST_ADM_Company          @relation(fields: [companyId], references: [id])
+  clientId                Int
+  narration               String?
+  remarks                 String?
+  status                  String                   @default("POSTED")
+  totalDebit              Float                    @default(0)
+  totalCredit             Float                    @default(0)
+  internalStockTransferId String?
+  internalStockTransfer   INV_STN_Header?          @relation(fields: [internalStockTransferId], references: [id])
+  createdByRole           String
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                 @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  lines                   ACT_TRN_Voucher_Detail[]
+
+  @@unique([companyId, clientId, voucherNo])
+  @@index([companyId, clientId, voucherDate])
+  @@index([referenceType, referenceId])
+  @@index([internalStockTransferId])
+  @@schema("public")
+}
+
+model ACT_TRN_Voucher_Detail {
+  id              String                 @id @default(uuid())
+  voucherHeaderId String
+  voucherHeader   ACT_TRN_Voucher_Header @relation(fields: [voucherHeaderId], references: [id], onDelete: Cascade)
+  lineNo          Int
+  accountId       String
+  account         MST_ACT_AccountMaster  @relation(fields: [accountId], references: [id])
+  accountName     String?
+  entryType       String // Debit / Credit
+  amount          Float
+  remarks         String?
+  branchId        String?
+  branch          MST_ADM_Branch?        @relation(fields: [branchId], references: [id])
+  companyId       String
+  company         MST_ADM_Company        @relation(fields: [companyId], references: [id])
+  clientId        Int
+  createdByRole   String
+  createdById     String
+  createdBy       String
+  createdAt       DateTime               @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+
+  @@index([voucherHeaderId, lineNo])
+  @@index([accountId, companyId, clientId])
+  @@schema("public")
+}

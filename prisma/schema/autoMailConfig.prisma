@@ -1,0 +1,52 @@
+model MST_CFG_AutoMailConfig {
+  id            String                        @id @default(uuid())
+  mailType      AutoMailType
+  reportNameId  String?
+  reportName    MST_GBL_GeneralCode?          @relation("AutoMailReportName", fields: [reportNameId], references: [id])
+  roles         MST_CFG_AutoMailConfig_Role[]
+  frequency     AutoMailFrequency
+  sendTime      String
+  dayOfWeek     Int?
+  dayOfMonth    Int?
+  isActive      Boolean                       @default(true)
+  clientId      Int
+  companyId     String
+  company       MST_ADM_Company               @relation(fields: [companyId], references: [id])
+  createdBy     String?
+  createdById   String
+  createdByRole String
+  createdAt     DateTime                      @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  lastRunAt     DateTime?
+  lastStatus    String?
+  lastError     String?
+
+  @@schema("public")
+}
+
+enum AutoMailType {
+  REPORT
+  NOTIFICATION
+
+  @@schema("public")
+}
+
+enum AutoMailFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+
+  @@schema("public")
+}
+
+model MST_CFG_AutoMailConfig_Role {
+  id               String                 @id @default(uuid())
+  autoMailConfigId String
+  autoMailConfig   MST_CFG_AutoMailConfig @relation(fields: [autoMailConfigId], references: [id], onDelete: Cascade)
+  roleId           String
+  role             MST_GBL_Role           @relation(fields: [roleId], references: [id])
+
+  @@unique([autoMailConfigId, roleId])
+  @@schema("public")
+}

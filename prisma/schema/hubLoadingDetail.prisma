@@ -1,0 +1,15 @@
+model HUB_INV_CN_Loading_Detail {
+  id           String                    @id @default(uuid())
+  hubLoadingId String
+  hub_Loading  HUB_INV_CN_Loading_Header @relation(fields: [hubLoadingId], references: [id])
+  gcId         String
+  gc           OM_CN_Header              @relation(fields: [gcId], references: [id])
+  docType      String
+  docNumber    String
+  weight       Float
+  volume       Float
+  destination  String
+  damaged      Boolean                   @default(false)
+
+  @@schema("public")
+}

@@ -1,0 +1,35 @@
+model INV_OnHand_Lot {
+  id                      String                           @id @default(uuid())
+  itemGroupId             String
+  itemGroup               MST_INV_Item_Group               @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId          String?
+  itemSubGroup            MST_INV_Item_Sub_Group?          @relation(fields: [itemSubGroupId], references: [id])
+  itemId                  String
+  item                    MST_INV_Item                     @relation(fields: [itemId], references: [id])
+  itemCode                String?
+  locationId              String
+  location                MST_ADM_Branch                   @relation(fields: [locationId], references: [id])
+  storeId                 String?
+  store                   MST_INV_Store?                   @relation(fields: [storeId], references: [id])
+  inventoryStatusId       String
+  inventoryStatus         MST_GBL_Inventory_Status         @relation("InventoryLotStatus", fields: [inventoryStatusId], references: [id])
+  stockStatusId           String
+  stockStatus             MST_GBL_Stock_Status             @relation("StockLotStatus", fields: [stockStatusId], references: [id])
+  lotNo                   String
+  uom                     String?
+  qty                     Float
+  rate                    Float
+  totalValue              Float
+  onHandInventoryId       String
+  onHandInventory         INV_OnHand_Header                @relation(fields: [onHandInventoryId], references: [id], onDelete: Cascade)
+  createdAt               DateTime                         @default(now())
+  onHandInventorySerials  INV_OnHand_Serial[]
+  materialIssueLotDetails FLT_Material_Issue_Lot_Details[]
+  materialIssueHistories  FLT_JS_Material_Issue_History[]
+  materialIssueSerials    FLT_Material_Issue_Serial[]
+  mrIssueLotDetails       INV_MR_Issue_Lot_Details[]
+  mrIssueHistories        INV_MR_Issue_History[]
+  mrIssueSerials          INV_MR_Issue_Serial[]
+  @@unique([itemId, locationId, storeId, lotNo, inventoryStatusId, stockStatusId])
+  @@schema("public")
+}

@@ -1,0 +1,171 @@
+# azure-pipelines-backend-prod.yml
+# Backend deployment pipeline for Production environment
+
+trigger:
+  branches:
+    include:
+      - Prod
+  paths:
+    include:
+      - app/**
+      - prisma/**
+      - bin/**
+      - app.js
+      - package.json
+      - package-lock.json
+      - ecosystem.config.js
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  - group: backend-variables
+  - name: NODE_VERSION
+    value: '22.14'
+  - name: PM2_CONFIG_PATH
+    value: '/home/ashish/logimind/ecosystem.config.js'
+  - name: PM2_API_APP_NAME
+    value: 'logimind-backend-prod-api'
+  - name: PM2_SCHEDULER_APP_NAME
+    value: 'logimind-backend-prod-scheduler'
+
+stages:
+  - stage: Build
+    displayName: 'Build & Test (Prod)'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build Production Backend'
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: $(NODE_VERSION)
+            displayName: 'Install Node.js'
+
+          - script: |
+              npm ci
+            displayName: 'Install Dependencies'
+
+          - script: |
+              npm run lint
+            displayName: 'Run Linting'
+            continueOnError: true
+
+          - script: |
+              npm run test
+            displayName: 'Run Tests'
+            continueOnError: true
+
+          - script: |
+              npx prisma generate
+            displayName: 'Generate Prisma Client'
+
+          - task: ArchiveFiles@2
+            inputs:
+              rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+              includeRootFolder: false
+              archiveType: 'zip'
+              archiveFile: '$(Build.ArtifactStagingDirectory)/backend-prod-$(Build.BuildId).zip'
+              replaceExistingArchive: true
+            displayName: 'Archive Files'
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: 'backend-prod-drop'
+              publishLocation: 'Container'
+            displayName: 'Publish Artifacts'
+
+  - stage: Deploy
+    displayName: 'Deploy to Production Server'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - deployment: DeployBackendProd
+        displayName: 'Deploy Production Backend'
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: backend-prod-drop
+
+                - task: CopyFilesOverSSH@0
+                  inputs:
+                    sshEndpoint: 'production-server'
+                    sourceFolder: '$(Pipeline.Workspace)/backend-prod-drop'
+                    contents: '**'
+                    targetFolder: '/tmp/backend-deploy-prod'
+                    cleanTargetFolder: true
+                  displayName: 'Copy Files to Production Server'
+
+                - task: SSH@0
+                  inputs:
+                    sshEndpoint: 'production-server'
+                    runOptions: 'inline'
+                    inline: |
+                      set -e
+
+                      APP_DIR="/home/ashish/logimind/production/backend"
+                      DEPLOY_DIR="/tmp/backend-deploy-prod"
+                      BACKUP_DIR="/home/ashish/deployments/backups/production"
+                      TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+                      echo "=== Starting Production Backend Deployment ==="
+
+                      echo "Creating backup..."
+                      mkdir -p "$BACKUP_DIR"
+                      if [ -d "$APP_DIR" ]; then
+                        tar -czf "$BACKUP_DIR/backup_$TIMESTAMP.tar.gz" -C "$APP_DIR" .
+                      fi
+
+                      echo "Extracting new version..."
+                      mkdir -p "$APP_DIR"
+                      cd "$DEPLOY_DIR"
+                      unzip -o *.zip -d "$APP_DIR"
+
+                      echo "Installing dependencies..."
+                      cd "$APP_DIR"
+                      npm ci --production
+
+                      echo "Generating Prisma Client..."
+                      npx prisma generate
+
+                      echo "Running database migrations..."
+                      npx prisma migrate deploy
+
+                      echo "Updating shared PM2 ecosystem config..."
+                      cp "$APP_DIR/ecosystem.config.js" "/home/ashish/logimind/ecosystem.config.js"
+
+                      echo "Removing legacy PM2 process if present..."
+                      pm2 delete logimind-backend-prod || true
+
+                      echo "Restarting PM2 production services..."
+                      pm2 reload "$(PM2_CONFIG_PATH)" --only "$(PM2_API_APP_NAME)" || pm2 start "$(PM2_CONFIG_PATH)" --only "$(PM2_API_APP_NAME)"
+                      pm2 restart "$(PM2_CONFIG_PATH)" --only "$(PM2_SCHEDULER_APP_NAME)" || pm2 start "$(PM2_CONFIG_PATH)" --only "$(PM2_SCHEDULER_APP_NAME)"
+                      pm2 save
+
+                      echo "Cleaning up temp deploy dir..."
+                      rm -rf "$DEPLOY_DIR"
+
+                      echo "Keeping last 5 backups..."
+                      cd "$BACKUP_DIR"
+                      ls -t backup_*.tar.gz 2>/dev/null | tail -n +6 | xargs -r rm --
+
+                      echo "=== Production Deployment Completed Successfully ==="
+                      pm2 describe "$(PM2_API_APP_NAME)"
+                      pm2 describe "$(PM2_SCHEDULER_APP_NAME)"
+                    readyTimeout: '30000'
+                  displayName: 'Deploy and Restart Production Backend'
+
+  - stage: Notify
+    displayName: 'Send Notifications'
+    dependsOn: Deploy
+    condition: always()
+    jobs:
+      - job: NotifyJob
+        displayName: 'Send Deployment Notification'
+        steps:
+          - script: |
+              echo "Production backend deployment completed for build $(Build.BuildId)"
+            displayName: 'Send Notification'

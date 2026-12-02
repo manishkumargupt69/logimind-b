@@ -1,0 +1,38 @@
+model MST_GBL_Department {
+  id                           String                      @id @default(uuid())
+  name                         String
+  code                         String
+  nameCode                     String
+  description                  String?
+  hodId                        String?
+  hod                          MST_ADM_Employee?           @relation("DepartmentHOD", fields: [hodId], references: [id])
+  companyId                    String
+  company                      MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                    @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  RFQ                          PRC_RFQ_Header[]
+  PurchaseRequisition          PRC_PR_Header[]
+  workEngines                  MST_CFG_Work_Engine_Level[]
+  user                         MST_ADM_User[]
+  approvals                    MA_WF_Approval[]
+  itemGroup                    MST_INV_Item_Group[]
+  employee                     MST_ADM_Employee[]          @relation("DepartmentEmployee")
+  setupTicket                  MST_ST_SubProcess[]
+  tickets                      OPS_ST_Ticket[]
+  process                      MST_OPS_Process[]
+  problemTypes                 MST_ADM_Problem_Type[]
+  fixedAssetCurrentAssignments ACT_FA_Register[]           @relation("FixedAssetCurrentAssignmentDepartment")
+  fixedAssetAssignmentHistory  ACT_FA_Assignment_History[] @relation("FixedAssetAssignmentHistoryDepartment")
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                     @default(false)
+  materialRequests             INV_Material_Request[]
+
+  @@unique([clientId, code, name, companyId])
+  @@schema("public")
+}

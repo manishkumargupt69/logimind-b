@@ -1,0 +1,14 @@
+model OPS_PE_Trip_Vehicle_Info {
+  id            String              @id @default(uuid())
+  tripId        String?
+  trip          OPS_PE_TRIP_HEADER? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  bidSupplierId String
+  bidSupplier   OPS_BID_Supplier    @relation(fields: [bidSupplierId], references: [id])
+  driverName    String?
+  driverContact String?
+  driverCode    String?
+  vehicleNumber String?
+  createdAt     DateTime            @default(now())
+
+  @@schema("public")
+}

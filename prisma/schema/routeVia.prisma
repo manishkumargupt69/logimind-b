@@ -1,0 +1,10 @@
+model MST_OPS_Route_Via {
+  id               String        @id @default(uuid())
+  from             String
+  to               String
+  kilometers       Float
+  transportRouteId String
+  transportRoute   MST_OPS_Route @relation("RouteVia", fields: [transportRouteId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

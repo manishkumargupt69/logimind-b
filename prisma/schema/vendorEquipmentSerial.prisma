@@ -1,0 +1,8 @@
+model MST_ACT_Vendor_Equipment_Serial {
+  id                String                   @id @default(uuid())
+  vendorEquipmentId String
+  vendorEquipment   MST_ACT_Vendor_Equipment @relation(fields: [vendorEquipmentId], references: [id], onDelete: Cascade)
+  serialNumber      String
+
+  @@schema("public")
+}

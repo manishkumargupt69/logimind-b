@@ -1,0 +1,14 @@
+model MST_OPS_Service_Network_Detail {
+  id          String                  @id @default(uuid())
+  from        String
+  to          String
+  mode        String
+  routeId     String
+  googleKm    Float?
+  transitTime Int
+  networkId   String
+  network     MST_OPS_Service_Network @relation("NetworkService", fields: [networkId], references: [id], onDelete: Cascade)
+  route       MST_OPS_Route           @relation(fields: [routeId], references: [id])
+
+  @@schema("public")
+}

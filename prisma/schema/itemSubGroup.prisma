@@ -1,0 +1,56 @@
+model MST_INV_Item_Sub_Group {
+  id                           String                              @id @default(uuid())
+  itemSubGroupCode             String
+  itemSubGroupName             String
+  nameCode                     String                              @default("AUTO")
+  itemGroupId                  String
+  itemGroup                    MST_INV_Item_Group                  @relation(fields: [itemGroupId], references: [id])
+  itemGroupDesc                String?
+  itemGroupDepartment          String
+  ledgerId                     String?
+  companyId                    String?
+  company                      MST_ADM_Company?                    @relation(fields: [companyId], references: [id])
+  ledger                       MST_ACT_AccountMaster?              @relation(fields: [ledgerId], references: [id])
+  isActive                     Boolean                             @default(true)
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                            @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  itemSubGroup                 MST_INV_Item[]
+  poDetails                    PRC_PO_Detail[]
+  PRDetail                     PRC_PR_Detail[]
+  rfqItem                      PRC_RFQ_Detail[]
+  gsrnDetails                  PRC_GSRN_Detail[]
+  onHandInvetory               INV_OnHand_Header[]
+  onHandInventoryLot           INV_OnHand_Lot[]
+  inventoryTransactionDetail   INV_TRX_Detail[]
+  internalStockTransferLine    INV_STN_Detail[]
+  onHandInventoryDayWise       INV_OnHand_DayWise[]
+  ormParts                     FLT_ORM_Part[]
+  jobSheetMaterialRequirements FLT_Jobsheet_Material_Requirement[]
+  materialAgainstJobSheet      FLT_Material_Against_Jobsheet[]
+  deletedBy                    String?
+  deletedAt                    DateTime?
+  deleted                      Boolean                             @default(false)
+  materialRequests             INV_Material_Request_Detail[]
+  gsrnReturnDetails            PRC_GSRN_Return_Detail[]
+  vehicleTools                 FLT_Vehicle_Tool[]
+  jobSheetTools                FLT_Jobsheet_Tool[]
+  articlePackingMaterial       MST_OPS_Article_Packing_Material[]
+  preventiveScheduleDetails    MST_FLT_PM_Schedule_Detail[]
+  contractLabourRates          CNB_Contract_Labour_Rate[]
+  skillMasterDetails           MST_ADM_Skill_Master_Detail[]       @relation("SkillMasterWorkSubGroup")
+  ormHeaders                            FLT_ORM_Header[]
+  jobSheetDriverComplaints              FLT_Jobsheet_Driver_Complaint[]
+  jobSheetPreventiveMaintenances        FLT_Jobsheet_Preventive_Maintenance[]
+  jobSheetPreventiveMaintenancesDeleted FLT_Jobsheet_Preventive_Maintenance_Deleted[]
+  jobSheetMechanics                     FLT_Mechanics_Assigned_To_Jobsheet[]
+  mechanicSkillMatrices                 MST_FLT_Mechanic_Skill_Matrix[]
+  workItemSkillMappingDetails           MST_FLT_Work_Item_Skill_Mapping_Detail[]
+
+  @@unique([clientId, itemSubGroupName, companyId, deleted])
+  @@schema("public")
+}

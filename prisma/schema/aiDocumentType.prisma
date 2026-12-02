@@ -1,0 +1,40 @@
+model AI_Document_Type {
+  id                String   @id @default(uuid())
+  name              String
+  code              String 
+  nameCode          String    
+  description       String?
+  categoryId        String?
+  category          MST_GBL_GeneralCode?             @relation("aiDocumentTypeCategory", fields: [categoryId], references: [id])
+  clientId          Int
+  createdById       String
+  createdByRole     String
+  createdBy         String?
+  createdAt         DateTime                          @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  subDocumentTypes  AI_Document_Sub_Type[]
+
+  @@unique([clientId, nameCode])
+  @@schema("public")
+}
+
+model AI_Document_Sub_Type {
+  id                String   @id @default(uuid())
+  documentTypeId    String
+  documentType      AI_Document_Type @relation(fields: [documentTypeId], references: [id])
+  name              String
+  code              String
+  nameCode          String
+  description       String?
+  clientId          Int
+  createdById       String
+  createdByRole     String
+  createdBy         String?
+  createdAt         DateTime                          @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+
+  @@unique([documentTypeId, nameCode])
+  @@schema("public")
+}

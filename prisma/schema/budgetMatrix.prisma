@@ -1,0 +1,44 @@
+model MST_FLT_Budget_Matrix {
+  id                        String                       @id @default(uuid())
+  vehicleIdentifier         VehicleIdentifier
+  effectiveDateFrom         DateTime
+  effectiveDateTo           DateTime?
+  vehicleNumber             String?
+  vehicleTypeId             String?
+  fleetTypeId               String?
+  fleetType                 MST_GBL_GeneralCode?         @relation("fleetType", fields: [fleetTypeId], references: [id])
+  vehicleType               MST_FLT_Vehicle_Type?        @relation(fields: [vehicleTypeId], references: [id])
+  fromZoneId                String
+  fromZone                  MST_OPS_GEO_Zone             @relation("TripAdvBudgFromZone", fields: [fromZoneId], references: [id])
+  toZoneId                  String
+  toZone                    MST_OPS_GEO_Zone             @relation("TripAdvBudgToZone", fields: [toZoneId], references: [id])
+  grWtFrom                  Float                        @default(0)
+  grWtTo                    Float                        @default(0)
+  loadStatus                String
+  fuelAvgKmPerLtr           Float
+  cashPerKm                 Float
+  additionalFuelAvgKmPerLtr Float?                       @default(0)
+  additionalCashPerKm       Float?                       @default(0)
+  remarks                   String?
+  createdAt                 DateTime                     @default(now())
+  updatedAt                 DateTime                     @updatedAt
+  clientId                  Int
+  createdBy                 String
+  createdById               String
+  createdByRole             String
+  updateBy                  String?
+  companyId                 String
+  company                   MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  trips                     OPS_PE_TRIP_HEADER[]
+  tripBudgetAssignments     FLT_Trip_Budget_Assignment[]
+
+  @@unique([effectiveDateFrom, effectiveDateTo, vehicleNumber, vehicleTypeId, fleetTypeId, fromZoneId, toZoneId, grWtFrom, grWtTo])
+  @@schema("public")
+}
+
+enum VehicleIdentifier {
+  VEHICLE_NUMBER
+  VEHICLE_TYPE
+
+  @@schema("public")
+}

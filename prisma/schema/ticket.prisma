@@ -1,0 +1,90 @@
+model OPS_ST_Ticket {
+  id               String                 @id @default(uuid())
+  ticketNumber     String
+  referenceNumber  String?
+  supportType      String?
+  appEnvironmentId String? // Dev, Test, UAT, Production
+  appEnvironment   MST_GBL_GeneralCode?   @relation("appEnvironmentTicket", fields: [appEnvironmentId], references: [id])
+  appUrl           String?
+  applicationId    String?
+  application      MST_ST_Application?    @relation(fields: [applicationId], references: [id])
+  type             Type
+  problemTypeId    String
+  problemType      MST_ADM_Problem_Type   @relation(fields: [problemTypeId], references: [id])
+  typeSummary      String
+  typeDetails      String
+  processId        String
+  process          MST_OPS_Process        @relation(fields: [processId], references: [id])
+  subProcessId     String?
+  subProcess       MST_OPS_SubProcess?    @relation(fields: [subProcessId], references: [id])
+  departmentId     String?
+  department       MST_GBL_Department?    @relation(fields: [departmentId], references: [id])
+  priorityId       String // Low, Medium, High, Critical
+  priority         MST_GBL_GeneralCode    @relation("priorityTicket", fields: [priorityId], references: [id])
+  severityId       String // S1, S2, S3, S4
+  severity         MST_GBL_GeneralCode    @relation("severityTicket", fields: [severityId], references: [id])
+  statusId         String
+  status           MST_GBL_GeneralCode    @relation("statusTicket", fields: [statusId], references: [id])
+  assignedToId     String?
+  assignedTo       MST_ADM_User?          @relation("AssignedTickets", fields: [assignedToId], references: [id])
+  reportedById     String?
+  reportedBy       MST_ADM_Employee?      @relation("ReportedTickets", fields: [reportedById], references: [id])
+  ticketOwnerId    String?
+  ticketOwner      MST_ADM_Employee?      @relation("OwnedTickets", fields: [ticketOwnerId], references: [id])
+  resolvedById     String?
+  resolvedBy       MST_ADM_User?          @relation("ResolvedTickets", fields: [resolvedById], references: [id])
+  resolvedAt       DateTime?
+  dueDate          DateTime
+  RCA              String? // Root Cause Analysis
+  repeat           Boolean                @default(false)
+  solutionProvide  String?
+  remarks          String?
+  companyId        String
+  company          MST_ADM_Company        @relation(fields: [companyId], references: [id])
+  clientId         Int
+  createdByRole    String
+  createdById      String
+  createdBy        String?
+  createdAt        DateTime               @default(now())
+  updateBy         String?
+  updateAt         DateTime?
+  // Attachments
+  history          OPS_ST_TicketHistory[]
+  attachments      MST_GBL_Document[]
+
+  @@unique([clientId, ticketNumber])
+  @@index([ticketNumber])
+  @@index([statusId])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@schema("public")
+}
+
+enum Type {
+  BUG
+  ENHANCEMENT
+  DATA_REQUEST
+  SUPPORT
+  OTHER
+
+  @@schema("public")
+}
+
+model OPS_ST_TicketHistory {
+  id            String        @id @default(uuid())
+  ticketId      String
+  ticket        OPS_ST_Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  changes       String // JSON string of changes
+  changedBy     String
+  changedByUser MST_ADM_User  @relation(fields: [changedBy], references: [id])
+  changedByName String
+  changedAt     DateTime      @default(now())
+  remarks       String?
+  status        String?
+  assignedTo    String?
+  assignedToId  String?
+
+  @@index([ticketId])
+  @@index([changedAt])
+  @@schema("public")
+}

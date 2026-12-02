@@ -1,0 +1,14 @@
+model PRC_GSRN_Serial {
+  id           String          @id @default(uuid())
+  gsrnId       String
+  gsrn         PRC_GSRN_Header @relation(fields: [gsrnId], references: [id], onDelete: Cascade)
+  gsrnDetailId String // NEW
+  gsrnDetail   PRC_GSRN_Detail @relation(fields: [gsrnDetailId], references: [id], onDelete: Cascade)
+  itemId       String
+  item         MST_INV_Item    @relation(fields: [itemId], references: [id])
+  serialNo     String
+  createdAt    DateTime        @default(now())
+
+  @@unique([itemId, serialNo]) // prevent duplicate serials per line
+  @@schema("public")
+}

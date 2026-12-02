@@ -1,0 +1,26 @@
+model MST_ADM_User_LoginHistory {
+  id             String       @id @default(uuid())
+  userId         String
+  user           MST_ADM_User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token          String       @unique
+  timestamp      DateTime     @default(now())
+  expiresAt      DateTime
+  device         String
+  platform       String
+  loginSource    String
+  ipAddress      String?
+  isActive       Boolean      @default(true)
+  lastActivityAt DateTime     @default(now())
+  logoutAt       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  fcmToken       String?
+
+  @@index([userId, isActive])
+  @@index([expiresAt])
+  @@index([token])
+  @@index([userId, platform, isActive])
+  @@index([userId, loginSource, isActive])
+  @@index([userId, isActive, expiresAt, timestamp])
+  @@schema("public")
+}

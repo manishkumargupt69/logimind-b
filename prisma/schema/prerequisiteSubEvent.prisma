@@ -1,0 +1,9 @@
+model MST_GBL_Sub_Event_Prerequisite {
+  id             String            @id @default(uuid())
+  subEventId     String
+  subEvent       MST_GBL_Sub_Event @relation("SubEventPrerequisites", fields: [subEventId], references: [id], onDelete: Cascade)
+  prerequisiteId String
+  prerequisite   MST_GBL_Sub_Event @relation("SubPrerequisite", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

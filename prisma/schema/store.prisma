@@ -1,0 +1,53 @@
+model MST_INV_Store {
+  id                            String                          @id @default(uuid())
+  storeName                     String
+  locationId                    String?
+  location                      MST_ADM_Branch?                 @relation("Location", fields: [locationId], references: [id])
+  contactPersonId               String?
+  contactPerson                 MST_ADM_User?                   @relation("ContactPerson", fields: [contactPersonId], references: [id])
+  purpose                       String?
+  isActive                      Boolean                         @default(false)
+  clientId                      Int
+  createdById                   String
+  createdByRole                 String
+  createdBy                     String
+  createdAt                     DateTime                        @default(now())
+  updateAt                      DateTime?
+  updateBy                      String?
+  Po                            PRC_PO_Header[]
+  gsrn                          PRC_GSRN_Header[]
+  companyId                     String
+  company                       MST_ADM_Company                 @relation(fields: [companyId], references: [id])
+  onHandInventory               INV_OnHand_Header[]
+  inventoryTransaction          INV_TRX_Header[]
+  fromStoreISTN                 INV_STN_Header[]                @relation("FromStore")
+  toStoreISTN                   INV_STN_Header[]                @relation("ToStore")
+  onHandInventorySerial         INV_OnHand_Serial[]
+  onHandInventoryDayWise        INV_OnHand_DayWise[]
+  onHandInventoryLot            INV_OnHand_Lot[]
+  fixedAssetRegisters           ACT_FA_Register[]
+  fixedAssetCurrentAssignments  ACT_FA_Register[]               @relation("FixedAssetCurrentAssignmentStore")
+  fixedAssetAssignmentHistory   ACT_FA_Assignment_History[]     @relation("FixedAssetAssignmentHistoryStore")
+  currentTyres                  MST_FLT_Tyre_Master[]           @relation("TyreCurrentStore")
+  jobSheet                      FLT_JobSheet_Header[]
+  deletedBy                     String?
+  deletedAt                     DateTime?
+  deleted                       Boolean                         @default(false)
+  materialAgainstJobSheet       FLT_Material_Against_Jobsheet[]
+  materialIssueHistory          FLT_JS_Material_Issue_History[]
+  tyreOrders                    FLT_Tyre_Order_Transaction[]
+  repairOrders                  MST_Repair_Order[]
+  gatePasses                    MST_Gate_Pass[]
+  tyreScrap                     MST_FLT_Tyre_Scrap[]
+  tyreRemould                   MST_FLT_Tyre_Remould[]
+  tyreClaim                     MST_FLT_Tyre_Claim[]
+  tyreStockTransferFromLocation MST_FLT_Tyre_Stock_Transfer[]   @relation("TyreTransferFromStore")
+  tyreStockTransferToLocation   MST_FLT_Tyre_Stock_Transfer[]   @relation("TyreTransferToStore")
+  tyreJobSheets                 FLT_Tyre_JobSheet_Header[]
+  materialRequests              INV_Material_Request[]
+  mrIssueHistory                INV_MR_Issue_History[]
+  ormParts                      FLT_ORM_Part[]
+
+  @@unique([companyId, storeName, clientId])
+  @@schema("public")
+}

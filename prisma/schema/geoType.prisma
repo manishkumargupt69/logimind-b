@@ -1,0 +1,20 @@
+model MST_ADM_GEO_GeoType {
+  id           String                       @id @default(uuid())
+  regionId     String?
+  region       MST_OPS_GEO_Region?          @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  zoneId       String?
+  zone         MST_OPS_GEO_Zone?            @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  subZoneId    String?
+  subZone      MST_OPS_GEO_SubZone?         @relation(fields: [subZoneId], references: [id], onDelete: Cascade)
+  stateId      String?
+  state        MST_ADM_GEO_State?           @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  cityId       String?
+  city         MST_ADM_GEO_City?            @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  postalCodeId String?
+  postalCode   MST_OPS_GEO_PostalCode_Area? @relation(fields: [postalCodeId], references: [id], onDelete: Cascade)
+  suburbId     String?
+  suburb       MST_OPS_GEO_Suburb?          @relation(fields: [suburbId], references: [id], onDelete: Cascade)
+  areaId       String?
+
+  @@schema("public")
+}

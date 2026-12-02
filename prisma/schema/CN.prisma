@@ -1,0 +1,114 @@
+model OM_CN_Header {
+  id                          String                        @id @default(uuid())
+  gcNumber                    String
+  gcDate                      DateTime                      @default(now())
+  gcTypeId                    String?
+  gcType                      MST_GBL_GeneralCode?          @relation("gcType", fields: [gcTypeId], references: [id])
+  gcStatusId                  String
+  gcStatus                    MST_GBL_GeneralCode           @relation("GCStatus", fields: [gcStatusId], references: [id])
+  transportServiceTypeId      String?
+  vehicleTypeId               String?
+  transportSubService         OM_BR_Transport_SubService[]
+  transportServiceType        MST_OPS_Service?              @relation(fields: [transportServiceTypeId], references: [id])
+  vehicleType                 MST_FLT_Vehicle_Type?         @relation(fields: [vehicleTypeId], references: [id])
+  customerId                  String?
+  customerName                String
+  customerCode                String
+  consignorId                 String
+  consignorName               String
+  consignorCode               String?
+  consignorMobile             String?
+  consignorEmail              String?
+  consignorAddress            String?
+  consigneeId                 String
+  consigneeName               String
+  consigneeCode               String?
+  consigneeMobile             String?
+  consigneeEmail              String?
+  consigneeAddress            String?
+  rdd                         DateTime
+  edd                         DateTime?
+  pickupDateTime              DateTime
+  billingPartyId              String?
+  billingParty                MST_CC_BillingParty?          @relation(fields: [billingPartyId], references: [id])
+  billingStatusId             String?
+  billingStatus               MST_GBL_GeneralCode?          @relation("CNBillingStatus", fields: [billingStatusId], references: [id])
+  podStatusId                 String?
+  podStatus                   MST_GBL_GeneralCode?          @relation("CNPodStatus", fields: [podStatusId], references: [id])
+  serviceNetwork              MST_OPS_Service_Network       @relation(fields: [serviceNetworkId], references: [id])
+  serviceNetworkId            String
+  riskCoverId                 String?
+  riskCover                   MST_GBL_GeneralCode?          @relation("RiskCover", fields: [riskCoverId], references: [id])
+  riskCoverAmount             Float?
+  remarks                     String?
+  bookingBranchId             String
+  customerContractId          String?
+  customerContract            CNB_Contract_Header?          @relation(fields: [customerContractId], references: [id])
+  bookingBranch               MST_ADM_Branch                @relation("BookingBranch", fields: [bookingBranchId], references: [id])
+  servingBranchId             String
+  servingBranch               MST_ADM_Branch                @relation("OriginBranch", fields: [servingBranchId], references: [id])
+  deliveryBranchId            String
+  deliveryBranch              MST_ADM_Branch                @relation("DestinationBranch", fields: [deliveryBranchId], references: [id])
+  parentGcId                  String?
+  parentGc                    OM_CN_Header?                 @relation("GcChildren", fields: [parentGcId], references: [id])
+  childGcs                    OM_CN_Header[]                @relation("GcChildren")
+  totalPackages               Int?
+  totalWeight                 Float?
+  loadWeight                  Float?
+  loadWeightUom               String?
+  totalVolume                 Float?
+  totalDistance               Float?
+  clientId                    Int?
+  createdByRole               String
+  createdById                 String
+  createdBy                   String?
+  createdAt                   DateTime                      @default(now())
+  updateBy                    String?
+  updateAt                    DateTime?
+  consignor                   MST_OPS_ShipPoint             @relation("ConsignorRelation", fields: [consignorId], references: [id])
+  consignee                   MST_OPS_ShipPoint             @relation("ConsigneeRelation", fields: [consigneeId], references: [id])
+  customer                    MST_CC_Customer?              @relation(fields: [customerId], references: [id])
+  Charge                      OM_BR_Charge[]
+  invoice                     OM_BR_Invoice[]
+  shipmentDetails             OM_BR_Goods[]
+  articles                    OM_BR_Article[]
+  instructions                OM_BR_Instruction[]
+  attachments                 MST_GBL_Document[]
+  BookingService              OM_BR_Service[]
+  confirmById                 String?
+  confirmBy                   String?
+  confirmAt                   DateTime?
+  hub_CNInv                   HUB_INV_CN_Header[]
+  companyId                   String
+  company                     MST_ADM_Company               @relation(fields: [companyId], references: [id])
+  hub_CN_Tracking             VB_CN_Track[]
+  orderTrackings              VB_Order_Track[]
+  packageTrackings            VB_Package_Track[]
+  bookingId                   String?
+  booking                     OM_BR_Header?                 @relation("Booking_GC_ManyToOne", fields: [bookingId], references: [id])
+  bookingOneToOne             OM_BR_Header?                 @relation("Booking_GC_OneToOne")
+  submit                      Boolean                       @default(false)
+  pickupByConsignee           Boolean                       @default(false)
+  dropByConsignor             Boolean                       @default(false)
+  source                      String
+  latitude                    Float?
+  longitude                   Float?
+  bookingJobs                 OPS_BR_Job[]
+  internalStockTransfers      INV_STN_Header[]
+  HUB_INV_CN_Loading_Detail   HUB_INV_CN_Loading_Detail[]
+  HUB_INV_CN_Receiving_Detail HUB_INV_CN_Receiving_Detail[]
+  depsCases                   OM_DEPS_Header[]
+  depsCount                   Int                           @default(0)
+
+  @@unique([clientId, gcNumber, companyId])
+  @@schema("public")
+}
+
+// billingStatus   quick code  verified , unbilled , Billed
+//pod   Pod collected , pod uploaded , pod Verfied
+
+// CN Status
+// POD Status
+// Billing Status
+// DEPS Status - No DEPS / Closed/ Open
+// Deps incident

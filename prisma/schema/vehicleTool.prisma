@@ -1,0 +1,71 @@
+model FLT_Vehicle_Tool {
+  id                    String                          @id @default(uuid())
+  vehicleId             String
+  vehicle               MST_FLT_Vehicle                 @relation(fields: [vehicleId], references: [id])
+  itemId                String
+  item                  MST_INV_Item                    @relation(fields: [itemId], references: [id])
+  itemGroupId           String?
+  itemGroup             MST_INV_Item_Group?             @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId        String?
+  itemSubGroup          MST_INV_Item_Sub_Group?         @relation(fields: [itemSubGroupId], references: [id])
+  serialNo              String?
+  quantity              Float                           @default(1)
+  uom                   String?
+  materialRequestId     String?
+  materialRequest       INV_Material_Request?           @relation(fields: [materialRequestId], references: [id])
+  mrDetailId            String?
+  mrDetail              INV_Material_Request_Detail?    @relation(fields: [mrDetailId], references: [id])
+  issuedDate            DateTime                        @default(now())
+  status                String                          @default("Active") // Active, Missing, Damaged, Replaced, Returned
+  remarks               String?
+  clientId              Int
+  companyId             String?
+  createdBy             String?
+  createdById           String?
+  createdByRole         String?
+  createdAt             DateTime                        @default(now())
+  updateBy              String?
+  updateAt              DateTime?
+  verificationHistories FLT_Tool_Verification_History[]
+
+  @@index([vehicleId])
+  @@index([itemId])
+  @@index([status])
+  @@index([clientId, companyId])
+  @@schema("public")
+}
+
+model FLT_Tool_Verification_History {
+  id                 String               @id @default(uuid())
+  vehicleToolId      String?
+  vehicleTool        FLT_Vehicle_Tool?    @relation(fields: [vehicleToolId], references: [id])
+  jobSheetId         String?
+  jobSheet           FLT_JobSheet_Header? @relation(fields: [jobSheetId], references: [id])
+  vehicleId          String
+  vehicle            MST_FLT_Vehicle      @relation(fields: [vehicleId], references: [id])
+  itemId             String
+  item               MST_INV_Item         @relation(fields: [itemId], references: [id])
+  serialNo           String?
+  quantity           Float?               @default(0)
+  issueQty           Float?               @default(0)
+  isVerified         Boolean              @default(false)
+  verificationStatus String               @default("Present") // Present, Missing, Damaged, Replaced
+  verifiedById       String?
+  verifiedBy         String?
+  verifiedAt         DateTime             @default(now())
+  remarks            String?
+  clientId           Int
+  companyId          String?
+  createdBy          String?
+  createdById        String?
+  createdByRole      String?
+  createdAt          DateTime             @default(now())
+
+  @@index([vehicleToolId])
+  @@index([jobSheetId])
+  @@index([vehicleId])
+  @@index([itemId])
+  @@index([verificationStatus])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

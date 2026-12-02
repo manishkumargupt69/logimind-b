@@ -1,0 +1,14 @@
+model INV_STN_Serial {
+  id                      String         @id @default(uuid())
+  internalStockTransferId String
+  internalStockTransfer   INV_STN_Header @relation(fields: [internalStockTransferId], references: [id], onDelete: Cascade)
+  internalStockLineId     String
+  internalStockLine       INV_STN_Detail @relation(fields: [internalStockLineId], references: [id], onDelete: Cascade)
+  itemId                  String
+  item                    MST_INV_Item   @relation(fields: [itemId], references: [id])
+  serialNo                String
+  createdAt               DateTime       @default(now())
+
+  @@unique([internalStockLineId, serialNo]) // prevent duplicate serials per line
+  @@schema("public")
+}

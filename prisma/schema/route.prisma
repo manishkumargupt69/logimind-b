@@ -1,0 +1,37 @@
+model MST_OPS_Route {
+  id                 String                           @id @default(uuid())
+  name               String
+  fromGeoName        String
+  fromGoogleLoc      Json?
+  toGeoName          String
+  toGoogleLoc        Json?
+  transportModeId    String
+  transportMode      MST_GBL_GeneralCode              @relation(fields: [transportModeId], references: [id], onDelete: Cascade)
+  googleKm           Float?
+  routeKm            Float
+  t_hrs              Int?
+  t_days             Int?
+  user_days          Int?
+  user_hrs           Int?
+  geoTypeId          String
+  geoType            MST_GBL_GeneralCode              @relation("routeGeoType", fields: [geoTypeId], references: [id])
+  isActive           Boolean                          @default(false)
+  clientId           Int?
+  createdByRole      String
+  createdById        String
+  createdBy          String?
+  createdAt          DateTime                         @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  networks           MST_OPS_Service_Network_Detail[]
+  via                MST_OPS_Route_Via[]              @relation("RouteVia")
+  companyId          String
+  Company            MST_ADM_Company                  @relation(fields: [companyId], references: [id])
+  OPS_PE_TRIP_HEADER OPS_PE_TRIP_HEADER[]
+  deletedBy          String?
+  deletedAt          DateTime?
+  deleted            Boolean                          @default(false)
+
+  @@unique([clientId, name, companyId])
+  @@schema("public")
+}

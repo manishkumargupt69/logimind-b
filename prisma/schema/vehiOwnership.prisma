@@ -1,0 +1,16 @@
+model MST_FLT_Vehicle_Ownership {
+  id                 String          @id @default(uuid())
+  ownerName          String?
+  ownershipStartDate DateTime?
+  ownershipEndDate   DateTime?
+  vehicleMasterId    String
+  soldAmount         Float?
+  soldParty          String? //  new Owner jisko sale ki h
+  soldPartyPhone     String?
+  soldPartyAddress   String?
+  soldPartyPAN       String?
+  soldRemarks        String?
+  vehicleMaster      MST_FLT_Vehicle @relation(fields: [vehicleMasterId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

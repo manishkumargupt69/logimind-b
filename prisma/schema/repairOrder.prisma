@@ -1,0 +1,83 @@
+model MST_Repair_Order {
+  id                      String                       @id @default(uuid())
+  roNumber                String
+  roDate                  DateTime
+  locationId              String
+  location                MST_ADM_Branch               @relation(fields: [locationId], references: [id])
+  storeId                 String?
+  store                   MST_INV_Store?               @relation(fields: [storeId], references: [id])
+  vendorId                String
+  vendor                  MST_ACT_Vendor               @relation(fields: [vendorId], references: [id])
+  vendorName              String?
+  vendorAddress           String?
+  purposeId               String?
+  purpose                 MST_GBL_GeneralCode?         @relation("RepairOrderPurpose", fields: [purposeId], references: [id])
+  statusId                String
+  status                  MST_GBL_GeneralCode          @relation("RepairOrderStatus", fields: [statusId], references: [id])
+  remarks                 String?
+  totalValue              Float                        @default(0)
+  isReturnable            Boolean                      @default(false)
+  submit                  Boolean                      @default(false)
+  companyId               String
+  company                 MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  clientId                Int
+  createdByRole           String
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                     @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  dispatchDate            DateTime?
+  dueDate                 DateTime?
+  dispatchBy              String?
+  dispatchById            String?
+  dispatchAt              DateTime?
+  deletedBy               String?
+  deletedAt               DateTime?
+  deleted                 Boolean                      @default(false)
+  repairOrderItems        MST_Repair_Order_Item[]
+  approvals               MA_WF_Approval[]
+  repairOrderSerials      MST_Repair_Order_Serial[]
+  gsrn                    PRC_GSRN_Header[]
+
+  @@unique([clientId, companyId, roNumber])
+  @@schema("public")
+}
+
+model MST_Repair_Order_Item {
+  id                      String                       @id @default(uuid())
+  repairOrderId           String
+  repairOrder             MST_Repair_Order             @relation(fields: [repairOrderId], references: [id])
+  itemId                  String?
+  item                    MST_INV_Item?                @relation(fields: [itemId], references: [id])
+  itemName                String?
+  inventoryStatusId       String?
+  inventoryStatus         MST_GBL_Inventory_Status?    @relation(fields: [inventoryStatusId], references: [id])
+  stockStatusId           String?
+  stockStatus             MST_GBL_Stock_Status?        @relation(fields: [stockStatusId], references: [id])
+  stockQuantity           Float                        @default(0)
+  uom                     String?
+  plannedQty              Float                        @default(0)
+  dispatchQty             Float                        @default(0)
+  receivedQty             Float                        @default(0)
+  reason                  String?
+  remark                  String?
+  repairOrderSerials      MST_Repair_Order_Serial[]
+
+  @@schema("public")
+}
+
+model MST_Repair_Order_Serial {
+  id                  String                @id @default(uuid())
+  repairOrderId       String
+  repairOrder         MST_Repair_Order      @relation(fields: [repairOrderId], references: [id], onDelete: Cascade)
+  repairOrderItemId   String
+  repairOrderItem     MST_Repair_Order_Item @relation(fields: [repairOrderItemId], references: [id], onDelete: Cascade)
+  itemId              String
+  item                MST_INV_Item          @relation(fields: [itemId], references: [id])
+  serialNo            String
+  createdAt           DateTime              @default(now())
+
+  @@unique([repairOrderItemId, serialNo])
+  @@schema("public")
+}

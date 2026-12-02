@@ -1,0 +1,64 @@
+model MST_OPS_Activity {
+  id               String                         @id @default(uuid())
+  name             String
+  code             String
+  nameCode         String?
+  mandatory        Boolean                        @default(false)
+  sequence         Int?
+  jobMasterId      String?
+  jobMaster        MST_OPS_Job?                   @relation(fields: [jobMasterId], references: [id])
+  jobMasterDataId  String?
+  jobMasterData    MST_OPS_Job_Master?            @relation(fields: [jobMasterDataId], references: [id])
+  statusId         String
+  status           MST_GBL_GeneralCode            @relation(fields: [statusId], references: [id])
+  repeat           Boolean                        @default(false)
+  multiUser        Boolean                        @default(false)
+  isActive         Boolean                        @default(true)
+  clientId         Int
+  createdAt        DateTime                       @default(now())
+  updateAt         DateTime?
+  createdBy        String
+  createdById      String
+  createdByRole    String
+  updateBy         String?
+  companyId        String?
+  company          MST_ADM_Company?               @relation(fields: [companyId], references: [id])
+  taskActions      MST_OPS_Activity_Action[]
+  taskInstructions MST_OPS_Activity_Instruction[]
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean                        @default(false)
+
+  @@unique([name, clientId, jobMasterId, deleted])
+  @@schema("public")
+}
+
+model MST_OPS_Activity_Action {
+  id         String           @id @default(uuid())
+  taskId     String
+  actionType TaskActionType
+  actionText String
+  mandatory  Boolean          @default(false)
+  task       MST_OPS_Activity @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model MST_OPS_Activity_Instruction {
+  id            String              @id @default(uuid())
+  taskId        String
+  instructionId String
+  instruction   MST_OPS_Instruction @relation(fields: [instructionId], references: [id])
+  task          MST_OPS_Activity    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  remarks       String?
+
+  @@schema("public")
+}
+
+enum TaskActionType {
+  PRE
+  DURING
+  POST
+
+  @@schema("public")
+}

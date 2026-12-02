@@ -1,0 +1,329 @@
+model FLT_JobSheet_Header {
+  id                            String                                        @id @default(uuid())
+  jobSheetNumber                String                                        @unique
+  locationId                    String
+  location                      MST_ADM_Branch                                @relation(fields: [locationId], references: [id])
+  locationName                  String?
+  vehicleId                     String
+  vehicle                       MST_FLT_Vehicle                               @relation(fields: [vehicleId], references: [id])
+  vehicleNumber                 String?
+  typeId                        String // General, Capital, Breakdown
+  type                          MST_GBL_GeneralCode                           @relation("JobSheetType", fields: [typeId], references: [id])
+  workshopType                  String // Own, Outside
+  workshopVendorId              String?
+  workshopVendor                MST_ACT_Vendor?                               @relation(fields: [workshopVendorId], references: [id])
+  vendorName                    String?
+  driverId                      String?
+  driver                        MST_FLT_Driver?                               @relation(fields: [driverId], references: [id])
+  driverName                    String?
+  driverMobile                  String?
+  vehicleInDate                 DateTime
+  vehicleOutDate                DateTime?
+  statusId                      String?
+  status                        MST_GBL_GeneralCode?                          @relation("JobSheetStatus", fields: [statusId], references: [id])
+  prevKmReading                 Float?
+  kmReading                     Float
+  addKmRun                      Float?
+  kmRun                         Float?
+  expectedCompletionDate        DateTime?
+  actualCompletionDate          DateTime?
+  tripSheetNumber               String?
+  tripSheetStatus               String?
+  lastJobSheetNo                String?
+  supervisorId                  String?
+  supervison                    MST_ADM_User?                                 @relation("supervison", fields: [supervisorId], references: [id])
+  supervisorName                String?
+  tyreSupervisorId              String?
+  tyreSupervisor                MST_ADM_User?                                 @relation("tyreSupervisor", fields: [tyreSupervisorId], references: [id])
+  bodySupervisorId              String?
+  bodySupervisor                MST_ADM_User?                                 @relation("bodySupervisor", fields: [bodySupervisorId], references: [id])
+  bodySupervisorName            String?
+  remarks                       String?
+  attachments                   MST_GBL_Document[]
+  driverComplaints              FLT_Jobsheet_Driver_Complaint[]
+  preventiveMaintenances        FLT_Jobsheet_Preventive_Maintenance[]
+  deletedPreventiveMaintenances FLT_Jobsheet_Preventive_Maintenance_Deleted[]
+  materialRequirements          FLT_Jobsheet_Material_Requirement[]
+  approvals                     MA_WF_Approval[]
+  licenseNumber                 String?
+  licenseValidTill              DateTime?
+  totalTyres                    Int?
+  modelName                     String?
+  submit                        Boolean                                       @default(false)
+  storeId                       String?
+  store                         MST_INV_Store?                                @relation(fields: [storeId], references: [id])
+  clientId                      Int
+  companyId                     String?
+  company                       MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
+  createdById                   String
+  createdBy                     String
+  createdByRole                 String
+  createdAt                     DateTime                                      @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  latitude                      Float?
+  longitude                     Float?
+  source                        String?
+  ormDetails                    FLT_JobSheet_ORM_Details[]
+  materialAgainstJobSheet       FLT_Material_Against_Jobsheet[]
+  materialIssueHistory          FLT_JS_Material_Issue_History[]
+  mechanics                     FLT_Mechanics_Assigned_To_Jobsheet[]
+  materialUsed                  FLT_WorkItem_Against_Jobsheet[]
+  vehicleStatusLogs             FLT_Vehicle_Status_Log[]
+  materialRequests              INV_Material_Request[]
+  tools                         FLT_Jobsheet_Tool[]
+  toolVerificationHistories     FLT_Tool_Verification_History[]
+
+  @@schema("public")
+}
+
+model FLT_Jobsheet_Driver_Complaint {
+  id             String                       @id @default(uuid())
+  jobSheetId     String
+  jobSheet       FLT_JobSheet_Header          @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  uniqueId       String?
+  lineNo         Int?
+  complaintDate  DateTime
+  workGroupId    String?
+  workGroup      MST_INV_Item_Sub_Group?      @relation(fields: [workGroupId], references: [id])
+  complaint      String
+  actionRemarks  String?
+  workItemId     String?
+  workItem       MST_INV_Item?                @relation(fields: [workItemId], references: [id])
+  moveToWorkList Boolean                      @default(false)
+  attachments    MST_GBL_Document[]
+
+  @@index([jobSheetId])
+  @@index([workGroupId])
+  @@schema("public")
+}
+
+model FLT_JobSheet_ORM_Details {
+  id                           String              @id @default(uuid())
+  jobSheetId                   String
+  jobSheet                     FLT_JobSheet_Header @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  ormId                        String
+  orm                          FLT_ORM_Header      @relation(fields: [ormId], references: [id])
+  ormNumber                    String
+  ormType                      String
+  ormNature                    String
+  ormPlace                     String
+  ormStatus                    String
+  ormDate                      DateTime
+  approvedAmount               Float?
+  requestedAmount              Float?
+  driverComments               String?
+  remarks                      String?
+  fleetSupervisorRemarks       String?
+  maintenanceSupervisorRemarks String?
+  maintenanceSupervisorName    String?
+  verificationDate             DateTime?
+  verifiedBy                   String?
+  verificationRemarks          String?
+
+  @@schema("public")
+}
+
+model FLT_Jobsheet_Preventive_Maintenance {
+  id                String                               @id @default(uuid())
+  jobSheetId        String
+  jobSheet          FLT_JobSheet_Header                  @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  uniqueId          String?
+  lineNo            Int?
+  selected          Boolean                              @default(false)
+  additional        Boolean                              @default(false)
+  scheduleDetailId  String?
+  scheduleDetail    MST_FLT_PM_Schedule_Detail?          @relation(fields: [scheduleDetailId], references: [id])
+  workGroupId       String
+  workGroup         MST_INV_Item_Sub_Group               @relation(fields: [workGroupId], references: [id])
+  workItemId        String
+  workItem          MST_INV_Item                         @relation(fields: [workItemId], references: [id])
+  lastJobDate       DateTime?
+  lastJobKmRun      Float?
+  dueKm             Float?
+  dueDate           DateTime?
+  isPreventive      Boolean                              @default(false)
+  isDriverComplaint Boolean                              @default(false)
+  isRemoved         Boolean                              @default(false)
+  workStatus        String                               @default("Pending")
+  overdueKm         Float?
+  overdueDays       Int?
+  remarks           String?
+  reason            String?
+  attachments       MST_GBL_Document[]
+  mechanics         FLT_Mechanics_Assigned_To_Jobsheet[]
+
+  @@index([jobSheetId])
+  @@index([scheduleDetailId])
+  @@index([workGroupId])
+  @@index([workItemId])
+  @@schema("public")
+}
+
+model FLT_Jobsheet_Material_Requirement {
+  id                      String                          @id @default(uuid())
+  jobSheetId              String
+  jobSheet                FLT_JobSheet_Header             @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  lineNo                  Int?
+  itemGroupId             String
+  itemGroup               MST_INV_Item_Group              @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId          String?
+  itemSubGroup            MST_INV_Item_Sub_Group?         @relation(fields: [itemSubGroupId], references: [id])
+  itemId                  String
+  item                    MST_INV_Item                    @relation(fields: [itemId], references: [id])
+  make                    String?
+  model                   String?
+  stockStatusId           String?
+  stockStatus             MST_GBL_Stock_Status?           @relation(fields: [stockStatusId], references: [id])
+  inventoryStatusId       String?
+  inventoryStatus         MST_GBL_Inventory_Status?       @relation(fields: [inventoryStatusId], references: [id])
+  requiredQty             Float                           @default(0)
+  approvedQty             Float                           @default(0)
+  availableQty            Float                           @default(0)
+  issuedQty               Float                           @default(0)
+  consumedQty             Float                           @default(0)
+  pendingQty              Float                           @default(0)
+  uom                     String?
+  approxTotalAmount       Float                           @default(0)
+  remarks                 String?
+  status                  String
+  workItemId              String?
+  workItem                MST_INV_Item?                   @relation("MaterialRequirementWorkItem", fields: [workItemId], references: [id])
+  materialAgainstJobSheet FLT_Material_Against_Jobsheet[]
+  materialRequestId       String?
+  materialRequest         INV_Material_Request?           @relation(fields: [materialRequestId], references: [id])
+  mrNumber                String?
+  mrDetailId              String?
+  materialRequestDetail   INV_Material_Request_Detail?    @relation(fields: [mrDetailId], references: [id])
+
+  @@index([jobSheetId])
+  @@index([itemId])
+  @@index([materialRequestId])
+  @@index([mrDetailId])
+  @@schema("public")
+}
+
+model FLT_Jobsheet_Preventive_Maintenance_Deleted {
+  id               String                      @id @default(uuid())
+  jobSheetId       String
+  jobSheet         FLT_JobSheet_Header         @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  uniqueId         String?
+  lineNo           Int?
+  selected         Boolean                     @default(false)
+  additional       Boolean                     @default(false)
+  scheduleDetailId String?
+  scheduleDetail   MST_FLT_PM_Schedule_Detail? @relation(fields: [scheduleDetailId], references: [id])
+  workGroupId      String
+  workGroup        MST_INV_Item_Sub_Group      @relation(fields: [workGroupId], references: [id])
+  workItemId       String
+  workItem         MST_INV_Item                @relation(fields: [workItemId], references: [id])
+  lastJobDate      DateTime?
+  lastJobKmRun     Float?
+  dueKm            Float?
+  dueDate          DateTime?
+  overdueKm        Float?
+  overdueDays      Int?
+  remarks          String?
+
+  @@index([jobSheetId])
+  @@index([scheduleDetailId])
+  @@index([workGroupId])
+  @@index([workItemId])
+  @@schema("public")
+}
+
+model FLT_Mechanics_Assigned_To_Jobsheet {
+  id                     String                              @id @default(uuid())
+  jobSheetId             String
+  jobSheet               FLT_JobSheet_Header                 @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  mechanicId             String
+  mechanic               MST_FLT_Mechanic_Master             @relation(fields: [mechanicId], references: [id])
+  mechanicType           String
+  name                   String
+  email                  String?
+  phone                  String?
+  startDate              DateTime?
+  endDate                DateTime?
+  holdDate               DateTime?
+  resumeDate             DateTime?
+  statusId               String
+  status                 MST_GBL_GeneralCode                 @relation("MechanicStatus", fields: [statusId], references: [id])
+  workSubGroupId         String
+  workSubGroup           MST_INV_Item_Sub_Group              @relation(fields: [workSubGroupId], references: [id])
+  workItemId             String
+  workItem               MST_INV_Item                        @relation(fields: [workItemId], references: [id])
+  preventiveMaintenaceId String
+  preventiveMaintenace   FLT_Jobsheet_Preventive_Maintenance @relation(fields: [preventiveMaintenaceId], references: [id], onDelete: Cascade)
+  createdAt              DateTime                            @default(now())
+  workLogs               FLT_Mechanic_Work_Log[]
+  documents              MST_GBL_Document[]
+
+  @@schema("public")
+}
+
+model FLT_Mechanic_Work_Log {
+  id              String                             @id @default(uuid())
+  assignmentId    String
+  assignment      FLT_Mechanics_Assigned_To_Jobsheet @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  mechanicId      String?
+  mechanic        MST_FLT_Mechanic_Master?           @relation(fields: [mechanicId], references: [id])
+  name            String?
+  status          String // Started | OnHold | Resumed | Completed
+  punchStartDate  DateTime?
+  punchEndDate    DateTime?
+  punchHoldDate   DateTime?
+  punchResumeDate DateTime?
+  remarks         String?
+  createdAt       DateTime                           @default(now())
+
+  @@index([assignmentId])
+  @@schema("public")
+}
+
+model FLT_WorkItem_Against_Jobsheet {
+  id             String               @id @default(uuid())
+  jobSheetId     String?
+  jobSheet       FLT_JobSheet_Header? @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  jobSheetNumber String?
+  locationId     String?
+  location       MST_ADM_Branch?      @relation(fields: [locationId], references: [id])
+  workShopType   String
+  workShopVendor String?
+  workItemId     String
+  workItem       MST_INV_Item         @relation(fields: [workItemId], references: [id])
+  kmReading      Float?
+  currentDate    DateTime             @default(now())
+  vehicleNumber  String?
+  vehicleId      String?
+  vehicle        MST_FLT_Vehicle?     @relation(fields: [vehicleId], references: [id])
+  nextServiceKm  Float?
+  remarks        String?
+
+  @@index([jobSheetId])
+  @@index([workItemId])
+  @@schema("public")
+}
+
+model FLT_Jobsheet_Tool {
+  id                 String                  @id @default(uuid())
+  jobSheetId         String
+  jobSheet           FLT_JobSheet_Header     @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  itemId             String
+  item               MST_INV_Item            @relation(fields: [itemId], references: [id])
+  itemGroupId        String?
+  itemGroup          MST_INV_Item_Group?     @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId     String?
+  itemSubGroup       MST_INV_Item_Sub_Group? @relation(fields: [itemSubGroupId], references: [id])
+  serialNo           String?
+  quantity           Float?                  @default(0)
+  issueQty           Float?                  @default(0)
+  isVerified         Boolean                 @default(false)
+  verificationStatus String                  @default("Present") // Present, Missing, Damaged, Replaced
+  verifiedAt         DateTime?               @default(now())
+  remarks            String?
+
+  @@index([jobSheetId])
+  @@index([itemId])
+  @@index([verificationStatus])
+  @@schema("public")
+}

@@ -1,0 +1,29 @@
+model MST_GBL_Role_Menu {
+  id              String       @id @default(uuid())
+  roleId          String
+  componentId     String
+  action          ActionType
+  hasAccess       Boolean      @default(true)
+  grantedByRoleId String?
+  clientId        Int?
+  createdByRole   String
+  createdById     String
+  createdBy       String?
+  createdAt       DateTime     @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+  component       MST_GBL_Menu @relation(fields: [componentId], references: [id])
+  role            MST_GBL_Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([componentId, roleId, action, clientId])
+  @@schema("public")
+}
+
+enum ActionType {
+  read
+  write
+  delete
+  download
+
+  @@schema("public")
+}

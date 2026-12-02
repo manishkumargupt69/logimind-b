@@ -1,0 +1,101 @@
+model FLT_Trip_Advance_Request {
+  id                  String                      @id @default(uuid())
+  advanceRequestNo    String
+  requestDate         DateTime                    @default(now())
+  vehicleId           String
+  vehicle             MST_FLT_Vehicle             @relation(fields: [vehicleId], references: [id])
+  vehicleNumber       String
+  tripId              String
+  trip                OPS_PE_TRIP_HEADER          @relation(fields: [tripId], references: [id])
+  tripNumber          String
+  tripStatus          String?
+  tripCategory        String?
+  customerId          String?
+  customer            MST_CC_Customer?            @relation(fields: [customerId], references: [id])
+  customerName        String?
+  driverId            String?
+  driver              MST_FLT_Driver?             @relation(fields: [driverId], references: [id])
+  driverCode          String?
+  driverName          String?
+  driverMobile        String?
+  gpsLocation         String?
+  gpsLocationDateTime DateTime?
+  fleetTrafficId      String?
+  fleetTraffic        MST_FLT_Fleet_Traffic?      @relation(fields: [fleetTrafficId], references: [id])
+  fleetTrafficName    String?
+  tripSheetStartDate  DateTime?
+  tripSheetEndDate    DateTime?
+  fleetSupervisorId   String?
+  fleetSupervisorName String?
+  tripLoadFrom        String?
+  tripLoadTo          String?
+  tripSheetStatus     String?
+  budgetedCash        Float                       @default(0)
+  budgetedDiesel      Float                       @default(0)
+  advanceGivenCash    Float                       @default(0)
+  givenDiesel         Float                       @default(0)
+  otherCashAdvance    Float                       @default(0)
+  advanceAmount       Float                       @default(0)
+  approvedAmount      Float?                      @default(0)
+  disburseAmount      Float                       @default(0)
+  balanceAmount       Float                       @default(0)
+  hsdLtr              Float?                      @default(0)
+  balanceLitre        Float?                      @default(0)
+  hsdRatePerLitre     Float?
+  advanceTypeId       String
+  advanceType         MST_FLT_Advance_Type        @relation(fields: [advanceTypeId], references: [id])
+  hsdSourceId         String?
+  hsdSource           MST_GBL_GeneralCode?        @relation("TripAdvanceRequestHsdSource", fields: [hsdSourceId], references: [id])
+  fuelVendorId        String?
+  fuelVendor          MST_ACT_Vendor?             @relation(fields: [fuelVendorId], references: [id])
+  fuelCityId          String?
+  fuelCity            MST_ADM_GEO_City?           @relation(fields: [fuelCityId], references: [id])
+  fuelTypeId          String?
+  fuelType            MST_GBL_GeneralCode?        @relation("TripAdvanceRequestFuelType", fields: [fuelTypeId], references: [id])
+  advancePurposeId    String
+  advancePurpose      MST_FLT_Sub_Advance_Type    @relation(fields: [advancePurposeId], references: [id])
+  remarks             String?
+  priority            Boolean                     @default(false)
+  statusId            String
+  status              MST_GBL_GeneralCode         @relation("TripAdvanceRequestStatus", fields: [statusId], references: [id])
+  otp                 String?
+  otpGeneratedAt      DateTime?
+  otpSentTo           String?
+  attachments         MST_GBL_Document[]
+  clientId            Int
+  createdBy           String
+  createdById         String
+  createdByRole       String
+  createdAt           DateTime                    @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  companyId           String
+  company             MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  branchId            String?
+  submit              Boolean                     @default(false)
+  disburses           FLT_Trip_Advance_Disburse[]
+  approvals           MA_WF_Approval[]
+  tripExpenseRequests FLT_Trip_Expense_Request[]
+
+  @@unique([clientId, companyId, advanceRequestNo])
+  @@index([clientId, companyId, vehicleId])
+  @@index([tripId])
+  @@schema("public")
+}
+
+model FLT_Trip_Advance_Disburse {
+  id               String                   @id @default(uuid())
+  advanceRequestId String
+  advanceRequest   FLT_Trip_Advance_Request @relation(fields: [advanceRequestId], references: [id])
+  advanceRequestNo String
+  disburseAmount   Float
+  disburseLitre    Float?                  @default(0)
+  disburseDate     DateTime
+  remarks          String?
+  disburseBy       String
+  disburseSource   String?
+  createdAt        DateTime                 @default(now())
+
+  @@index([advanceRequestId])
+  @@schema("public")
+}

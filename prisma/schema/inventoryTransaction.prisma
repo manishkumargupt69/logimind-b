@@ -1,0 +1,51 @@
+model INV_TRX_Header {
+  id                         String             @id @default(uuid())
+  trxNumber                  String
+  docType                    String
+  docNumber                  String
+  trxDate                    DateTime
+  itemGroupId                String
+  itemGroup                  MST_INV_Item_Group @relation(fields: [itemGroupId], references: [id])
+  locationId                 String
+  location                   MST_ADM_Branch     @relation(fields: [locationId], references: [id])
+  storeId                    String?
+  store                      MST_INV_Store?     @relation(fields: [storeId], references: [id])
+  clientId                   Int
+  createdByRole              String
+  createdById                String
+  createdBy                  String?
+  createdAt                  DateTime           @default(now())
+  updateBy                   String?
+  updateAt                   DateTime?
+  TransactionDetail          INV_TRX_Detail[]
+  inventoryTransactionLot    INV_TRX_Lot[]
+  inventoryTransactionSerial INV_TRX_Serial[]
+  companyId                  String
+  company                    MST_ADM_Company    @relation(fields: [companyId], references: [id])
+  istnId                     String?
+  istn                       INV_STN_Header?    @relation(fields: [istnId], references: [id])
+  gsrnId                     String?
+  gsrn                       PRC_GSRN_Header?            @relation(fields: [gsrnId], references: [id])
+  ormParts                   FLT_ORM_Part[]
+
+  @@schema("public")
+}
+
+model INV_TRX_Detail {
+  id                String                    @id @default(uuid())
+  transactionId     String
+  transaction       INV_TRX_Header            @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  itemSubGroupId    String
+  itemSubGroup      MST_INV_Item_Sub_Group    @relation(fields: [itemSubGroupId], references: [id])
+  itemId            String
+  item              MST_INV_Item              @relation(fields: [itemId], references: [id])
+  itemCode          String?
+  qty               Float
+  uom               String
+  inventoryStatusId String
+  inventoryStatus   MST_GBL_Inventory_Status? @relation("invInventoryStatus", fields: [inventoryStatusId], references: [id])
+  stockStatusId     String
+  stockStatus       MST_GBL_Stock_Status?     @relation("invStockStatus", fields: [stockStatusId], references: [id])
+
+  @@schema("public")
+}

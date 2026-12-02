@@ -1,0 +1,195 @@
+model MST_ACT_Vendor {
+  id                      String                                   @id @default(uuid())
+  code                    String
+  name                    String
+  nameCode                String
+  autoCodeGenerated       Boolean                                  @default(true)
+  statusId                String?
+  status                  MST_GBL_GeneralCode?                     @relation("vendorStatus", fields: [statusId], references: [id])
+  contactPerson           String?
+  email                   String?
+  isErpIdCreated          Boolean                                  @default(false)
+  submit                  Boolean                                  @default(false)
+  mobile                  String?
+  address1                String?
+  address2                String?
+  cityId                  String?
+  city                    MST_ADM_GEO_City?                        @relation(fields: [cityId], references: [id])
+  stateId                 String?
+  state                   MST_ADM_GEO_State?                       @relation(fields: [stateId], references: [id])
+  postalCodeId            String?
+  postalCode              MST_OPS_GEO_PostalCode_Area?             @relation(fields: [postalCodeId], references: [id])
+  countryId               String?
+  country                 MST_ADM_GEO_Country?                     @relation(fields: [countryId], references: [id])
+  vendorRatingId          String?
+  vendorRating            MST_GBL_GeneralCode?                     @relation("vendorRating", fields: [vendorRatingId], references: [id])
+  panNo                   String
+  panHolderName           String?
+  panVerified             Boolean                                  @default(false)
+  tanNo                   String?
+  tdsApplicable           Boolean                                  @default(false)
+  aadharPanLinked         Boolean?                                 @default(false)
+  numberOfVehicles        Int?
+  tdsCategory             String?
+  tdsRate                 Float?
+  tdsStatus               Boolean?                                 @default(false)
+  tdsExempted             Boolean?                                 @default(false)
+  teamPassword            String?
+  roleId                  String?
+  role                    MST_GBL_Role?                            @relation("VendorRole", fields: [roleId], references: [id])
+  clientId                Int
+  createdByRole           String
+  vendorApiKey            String?
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                                 @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  deletedBy               String?
+  deletedAt               DateTime?
+  deleted                 Boolean                                  @default(false)
+  vendorTypes             MST_ACT_Vendor_Type[]
+  associatedBranches      MST_ACT_Vendor_Associated_Branch[]
+  vendorBranches          MST_ACT_Vendor_Branch[]
+  documents               MST_GBL_Document[]
+  bankDetails             MST_ACT_Vendor_Bank[]
+  companyId               String
+  company                 MST_ADM_Company                          @relation(fields: [companyId], references: [id])
+  itemList                MST_INV_Item[]
+  PRDetails               PRC_PR_Detail[]
+  rfqSupplier             PRC_RFQ_Supplier[]
+  Procurement_Po          PRC_PO_Header[]
+  gsrn                    PRC_GSRN_Header[]
+  gsrnReturns             PRC_GSRN_Return_Header[]
+  GpsDevice               MST_FLT_Vehicle_GPS_Device[]
+  approvals               MA_WF_Approval[]
+  VehInsuranceDetail      MST_FLT_Vehicle_Insurance[]              @relation("InsuranceVendor")
+  vehicleInsuranceCompany MST_FLT_Vehicle_Insurance[]              @relation("InsuranceCompany")
+  vehicleInsuranceAgent   MST_FLT_Vehicle_Insurance[]              @relation("InsuranceAgent")
+  dailyFuelRate           MST_FLT_Daily_Fuel_Rate[]
+  schduleagent            MST_OPS_Schedule[]                       @relation("Agent")
+  userVendor              MST_ADM_User_Vendor[]
+  accountId               String?
+  account                 MST_ACT_AccountMaster?                   @relation(fields: [accountId], references: [id])
+  customerContracts       CNB_Contract_Header[]
+  contractVersions        CNB_Contract_Version[]
+  paymentTermId           String?
+  paymentTerm             MST_CC_PaymentTerm?                      @relation(fields: [paymentTermId], references: [id])
+  branchId                String?
+  branch                  MST_ADM_Branch?                          @relation("vendorBranch", fields: [branchId], references: [id])
+  user                    MST_ADM_User[]
+  vendorTeams             MST_ACT_Vendor_Team[]
+  customerVendorVehMap    MST_ADM_Customer_Vendor_VehicleMapping[]
+  trip                    OPS_PE_TRIP_HEADER[]
+  bidSuppliers            OPS_BID_Supplier[]
+  vehicle                 MST_FLT_Vehicle[]
+  dealerNameVehicles      MST_FLT_Vehicle[]                        @relation("DealerName")
+  vendorEquipments        MST_ACT_Vendor_Equipment[]
+  rfqItem                 PRC_RFQ_Detail[]
+  tripHandler             OPS_PE_Trip_Handler_Header[]
+  tripEquipment           OPS_PE_Trip_Equipment_Header[]
+  fixedAssetRegisters     ACT_FA_Register[]
+  tyreMasters             MST_FLT_Tyre_Master[]                    @relation("TyreVendor")
+  jobSheetVendor          FLT_JobSheet_Header[]
+  tripAdvanceRequests     FLT_Trip_Advance_Request[]
+  mecahnicMaster          MST_FLT_Mechanic_Master[]
+  questionaryResponses    MST_CFG_QuestionaryResponse[]
+  tyreOrders              FLT_Tyre_Order_Transaction[]
+  repairOrders            MST_Repair_Order[]
+  gatePasses              MST_Gate_Pass[]
+  tyreScrap               MST_FLT_Tyre_Scrap[]
+  tyreRemould             MST_FLT_Tyre_Remould[]
+  tyreClaim               MST_FLT_Tyre_Claim[]
+  FLT_ORM_Header          FLT_ORM_Header[]
+  ormParts                FLT_ORM_Part[]
+  activeInactiveHistory   MST_ACT_Vendor_ActiveInactive_History[]
+
+  @@unique([clientId, code])
+  @@schema("public")
+}
+
+model MST_ACT_Vendor_Bank {
+  id            String              @id @default(uuid())
+  vendorId      String
+  bankNameId    String
+  bankName      MST_GBL_GeneralCode @relation(fields: [bankNameId], references: [id])
+  accountNumber String
+  ifscCode      String
+  branchName    String
+  vendor        MST_ACT_Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model MST_ACT_Vendor_Team {
+  id                 String                     @id @default(uuid())
+  vendorId           String
+  teamMember         String?
+  nameCode           String?
+  firstName          String
+  lastName           String
+  dob                DateTime
+  fatherName         String
+  gender             Gender
+  roleId             String
+  role               MST_GBL_Role               @relation(fields: [roleId], references: [id])
+  faceRegistered     Boolean                    @default(false)
+  aadharNo           String
+  panNo              String?
+  mobile             String
+  countryId          String?
+  isActive           Boolean                    @default(true)
+  attachments        MST_GBL_Document[]
+  photoUrl           String?
+  doj                DateTime?
+  lastWorkingDate    DateTime?
+  email              String?
+  autoUser           Boolean                    @default(false)
+  country            MST_ADM_GEO_Country?       @relation(fields: [countryId], references: [id])
+  vendor             MST_ACT_Vendor             @relation(fields: [vendorId], references: [id])
+  companyId          String
+  company            MST_ADM_Company            @relation(fields: [companyId], references: [id])
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime                   @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  tripHandlerDetails OPS_PE_Trip_Handler_Info[]
+  user               MST_ADM_User[]
+  mechanicMaster     MST_FLT_Mechanic_Master[]
+
+  @@schema("public")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+
+  @@schema("public")
+}
+
+model MST_ACT_Vendor_ActiveInactive_History {
+  id            String         @id @default(uuid())
+  vendorId      String
+  vendor        MST_ACT_Vendor @relation(fields: [vendorId], references: [id])
+  oldIsActive   Boolean?
+  newIsActive   Boolean
+  action        String
+  reason        String?
+  remark        String?
+  changedById   String?
+  changedBy     String?
+  changedByRole String?
+  clientId      Int?
+  companyId     String?
+  createdAt     DateTime       @default(now())
+
+  @@index([vendorId, createdAt])
+  @@index([clientId, createdAt])
+  @@index([newIsActive])
+  @@schema("public")
+}
+

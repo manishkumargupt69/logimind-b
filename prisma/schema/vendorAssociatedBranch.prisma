@@ -1,0 +1,10 @@
+model MST_ACT_Vendor_Associated_Branch {
+  id       String         @id @default(uuid())
+  vendorId String
+  branchId String
+  vendor   MST_ACT_Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  branch   MST_ADM_Branch @relation(fields: [branchId], references: [id])
+
+  @@unique([vendorId, branchId])
+  @@schema("public")
+}

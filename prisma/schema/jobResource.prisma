@@ -1,0 +1,23 @@
+model MST_OPS_Job_Resource {
+  id           String              @id @default(uuid())
+  jobId        String?
+  job          MST_OPS_Job?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobMasterId  String?
+  jobMaster    MST_OPS_Job_Master? @relation(fields: [jobMasterId], references: [id], onDelete: Cascade)
+  resourceType ResourceType // BASE / INCREMENTAL
+  baseUom      String
+  baseQty      Int // base qty depend on resource type
+  roleId       String
+  role         MST_GBL_Role        @relation(fields: [roleId], references: [id])
+  qty          Int // qty for no of role person needed
+  remark       String
+
+  @@schema("public")
+}
+
+enum ResourceType {
+  BASE
+  INCREMENTAL
+
+  @@schema("public")
+}

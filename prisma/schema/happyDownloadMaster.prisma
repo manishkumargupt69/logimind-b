@@ -1,0 +1,30 @@
+model FLT_Happy_Download_Master {
+  id                String    @id @default(uuid())
+  userId            String?
+  firstName         String?
+  middleName        String?
+  lastName          String?
+  emailId           String?
+  mobileNumber      String?
+  walletId          String?
+  balance           Float?
+  walletType        String?
+  ifsc              String?
+  bankAccountNumber String?
+  userCardKitId     String?
+  vehicleNo         String?
+  phoneNumber       String?
+  clientId          Int?
+  companyId         String?
+  createdBy         String?
+  createdById       String?
+  createdByRole     String?
+  createdAt         DateTime  @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  deleted           Boolean   @default(false)
+
+  @@index([clientId])
+  @@index([companyId])
+  @@schema("public")
+}

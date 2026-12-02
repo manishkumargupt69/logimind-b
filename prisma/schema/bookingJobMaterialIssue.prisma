@@ -1,0 +1,17 @@
+model OPS_BR_Job_Material_Issue {
+  id                      String               @id @default(uuid())
+  bookingJobId            String
+  bookingJob              OPS_BR_Job           @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  buildingConfigurationId String?
+  buildingConfiguration   MST_GBL_GeneralCode? @relation(fields: [buildingConfigurationId], references: [id])
+  articleId               String?
+  article                 MST_OPS_Article?     @relation(fields: [articleId], references: [id])
+  itemId                  String
+  item                    MST_INV_Item         @relation(fields: [itemId], references: [id])
+  uom                     String
+  quantity                Int
+
+  @@index([bookingJobId])
+  @@index([itemId])
+  @@schema("public")
+}

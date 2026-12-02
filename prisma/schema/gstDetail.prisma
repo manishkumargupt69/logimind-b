@@ -1,0 +1,19 @@
+model MST_ADM_GstDetail {
+  id                  String             @id @default(uuid())
+  gstNo               String
+  gstType             String?
+  gstStatus           String?
+  gstRegistrationDate DateTime?
+  address1            String
+  address2            String?
+  gstRate             String?
+  stateId             String?
+  state               MST_ADM_GEO_State? @relation(fields: [stateId], references: [id])
+  companyId           String?
+  company             MST_ADM_Company?   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customerId          String?
+  customer            MST_CC_Customer?   @relation(fields: [customerId], references: [id])
+
+  @@unique([companyId, gstNo])
+  @@schema("public")
+}

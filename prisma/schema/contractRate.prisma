@@ -1,0 +1,39 @@
+model CNB_Contract_Rate {
+  id                  String                         @id @default(uuid())
+  contractId          String
+  fromGeoType         String
+  toGeoType           String
+  fromGeoName         String
+  fromDeliveryZone    String?
+  toGeoName           String
+  toDeliveryZone      String?
+  km                  Float?
+  transitUom          String?
+  transitTime         Int?
+  materialTypeId      String?
+  materialType        MST_OPS_Material?              @relation(fields: [materialTypeId], references: [id])
+  materialGroup       String?
+  vehicleTypeId       String?
+  vehicleType         MST_FLT_Vehicle_Type?          @relation(fields: [vehicleTypeId], references: [id])
+  serviceId           String?
+  service             MST_OPS_Service?               @relation(fields: [serviceId], references: [id])
+  subServiceId        String?
+  subService          MST_OPS_Sub_Service?           @relation(fields: [subServiceId], references: [id])
+  freightRate         Float
+  rateBasisCode       String
+  rateBasisUom        String?
+  startDate           DateTime
+  endDate             DateTime
+  contract            CNB_Contract_Header            @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  chargeTypeId        String?
+  chargeType          MST_INV_Item?                  @relation(fields: [chargeTypeId], references: [id])
+  versionId           String?
+  version             CNB_Contract_Version?          @relation(fields: [versionId], references: [id])
+  incrementRate       Float?
+  baseValue           Float?
+  baseUom             String?
+  reverse             Boolean                        @default(false)
+  includingChargeType CNB_Contract_Rate_ChargeType[]
+
+  @@schema("public")
+}

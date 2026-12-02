@@ -1,0 +1,24 @@
+model MST_OPS_GEO_PostalCode {
+  id            String                        @id @default(uuid())
+  countryId     String
+  stateId       String
+  cityId        String
+  area          MST_OPS_GEO_PostalCode_Area[]
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  updateBy      String?
+  createdAt     DateTime                      @default(now())
+  updateAt      DateTime?
+  country       MST_ADM_GEO_Country           @relation(fields: [countryId], references: [id])
+  state         MST_ADM_GEO_State             @relation(fields: [stateId], references: [id])
+  city          MST_ADM_GEO_City              @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  companyId     String?
+  company       MST_ADM_Company?              @relation(fields: [companyId], references: [id])
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean                       @default(false)
+
+  @@schema("public")
+}

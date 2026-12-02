@@ -1,0 +1,55 @@
+model OPS_FLT_Vehicle_Without_Challan_History {
+  id             String    @id @default(uuid())
+  clientId       Int
+  tripSheetNo    String?
+  driverName     String?
+  driverMobileNo String?
+  vehicleNumber  String
+  trackingTime   DateTime?
+  speed          Float?
+  address        String?
+  vehicleStatus  String?
+  latitude       Float?
+  longitude      Float?
+  pincode        String?
+  createdDate    DateTime?
+  routeType      String?
+  ftlType        String?
+  controlBranch  String?
+  yesterdayKm    Float?
+  fetchedAt      DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
+  @@index([clientId, vehicleNumber])
+  @@index([trackingTime(sort: Desc)])
+  @@schema("public")
+}
+
+model OPS_FLT_Last_Vehicle_Challan_Detail {
+  id                  String    @id @default(uuid())
+  clientId            Int
+  vehicleNumber       String
+  tripSheetNo         String?
+  driverName          String?
+  driverMobileNo      String?
+  trackingTime        DateTime?
+  speed               Float?
+  address             String?
+  vehicleStatus       String?
+  latitude            Float?
+  longitude           Float?
+  pincode             String?
+  createdDate         DateTime?
+  withoutChallanSince DateTime?
+  routeType           String?
+  ftlType             String?
+  controlBranch       String?
+  yesterdayKm         Float?
+  firstSeenAt         DateTime  @default(now())
+  lastSeenAt          DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+
+  @@unique([clientId, vehicleNumber])
+  @@index([clientId])
+  @@schema("public")
+}

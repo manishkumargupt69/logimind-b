@@ -1,0 +1,29 @@
+model PRC_PO_Detail {
+  id               String                 @id @default(uuid())
+  poId             String
+  PO               PRC_PO_Header          @relation(fields: [poId], references: [id], onDelete: Cascade)
+  srNumber         Int
+  itemId           String
+  item             MST_INV_Item           @relation(fields: [itemId], references: [id])
+  itemSubGroupId   String
+  itemSubGroup     MST_INV_Item_Sub_Group @relation(fields: [itemSubGroupId], references: [id])
+  itemCode         String
+  itemName         String
+  hsnCode          String
+  orderedQuantity  Int
+  make             String?
+  Uom              String
+  unitRate         Float
+  amountWithoutTax Float
+  taxRate          Int?
+  igst             Float
+  cgst             Float
+  sgst             Float
+  totalAmount      Float
+  lineStatusId     String?
+  lineStatus       MST_GBL_GeneralCode?   @relation("lineStatus", fields: [lineStatusId], references: [id])
+  receivedQuantity Int?                   @default(0)
+  balanceQuantity  Int?
+
+  @@schema("public")
+}

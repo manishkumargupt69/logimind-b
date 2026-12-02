@@ -1,0 +1,53 @@
+model MST_FLT_Advance_Type {
+  id              String                     @id @default(uuid())
+  advanceTypeId   String
+  advanceType     MST_GBL_GeneralCode        @relation("advanceType", fields: [advanceTypeId], references: [id])
+  description     String?
+  clientId        Int
+  companyId       String?
+  company         MST_ADM_Company?           @relation(fields: [companyId], references: [id])
+  createdAt       DateTime                   @default(now())
+  updateAt        DateTime?
+  createdBy       String
+  createdById     String
+  createdByRole   String
+  updateBy        String?
+  deletedBy       String?
+  deletedAt       DateTime?
+  deleted         Boolean                    @default(false)
+  subAdvTypes     MST_FLT_Sub_Advance_Type[]
+  tripAdvRequests FLT_Trip_Advance_Request[]
+
+  @@unique([advanceTypeId, clientId, companyId, deleted])
+  @@index([clientId, companyId])
+  @@schema("public")
+}
+
+model MST_FLT_Sub_Advance_Type {
+  id                  String                     @id @default(uuid())
+  subAdvType          String
+  withoutTripAllow    Boolean                    @default(false)
+  previousTripAdvance Boolean                    @default(false)
+  nextTripAdv         Boolean                    @default(false)
+  budgeted            Boolean                    @default(false)
+  perDayApproveLimit  Int                        @default(0)
+  advanceTypeId       String?
+  advanceType         MST_FLT_Advance_Type?      @relation(fields: [advanceTypeId], references: [id])
+  clientId            Int
+  companyId           String?
+  company             MST_ADM_Company?           @relation(fields: [companyId], references: [id])
+  createdAt           DateTime                   @default(now())
+  updateAt            DateTime?
+  createdBy           String
+  createdById         String
+  createdByRole       String
+  updateBy            String?
+  deletedBy           String?
+  deletedAt           DateTime?
+  deleted             Boolean                    @default(false)
+  tripAdvRequests     FLT_Trip_Advance_Request[]
+
+  @@unique([advanceTypeId, subAdvType, clientId, companyId, deleted])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

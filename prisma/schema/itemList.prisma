@@ -1,0 +1,168 @@
+model MST_INV_Item {
+  id                                   String                                        @id @default(uuid())
+  itemId                               String
+  itemCode                             String
+  itemName                             String
+  nameCode                             String                                        @default("AUTO")
+  goodsServiceId                       String
+  description                          String?
+  itemTypeId                           String
+  purposeId                            String?
+  returnable                           Boolean                                       @default(false)
+  partModel                            String?
+  weightKg                             Float?
+  volume                               Float?
+  ghu                                  Boolean                                       @default(false)
+  workGroupId                          String?
+  workSubGroupId                       String?
+  usedInItemCodeId                     String?
+  usedInItemCode                       MST_INV_Item?                                 @relation("UsedInRelation", fields: [usedInItemCodeId], references: [id])
+  defaultFitmentPos                    String?
+  afterUseId                           String?
+  afterUse                             MST_GBL_GeneralCode?                          @relation("AfterUse", fields: [afterUseId], references: [id])
+  itemGroupId                          String?
+  itemSubGroupId                       String?
+  hsnSacCodeId                         String?
+  hsnSacCode                           MST_INV_HsnCode?                              @relation(fields: [hsnSacCodeId], references: [id])
+  invTracking                          Boolean                                       @default(false)
+  invTrackingMethodId                  String?
+  minStockLevel                        Int?
+  maxStockLevel                        Int?
+  reorderLevel                         Int?
+  reorderQty                           Int?
+  leadTime                             Int?
+  defaultLocation                      String?
+  safetyStock                          Int?
+  purchasePrice                        Float?
+  preferredVendorId                    String?
+  accountId                            String?
+  vendorPartCode                       String?
+  vendorLeadTime                       Int?
+  moq                                  Int?
+  warrantyPeriod                       Int?
+  assetTypeId                          String?
+  assetId                              String?
+  isFixedAsset                         Boolean                                       @default(false)
+  assetCodePrefix                      String?
+  serialNumber                         Boolean                                       @default(false)
+  depreciationMethodId                 String?
+  depreciationMethod                   MST_GBL_GeneralCode?                          @relation("depreciation_Method", fields: [depreciationMethodId], references: [id])
+  expectedLife                         Int?
+  fsnCategoryId                        String?
+  metalTypeId                          String?
+  metalType                            MST_GBL_GeneralCode?                          @relation("metal_Type", fields: [metalTypeId], references: [id])
+  barCodePrint                         String? // SINGLE / MULTIPLE
+  expectedLifeKms                      Float?
+  expectedLifeMonths                   Int?
+  expedtedLife                         Int?
+  actualLifeKms                        Float? // will update from job Sheet
+  actualLifeMonths                     Int? // will update from job Sheet
+  makeId                               String?
+  make                                 MST_FLT_Oem?                                  @relation("ItemMake", fields: [makeId], references: [id])
+  productId                            String?
+  product                              MST_GBL_GeneralCode?                          @relation("ItemProduct", fields: [productId], references: [id])
+  modelId                              String?
+  model                                MST_FLT_Product_Model?                        @relation("ItemModel", fields: [modelId], references: [id])
+  used                                 Boolean                                       @default(false)
+  inWardUnit                           String?
+  outWardUnit                          String?
+  deadStockDays                        Int?
+  MRP                                  Float?
+  openingRate                          Float?
+  discount                             Float?
+  isActive                             Boolean                                       @default(true)
+  clientId                             Int
+  createdAt                            DateTime                                      @default(now())
+  updateAt                             DateTime?
+  updateBy                             String?
+  createdBy                            String
+  createdByRole                        String
+  createdById                          String
+  PackingMaterial                      MST_OPS_Article_Packing_Material[]
+  uom                                  String?
+  weightuom                            String?
+  volumeUom                            String?
+  assetType                            MST_GBL_GeneralCode?                          @relation("asset_type", fields: [assetTypeId], references: [id])
+  fsnCategory                          MST_GBL_GeneralCode?                          @relation("fsn_Category", fields: [fsnCategoryId], references: [id])
+  goodsService                         MST_GBL_GeneralCode                           @relation("goods_Service", fields: [goodsServiceId], references: [id])
+  invTrackingMethod                    MST_GBL_GeneralCode?                          @relation("invTracking_Method", fields: [invTrackingMethodId], references: [id])
+  itemType                             MST_GBL_GeneralCode                           @relation("item_Type", fields: [itemTypeId], references: [id])
+  purpose                              MST_GBL_GeneralCode?                          @relation("purpose", fields: [purposeId], references: [id])
+  workGroup                            MST_FLT_Item_Work_Group?                      @relation("work_Group", fields: [workGroupId], references: [id])
+  workSubGroup                         MST_FLT_Item_Work_Sub_Group?                  @relation("workSub_Group", fields: [workSubGroupId], references: [id])
+  itemGroup                            MST_INV_Item_Group?                           @relation(fields: [itemGroupId], references: [id])
+  itemSubGroup                         MST_INV_Item_Sub_Group?                       @relation(fields: [itemSubGroupId], references: [id])
+  preferredVendor                      MST_ACT_Vendor?                               @relation(fields: [preferredVendorId], references: [id])
+  account                              MST_ACT_AccountMaster?                        @relation(fields: [accountId], references: [id])
+  companyId                            String?
+  company                              MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
+  RFQItem                              PRC_RFQ_Detail[]
+  internalStockTransferLine            INV_STN_Detail[]
+  PoDetails                            PRC_PO_Detail[]
+  onHandInventory                      INV_OnHand_Header[]
+  inventoryTransactionDetail           INV_TRX_Detail[]
+  gsrnDetails_itemCode                 PRC_GSRN_Detail[]                             @relation("itemCode")
+  prDetail                             PRC_PR_Detail[]
+  rfqResponse                          PRC_RFQ_Supplier_Response[]
+  usedByItems                          MST_INV_Item[]                                @relation("UsedInRelation")
+  ghus                                 MST_OPS_GHU[]
+  ServiceMaster                        MST_OPS_Service[]
+  gsrnLot_itemCode                     PRC_GSRN_Lot[]
+  onHandInventoryLot                   INV_OnHand_Lot[]
+  inventoryTransactionLot              INV_TRX_Lot[]
+  materialIssue                        MST_OPS_Job_Material_Issue[]
+  inventoryTransactionSerial           INV_TRX_Serial[]
+  onHandInventorySerial                INV_OnHand_Serial[]
+  gsrnSerial                           PRC_GSRN_Serial[]
+  internalStockSerial                  INV_STN_Serial[]
+  internalStockDispatchSerial          INV_STN_Dispatch_Serial[]
+  internalStockReceiveSerial           INV_STN_Receive_Serial[]
+  internalStockLot                     INV_STN_Lot[]
+  onHandInventoryDayWise               INV_OnHand_DayWise[]
+  subServiceNameForItem                MST_OPS_Sub_Service[]
+  contractRate                         CNB_Contract_Rate[]
+  contractNTRate                       CNB_Contract_NT_Rate[]
+  ContractRateChargeType               CNB_Contract_Rate_ChargeType[]
+  bookingCharge                        OM_BR_Charge[]
+  bookingChargeIncludingType           OM_BR_Charge_IncludingChargeType[]
+  ghuEquipment                         MST_OPS_GHU_Equipment[]
+  jobEquipment                         MST_OPS_Job_Equipment[]
+  bookingJobEquipment                  OPS_BR_Job_Equipment[]
+  bookingJobMaterialIssues             OPS_BR_Job_Material_Issue[]
+  vendorEquipment                      MST_ACT_Vendor_Equipment[]
+  tripEquipmentDetail                  OPS_PE_Trip_Equipment_Header_Detail[]
+  fixedAssetRegisters                  ACT_FA_Register[]
+  offeredService                       MST_ADM_Branch_Offered_Service[]
+  ormParts                             FLT_ORM_Part[]
+  ormPartSerials                       FLT_ORM_Part_Serial[]
+  jobSheetMaterialRequirements         FLT_Jobsheet_Material_Requirement[]
+  maintenanceWorkItems                 MST_FLT_Work_Item_Skill_Mapping_Detail[]
+  tyreMasters                          MST_FLT_Tyre_Master[]                         @relation("TyreMasterItem")
+  deletedBy                            String?
+  deletedAt                            DateTime?
+  deleted                              Boolean                                       @default(false)
+  preventiveScheduleDetails            MST_FLT_PM_Schedule_Detail[]
+  ormWorkItems                         FLT_ORM_Header[]
+  jobSheetPreventiveMaintenance        FLT_Jobsheet_Preventive_Maintenance[]
+  jobSheetPreventiveMaintenanceDeleted FLT_Jobsheet_Preventive_Maintenance_Deleted[]
+  materialAgainstJobSheet              FLT_Material_Against_Jobsheet[]
+  materialIssueHistory                 FLT_JS_Material_Issue_History[]
+  jobSheetDriverComplaints             FLT_Jobsheet_Driver_Complaint[]
+  workItemsAgainstJobSheet             FLT_WorkItem_Against_Jobsheet[]
+  materialAssignedToJobSheet           FLT_Mechanics_Assigned_To_Jobsheet[]
+  materialRequirements                 FLT_Jobsheet_Material_Requirement[]           @relation("MaterialRequirementWorkItem")
+  repairOrderItems                     MST_Repair_Order_Item[]
+  repairOrderSerials                   MST_Repair_Order_Serial[]
+  gatePassItems                        MST_Gate_Pass_Item[]
+  gatePassSerials                      MST_Gate_Pass_Serial[]
+  materialRequests                     INV_Material_Request_Detail[]
+  mrIssueHistory                       INV_MR_Issue_History[]
+  gsrnReturnDetails                    PRC_GSRN_Return_Detail[]
+  contractLabourRates                  CNB_Contract_Labour_Rate[]
+  vehicleTools                         FLT_Vehicle_Tool[]
+  jobSheetTools                        FLT_Jobsheet_Tool[]
+  toolVerificationHistories            FLT_Tool_Verification_History[]
+
+  @@unique([clientId, itemCode, itemName, itemId, companyId, deleted])
+  @@schema("public")
+}

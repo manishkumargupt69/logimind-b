@@ -1,0 +1,116 @@
+model MST_API_Category {
+  id            String          @id @default(uuid())
+  category      String // legacy module display name
+  moduleCode    String
+  description   String?
+  baseUrl       String
+  clientId      Int?
+  client        MST_GBL_Client? @relation("MST_API_Category_Client", fields: [clientId], references: [clientId])
+  ownerType     ApiOwnerType    @default(GLOBAL)
+  isSystem      Boolean         @default(false)
+  isActive      Boolean         @default(true)
+  displayOrder  Int?
+  createdAt     DateTime        @default(now())
+  updateAt      DateTime?
+  createdBy     String
+  createdById   String
+  createdByRole String
+  updateBy      String?
+  apis          MST_API_List[]
+
+  @@unique([moduleCode, clientId])
+  @@index([ownerType, clientId])
+  @@index([isActive, displayOrder])
+  @@schema("public")
+}
+
+model MST_API_List {
+  id                  String                      @id @default(uuid())
+  categoryId          String
+  category            MST_API_Category            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  apiCode             String                      @unique
+  apiName             String
+  path                String
+  fullUrl             String
+  method              ApiMethod // GET, POST, PUT, DELETE, PATCH
+  apiType             ApiDefinitionType           @default(OUTBOUND)
+  providerType        ApiProviderType             @default(CUSTOM)
+  handlerKey          String?
+  authType            AuthType                    @default(BEARER) // BEARER, BASIC, API_KEY, OAUTH2, NONE
+  authPlacement       ApiAuthPlacement            @default(HEADER)
+  requestSample       Json
+  responseSample      Json
+  description         String?
+  isSchedulable       Boolean                     @default(false)
+  allowClientOverride Boolean                     @default(true)
+  isActive            Boolean                     @default(true)
+  ownerType           ApiOwnerType                @default(GLOBAL)
+  assignments         TRN_Client_API_Assignment[]
+  executionLogs       TRN_API_Execution_Log[]
+
+  @@index([method])
+  @@index([isActive])
+  @@index([providerType, isActive])
+  @@index([handlerKey])
+  @@index([ownerType])
+  @@schema("public")
+}
+
+enum ApiMethod {
+  GET
+  POST
+  PUT
+  DELETE
+  PATCH
+  HEAD
+  OPTIONS
+
+  @@schema("public")
+}
+
+enum AuthType {
+  BEARER
+  BASIC
+  API_KEY
+  OAUTH2
+  JWT
+  NONE
+
+  @@schema("public")
+}
+
+enum ApiOwnerType {
+  GLOBAL
+  CLIENT
+
+  @@schema("public")
+}
+
+enum ApiDefinitionType {
+  INBOUND
+  OUTBOUND
+  SYNC
+  AI
+  WEBHOOK
+
+  @@schema("public")
+}
+
+enum ApiProviderType {
+  GPS
+  AI
+  EWAY_BILL
+  CUSTOM
+
+  @@schema("public")
+}
+
+enum ApiAuthPlacement {
+  HEADER
+  QUERY
+  BODY
+  BASIC
+  NONE
+
+  @@schema("public")
+}

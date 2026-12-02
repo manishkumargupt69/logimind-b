@@ -1,0 +1,13 @@
+model MST_FLT_Vehicle_GPS_Device {
+  id              String              @id @default(uuid())
+  isActive        Boolean             @default(true)
+  deviceTypeId    String
+  deviceType      MST_GBL_GeneralCode @relation("GPSDeviceType", fields: [deviceTypeId], references: [id])
+  vendorId        String
+  vendor          MST_ACT_Vendor      @relation(fields: [vendorId], references: [id])
+  vehicleMasterId String
+  vehicleMaster   MST_FLT_Vehicle     @relation(fields: [vehicleMasterId], references: [id], onDelete: Cascade)
+  imeiNumber      String
+
+  @@schema("public")
+}

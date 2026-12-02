@@ -1,0 +1,40 @@
+model PRC_PR_Header {
+  id               String              @id @default(uuid())
+  prNumber         String
+  prDate           DateTime
+  departmentId     String
+  department       MST_GBL_Department  @relation(fields: [departmentId], references: [id])
+  needDate         DateTime
+  priorityId       String
+  priority         MST_GBL_GeneralCode @relation(fields: [priorityId], references: [id])
+  remarks          String
+  totalAmount      Float               @default(0)
+  requiredBranchId String
+  requiredBranch   MST_ADM_Branch      @relation("requiredBranch", fields: [requiredBranchId], references: [id])
+  itemGroupId      String?
+  itemGroup        MST_INV_Item_Group? @relation(fields: [itemGroupId], references: [id])
+  approvedAmount   Float?              @default(0)
+  clientId         Int
+  createdByRole    String
+  createdById      String
+  createdBy        String
+  updateBy         String?
+  createdAt        DateTime            @default(now())
+  updateAt         DateTime?
+  latitude         Float?
+  longitude        Float?
+  source           String?
+  prDetails        PRC_PR_Detail[]
+  approvals        MA_WF_Approval[]
+  companyId        String
+  company          MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  submit           Boolean             @default(false)
+  statusId         String
+  status           MST_GBL_GeneralCode @relation("prStatus", fields: [statusId], references: [id])
+  branchId         String
+  branch           MST_ADM_Branch      @relation("prBranch", fields: [branchId], references: [id])
+  prRfqLinks       PRC_PR_Rfq_Link[]
+
+  @@unique([clientId, companyId, prNumber])
+  @@schema("public")
+}

@@ -1,0 +1,37 @@
+model OPS_BID_Header {
+  id               String                        @id @default(uuid())
+  rfqNumber        String?
+  tripNumber       String?
+  bidNumber        String
+  bidDate          DateTime                      @default(now())
+  bidType          BidType
+  statusId         String
+  status           MST_GBL_GeneralCode           @relation(fields: [statusId], references: [id], onDelete: Cascade)
+  lastResponseDate DateTime
+  remark           String?
+  latitude         Float?
+  longitude        Float?
+  source           String?
+  askingPrice      Float
+  bidSuppliers     OPS_BID_Supplier[]
+  createdAt        DateTime                      @default(now())
+  clientId         Int
+  companyId        String
+  company          MST_ADM_Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  tripHandler      OPS_PE_Trip_Handler_Header? // one-to-one back-relation
+  tripEquipment    OPS_PE_Trip_Equipment_Header? // if same pattern exists
+  rfqHeader        PRC_RFQ_Header? // if same pattern exists
+  tripHeader       OPS_PE_TRIP_HEADER? // if same pattern exists
+
+  @@unique([clientId, companyId, bidNumber])
+  @@schema("public")
+}
+
+enum BidType {
+  VEHICLE
+  EQUIPMENT
+  HANDLER
+  GOODS_AND_SERVICES
+
+  @@schema("public")
+}

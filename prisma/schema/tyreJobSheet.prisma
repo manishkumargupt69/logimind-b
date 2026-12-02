@@ -1,0 +1,82 @@
+model FLT_Tyre_JobSheet_Header {
+  id                            String                                        @id @default(uuid())
+  tyrejobSheetNumber            String                                        @unique
+  locationId                    String
+  location                      MST_ADM_Branch                                @relation(fields: [locationId], references: [id])
+  locationName                  String?
+  vehicleId                     String
+  vehicle                       MST_FLT_Vehicle                               @relation(fields: [vehicleId], references: [id])
+  vehicleNumber                 String?
+  driverId                      String?
+  driver                        MST_FLT_Driver?                               @relation(fields: [driverId], references: [id])
+  driverName                    String?
+  driverMobile                  String?
+  vehicleInDate                 DateTime
+  vehicleOutDate                DateTime?
+  prevKmReading                 Float?
+  kmReading                     Float
+  addKmRun                      Float?
+  kmRun                         Float?
+  expectedCompletionDate        DateTime?
+  actualCompletionDate          DateTime?
+  statusId                      String
+  status                        MST_GBL_GeneralCode                          @relation(fields: [statusId], references: [id])
+  lastJobSheetNo                String?
+  tyreSupervisorId              String?
+  tyreSupervisor                MST_ADM_User?                                 @relation(fields: [tyreSupervisorId], references: [id])
+  remarks                       String?
+  totalTyres                    Int?
+  modelName                     String?
+  submit                        Boolean                                       @default(false)
+  storeId                       String?
+  store                         MST_INV_Store?                                @relation(fields: [storeId], references: [id])
+  clientId                      Int
+  companyId                     String?
+  company                       MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
+  createdById                   String
+  createdBy                     String
+  createdByRole                 String
+  createdAt                     DateTime                                      @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  tyreJobSheetDetails           FLT_Tyre_Detail[]
+
+  @@schema("public")
+}
+
+
+model FLT_Tyre_Detail {
+  id                            String                                        @id @default(uuid())
+  tyreJobSheetHeaderId          String
+  tyreJobSheetHeader            FLT_Tyre_JobSheet_Header                      @relation(fields: [tyreJobSheetHeaderId], references: [id])
+  tyreId                        String
+  tyre                          MST_FLT_Tyre_Master                                  @relation(fields: [tyreId], references: [id])
+  tyreNumber                    String
+  make                          String
+  model                         String
+  size                          String
+  tyreType                      String
+  stepney                       Boolean                                       @default(false)
+  old                           Boolean                                       @default(false)
+  life                          Int                                @default(0)
+  lastWheelPositionId           String
+  lastWheelPosition             MST_GBL_GeneralCode                @relation("lastWheelPosition", fields: [lastWheelPositionId], references: [id])
+  lastWPDate                    DateTime?
+  lastPSI                       Float?
+  lastNSD                       Float
+  currentWheelPositionId        String?
+  currentWheelPosition          MST_GBL_GeneralCode?               @relation("currentWheelPosition", fields: [currentWheelPositionId], references: [id])
+  currentWPDate                 DateTime?
+  currentPSI                    Float?
+  currentNSD                    Float?
+  prevKmRun                     Float?
+  totalKmRun                    Float?
+  remarks                       String?
+  inventoryStatus               String?
+  createdBy                     String
+  createdAt                     DateTime                                      @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+
+  @@schema("public")
+}

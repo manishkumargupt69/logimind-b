@@ -1,0 +1,24 @@
+model MST_OPS_GEO_SubZone {
+  id            String                @id @default(uuid())
+  type          String
+  code          String
+  name          String
+  nameCode      String
+  geoType       String
+  geo           MST_ADM_GEO_GeoType[]
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  updateBy      String?
+  createdAt     DateTime              @default(now())
+  updateAt      DateTime?
+  companyId     String?
+  company       MST_ADM_Company?      @relation(fields: [companyId], references: [id])
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean               @default(false)
+
+  @@unique([name, code, clientId, companyId])
+  @@schema("public")
+}

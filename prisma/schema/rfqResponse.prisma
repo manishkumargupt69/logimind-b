@@ -1,0 +1,17 @@
+model PRC_RFQ_Supplier_Response {
+  id            String           @id @default(uuid())
+  rfqSupplierId String
+  rfqSupplier   PRC_RFQ_Supplier @relation(fields: [rfqSupplierId], references: [id], onDelete: Cascade)
+  itemId        String
+  item          MST_INV_Item     @relation(fields: [itemId], references: [id])
+  price         Float
+  remarks       String?
+  uom           String
+  scoreRanking  Int?             @default(0)
+  ranking       String?
+  responseDate  DateTime         @default(now())
+  responseBy    String
+  responseByID  String
+
+  @@schema("public")
+}

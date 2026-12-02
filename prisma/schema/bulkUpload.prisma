@@ -1,0 +1,44 @@
+model UPLOAD_BulkUpload {
+  id             String              @id @default(uuid())
+  moduleId       String
+  module         MST_GBL_Menu        @relation("BulkUploadModuleMenu", fields: [moduleId], references: [id])
+  subModuleId    String
+  subModule      MST_GBL_Menu        @relation("BulkUploadSubModuleMenu", fields: [subModuleId], references: [id])
+  componentId    String?
+  component      MST_GBL_Menu?       @relation("BulkUploadComponentMenu", fields: [componentId], references: [id])
+  subComponentId String?
+  subComponent   MST_GBL_Menu?       @relation("BulkUploadSubComponentMenu", fields: [subComponentId], references: [id])
+  fileName       String
+  filePath       String?
+  totalRecords   Int
+  successCount   Int                 @default(0)
+  errorCount     Int                 @default(0)
+  statusId       String
+  status         MST_GBL_GeneralCode @relation("BulkUploadStatus", fields: [statusId], references: [id])
+  tempRow        MST_GBL_Temp?
+  errorMessage   String?
+  verify         Boolean             @default(false)
+  validate       Boolean             @default(false)
+  processed      Boolean             @default(false)
+  clientId       Int
+  createdBy      String
+  createdById    String
+  createdByRole  String
+  createdAt      DateTime            @default(now())
+  updatedBy      String?
+  updatedAt      DateTime?
+
+  @@schema("public")
+}
+
+model MST_GBL_Temp {
+  id           String              @id @default(uuid())
+  bulkUploadId String              @unique
+  bulkUpload   UPLOAD_BulkUpload   @relation(fields: [bulkUploadId], references: [id], onDelete: Cascade)
+  rawData      Json
+  statusId     String
+  status       MST_GBL_GeneralCode @relation("TempStatus", fields: [statusId], references: [id])
+  errorMessage String?
+
+  @@schema("public")
+}

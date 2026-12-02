@@ -1,0 +1,65 @@
+model OPS_BR_Job {
+  id                              String                                              @id @default(uuid())
+  startDate                       DateTime?
+  endDate                         DateTime?
+  serviceName                     String
+  subServiceName                  String
+  jobId                           String?
+  job                             MST_OPS_Job?                                        @relation(fields: [jobId], references: [id])
+  jobName                         String
+  jobLocation                     Joblocation?
+  jobType                         JobType
+  descriptions                    String?
+  instructions                    String?
+  sequence                        Int
+  mandatory                       Boolean                                             @default(true)
+  legBehavior                     String? // Pickup / Delivery / Linehaul / PD
+  totalPackages                   Int?
+  totalWeight                     Float? // TON
+  totalVolume                     Float? // CFT
+  totalDistance                   Float? // KM
+  distance                        Float?
+  expectedDeliveryDate            DateTime?
+  ageingDays                      Int?
+  transitTime                     Int?
+  from                            String?
+  to                              String?
+  mode                            String?
+  status                          JobStatus
+  remark                          String?
+  bookingTask                     OPS_BR_Job_Activity[]
+  jobEquipments                   OPS_BR_Job_Equipment[]
+  jobResources                    OPS_BR_Job_Resource[]
+  resourceAssignments             OPS_BR_Job_Resource_Assignment[]
+  materialIssues                  OPS_BR_Job_Material_Issue[]
+  packingMaterialIssueAgainstJobs OPS_INV_Packing_Material_Issue_Against_Job_Header[]
+  jobInstructions                 OPS_BR_Job_Instruction[]
+  bookingRequestId                String?
+  bookingRequest                  OM_BR_Header?                                       @relation(fields: [bookingRequestId], references: [id])
+  companyId                       String
+  company                         MST_ADM_Company                                     @relation(fields: [companyId], references: [id])
+  branchId                        String
+  branch                          MST_ADM_Branch                                      @relation(fields: [branchId], references: [id])
+  clientId                        Int
+  gcId                            String?
+  goodsConsignment                OM_CN_Header?                                       @relation(fields: [gcId], references: [id])
+  tripId                          String?
+  trip                            OPS_PE_TRIP_HEADER?                                 @relation(fields: [tripId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([bookingRequestId, status])
+  @@index([bookingRequestId, sequence])
+  @@schema("public")
+}
+
+enum JobStatus {
+  Pending
+  Due
+  Not_Due
+  In_Progress @map("In Progress")
+  Assigned
+  Completed
+
+  @@schema("public")
+}

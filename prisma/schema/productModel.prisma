@@ -1,0 +1,38 @@
+model MST_FLT_Product_Model {
+  id                      String                       @id @default(uuid())
+  makeId                  String
+  make                    MST_FLT_Oem                  @relation("ProductModelMake", fields: [makeId], references: [id])
+  productId               String?
+  product                 MST_GBL_GeneralCode?         @relation(fields: [productId], references: [id])
+  productName             String?
+  modelName               String
+  nsd                     Float?
+  size                    String?
+  tareWeightTon           Float?
+  capacityTon             Float?
+  grossWeightTon          Float?
+  emissionStandardId      String?
+  emissionStandard        MST_GBL_GeneralCode?         @relation("ProductModelEmissionStandard", fields: [emissionStandardId], references: [id])
+  totalTyres              Int?
+  noOfTyresWithoutStephne Int?
+  noOfStephne             Int?
+  companyId               String
+  addBlue                 Boolean                      @default(false)
+  company                 MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  clientId                Int
+  createdByRole           String
+  createdById             String
+  createdBy               String
+  createdAt               DateTime                     @default(now())
+  updateBy                String?
+  updateAt                DateTime?
+  deletedBy               String?
+  deletedAt               DateTime?
+  deleted                 Boolean                      @default(false)
+  productModel            MST_INV_Item[]               @relation("ItemModel")
+  vehicles                MST_FLT_Vehicle[]
+  pmScheduleHeader        MST_FLT_PM_Schedule_Header[] @relation("PMScheduleHeaderModel")
+  tyreModelConfigureDetails MST_FLT_Tyre_Model_Configure_Detail[]
+
+  @@schema("public")
+}

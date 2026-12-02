@@ -1,0 +1,25 @@
+model MST_OPS_GEO_PostalCode_Area {
+  id                          String                          @id @default(uuid())
+  name                        String
+  code                        String // e.g., "400053"
+  postalCodeId                String
+  postalCode                  MST_OPS_GEO_PostalCode          @relation(fields: [postalCodeId], references: [id], onDelete: Cascade)
+  BranchMaster                MST_ADM_Branch[]
+  Customer                    MST_CC_Customer[]
+  BillingParty                MST_CC_BillingParty[]
+  ConsignorConsignee          MST_OPS_Consignor_Consignee[]
+  Company                     MST_ADM_Company[]
+  User                        MST_ADM_User[]
+  GeoType                     MST_ADM_GEO_GeoType[]
+  suburbPostalCodes           MST_OPS_GEO_Suburb_PostalCode[]
+  shipPoints                  MST_OPS_ShipPoint[]
+  Vendor                      MST_ACT_Vendor[]
+  permPincode                 MST_FLT_Driver[]                @relation("PermPincode")
+  tempPincode                 MST_FLT_Driver[]                @relation("TempPincode")
+  customerAddress             MST_CC_Customer_Address[]
+  MST_ADM_GEO_City_ClientWise MST_ADM_GEO_City_ClientWise[]
+
+  @@unique([postalCodeId, code, name]) // Ensure no duplicate area codes within the same PostalCode
+  @@index([postalCodeId]) // Improve query performance on foreign key
+  @@schema("public")
+}

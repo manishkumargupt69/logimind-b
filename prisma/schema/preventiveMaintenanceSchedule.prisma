@@ -1,0 +1,41 @@
+model MST_FLT_PM_Schedule_Header {
+  id            String                       @id @default(uuid())
+  makeId        String?
+  make          MST_FLT_Oem?                 @relation("PMScheduleHeaderMake", fields: [makeId], references: [id])
+  modelId       String?
+  model         MST_FLT_Product_Model?       @relation("PMScheduleHeaderModel", fields: [modelId], references: [id])
+  details       MST_FLT_PM_Schedule_Detail[]
+  companyId     String
+  company       MST_ADM_Company              @relation(fields: [companyId], references: [id])
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String?
+  createdAt     DateTime                     @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean                      @default(false)
+
+  @@unique([clientId, makeId, modelId, companyId, deleted])
+  @@schema("public")
+}
+
+model MST_FLT_PM_Schedule_Detail {
+  id                                    String                                        @id @default(uuid())
+  scheduleId                            String
+  schedule                              MST_FLT_PM_Schedule_Header                    @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  workGroupId                           String
+  workGroup                             MST_INV_Item_Sub_Group                        @relation(fields: [workGroupId], references: [id])
+  workItemId                            String
+  workItem                              MST_INV_Item                                  @relation(fields: [workItemId], references: [id])
+  everyRunKm                            Float?
+  periodDays                            Int?
+  mandatory                             Boolean                                       @default(false)
+  jobSheetPreventiveMaintenances        FLT_Jobsheet_Preventive_Maintenance[]
+  jobSheetPreventiveMaintenancesDeleted FLT_Jobsheet_Preventive_Maintenance_Deleted[]
+
+  @@unique([scheduleId, workGroupId, workItemId])
+  @@schema("public")
+}

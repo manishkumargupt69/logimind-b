@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>{{title}}</title>
+  <style>
+    * {margin: 0;padding: 0;box-sizing: border-box;-webkit-print-color-adjust: exact;print-color-adjust: exact;color-adjust: exact;}
+
+    body {font-family: Arial, sans-serif;font-size: 11px;color: #000;background: #525659;}
+
+    .page {width: 210mm;min-height: 297mm;padding: 8mm 10mm;background: #fff;margin: 10mm auto;box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);page-break-after: always;break-after: page;}
+    .page:last-child {page-break-after: auto;break-after: auto;}
+
+    @media print {@page {size: A4;margin: 0;}
+
+      body {background: #fff;}
+      * {-webkit-print-color-adjust: exact !important;print-color-adjust: exact !important;color-adjust: exact !important;}
+
+      .page {margin: 0;box-shadow: none;page-break-after: always;break-after: page;}
+      .page:last-child {page-break-after: auto;break-after: auto;}
+      }
+
+    .header {display: flex;justify-content: space-between;align-items: center;margin-bottom: 6px;}
+    .header .job-no {font-weight: bold;font-size: 13px;}
+    .header .copy-type {font-weight: bold;font-size: 13px;}
+
+    .section-title {background: #000;color: #fff;font-weight: bold;padding: 2px 5px;font-size: 11px;}
+
+    .detail-table {width: 100%;border-collapse: collapse;border: 1px solid #000;}
+    .detail-table td {border: 1px solid #000;padding: 2px 5px;vertical-align: top;}
+    .detail-table .label {color: #555;white-space: nowrap;}
+    .detail-table .value {font-weight: bold;}
+
+    .items-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .items-table th,
+    .items-table td {border: 1px solid #000;padding: 2px 5px;font-size: 10.5px;text-align: left;}
+    .items-table th {background: #f0f0f0;font-weight: bold;text-align: center;}
+    .items-table td.center {text-align: center;}
+    .items-table td.right {text-align: right;}
+
+    .serial-list {font-size: 9.5px;color: #333;}
+
+    .totals-table {width: 100%;border-collapse: collapse;border: 1px solid #000;border-top: none;}
+    .totals-table td {border: 1px solid #000;padding: 3px 6px;font-size: 11px;}
+    .totals-table .label {text-align: right;font-weight: bold;color: #555;}
+    .totals-table .value {font-weight: bold;width: 130px;}
+
+    .signature-row {display: flex;justify-content: space-between;margin-top: 40px;}
+    .signature-box {width: 30%;text-align: center;font-size: 10.5px;}
+    .signature-box .line {border-top: 1px solid #000;margin-bottom: 4px;padding-top: 30px;}
+
+    .mt4 {margin-top: 4px;}
+    .mt6 {margin-top: 6px;}
+  </style>
+</head>
+
+<body>
+  {{#each copies}}
+
+  <div class="page">
+
+    <div class="header">
+      <span class="job-no">{{../gpNumber}}</span>
+      <span class="copy-type">{{this}}</span>
+    </div>
+
+    <div class="section-title">
+      Gate Pass Detail
+    </div>
+
+    <table class="detail-table">
+
+      <tr>
+
+        <td class="label">GP No</td>
+        <td class="value">{{../gpNumber}}</td>
+
+        <td class="label">GP Date</td>
+        <td>{{formatDate ../gpDate}}</td>
+
+        <td class="label">Status</td>
+        <td>{{default ../status.codeValue "-"}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Location</td>
+        <td>{{../locationName}}</td>
+
+        <td class="label">Store</td>
+        <td>{{../storeName}}</td>
+
+        <td class="label">Purpose</td>
+        <td>{{default ../purpose.codeValue "-"}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Vendor</td>
+        <td class="value">{{../vendorName}}</td>
+
+        <td class="label">Vendor Address</td>
+        <td colspan="3">{{../vendorAddress}}</td>
+
+      </tr>
+
+      <tr>
+
+        <td class="label">Returnable</td>
+        <td>{{#if ../isReturnable}}Yes{{else}}No{{/if}}</td>
+
+        <td class="label">Dispatch Date</td>
+        <td>{{formatDate ../dispatchDate}}</td>
+
+
+      </tr>
+
+     
+
+    </table>
+
+    <div class="section-title mt4">
+      Item Detail
+    </div>
+
+    <table class="items-table">
+
+      <thead>
+        <tr>
+          <th>Sr No</th>
+          <th>Item</th>
+          <th>UOM</th>
+          <th>Stock Status</th>
+          <th>Stock Qty</th>
+          <th>Dispatch Qty</th>
+          <th>Serial Nos</th>
+          <th>Remark</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        {{#if ../gatePassItems.length}}
+
+        {{#each ../gatePassItems}}
+
+        <tr>
+
+          <td class="center">{{add @index 1}}</td>
+
+          <td>{{default item.nameCode itemName "-"}}</td>
+
+          <td class="center">{{default uom item.uom "-"}}</td>
+
+          <td class="center">{{default stockStatus.nameCode "-"}}</td>
+
+          <td class="center">{{default stockQuantity "-"}}</td>
+
+          <td class="center">{{default dispatchQty "-"}}</td>
+
+          <td class="serial-list">
+            {{#if serials.length}}
+              {{#each serials}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}
+            {{else}}
+              -
+            {{/if}}
+          </td>
+
+          <td>{{default remark "-"}}</td>
+
+        </tr>
+
+        {{/each}}
+
+        {{else}}
+
+        <tr>
+          <td colspan="10" style="text-align:center;color:#888;">
+            No Items Found
+          </td>
+        </tr>
+
+        {{/if}}
+
+      </tbody>
+
+    </table>
+
+    <table class="totals-table">
+      <tr>
+        <td class="label">Total Value</td>
+        <td class="value">{{../totalValue}}</td>
+      </tr>
+    </table>
+
+    <div class="signature-row">
+      <div class="signature-box">
+        <div class="line">Prepared By</div>
+      </div>
+      <div class="signature-box">
+        <div class="line">Store Incharge</div>
+      </div>
+      <div class="signature-box">
+        <div class="line">Security / Gate</div>
+      </div>
+    </div>
+
+  </div>
+  {{/each}}
+
+</body>
+
+</html>

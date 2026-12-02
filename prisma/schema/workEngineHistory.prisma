@@ -1,0 +1,13 @@
+model MST_CFG_Work_Engine_History {
+  id           String              @id @default(uuid())
+  workEngineId String
+  oldfromValue Float?
+  oldtoValue   Float?
+  newfromValue Float?
+  newtoValue   Float?
+  updateAt     DateTime            @default(now())
+  updatedBy    String?
+  WorkEngine   MST_CFG_Work_Engine @relation(fields: [workEngineId], references: [id])
+
+  @@schema("public")
+}

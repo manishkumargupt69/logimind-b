@@ -1,0 +1,102 @@
+model OM_BR_Header {
+  id                              String                                              @id @default(uuid())
+  bookingNo                       String
+  customerPRRef                   String?
+  brDateTime                      DateTime                                            @default(now())
+  customerId                      String
+  billingPartyId                  String?
+  customerName                    String
+  customerCode                    String
+  transportServiceTypeId          String
+  vehicleTypeId                   String?
+  transportSubService             OM_BR_Transport_SubService[]
+  consignorId                     String
+  consignorName                   String
+  consignorCode                   String?
+  consignorMobile                 String?
+  consignorEmail                  String?
+  consignorAddress                String?
+  loadWeight                      Float?
+  loadWeightUom                   String?
+  consigneeId                     String
+  consigneeName                   String
+  consigneeCode                   String?
+  consigneeMobile                 String?
+  consigneeEmail                  String?
+  consigneeAddress                String?
+  rdd                             DateTime
+  edd                             DateTime?
+  riskCoverId                     String
+  riskCoverAmount                 Float?
+  remarks                         String?
+  brStatusId                      String
+  customerContractId              String?
+  totalPackages                   Int?
+  totalWeight                     Float?
+  totalVolume                     Float?
+  totalDistance                   Float?
+  freightCharge                   Float?
+  cgstAmount                      Float?
+  sgstAmount                      Float?
+  igstAmount                      Float?
+  taxAmount                       Float?
+  TotalAmount                     Float?
+  isGCGenerated                   Boolean                                             @default(false)
+  gcNumber                        String?
+  isHazordous                     Boolean                                             @default(false)
+  clientId                        Int?
+  createdByRole                   String
+  createdById                     String
+  createdBy                       String?
+  createdAt                       DateTime                                            @default(now())
+  updateBy                        String?
+  updateAt                        DateTime?
+  billingParty                    MST_CC_BillingParty?                                @relation(fields: [billingPartyId], references: [id])
+  brStatus                        MST_GBL_GeneralCode                                 @relation("BookingStatus", fields: [brStatusId], references: [id])
+  consignor                       MST_OPS_ShipPoint                                   @relation("ConsignorRelation", fields: [consignorId], references: [id])
+  consignee                       MST_OPS_ShipPoint                                   @relation("ConsigneeRelation", fields: [consigneeId], references: [id])
+  customerContract                CNB_Contract_Header?                                @relation(fields: [customerContractId], references: [id])
+  customer                        MST_CC_Customer                                     @relation(fields: [customerId], references: [id])
+  riskCover                       MST_GBL_GeneralCode                                 @relation("RiskCover", fields: [riskCoverId], references: [id])
+  transportServiceType            MST_OPS_Service                                     @relation(fields: [transportServiceTypeId], references: [id])
+  vehicleType                     MST_FLT_Vehicle_Type?                               @relation(fields: [vehicleTypeId], references: [id])
+  Charge                          OM_BR_Charge[]
+  attachments                     MST_GBL_Document[]
+  invoice                         OM_BR_Invoice[]
+  shipmentDetails                 OM_BR_Goods[]
+  pickupDateTime                  DateTime
+  serviceNetwork                  MST_OPS_Service_Network                             @relation(fields: [serviceNetworkId], references: [id])
+  serviceNetworkId                String
+  bookingBranchId                 String?
+  bookingBranch                   MST_ADM_Branch?                                     @relation("BookingBranch", fields: [bookingBranchId], references: [id])
+  servingBranchId                 String?
+  servingBranch                   MST_ADM_Branch?                                     @relation("OriginBranch", fields: [servingBranchId], references: [id])
+  deliveryBranchId                String?
+  deliveryBranch                  MST_ADM_Branch?                                     @relation("DestinationBranch", fields: [deliveryBranchId], references: [id])
+  dropByConsignor                 Boolean                                             @default(false)
+  pickupByConsignee               Boolean                                             @default(false)
+  source                          String
+  latitude                        Float?
+  longitude                       Float?
+  BookingService                  OM_BR_Service[]
+  instructions                    OM_BR_Instruction[]
+  articles                        OM_BR_Article[]
+  confirmById                     String?
+  confirmBy                       String?
+  confirmAt                       DateTime?
+  companyId                       String
+  company                         MST_ADM_Company                                     @relation(fields: [companyId], references: [id])
+  gcId                            String?                                             @unique
+  gc                              OM_CN_Header?                                       @relation("Booking_GC_OneToOne", fields: [gcId], references: [id])
+  gcs                             OM_CN_Header[]                                      @relation("Booking_GC_ManyToOne")
+  bookingJobs                     OPS_BR_Job[]
+  packingMaterialIssueAgainstJobs OPS_INV_Packing_Material_Issue_Against_Job_Header[]
+  orderTrackings                  VB_Order_Track[]
+  cnTrackings                     VB_CN_Track[]
+  packageTrackings                VB_Package_Track[]
+  submit                          Boolean                                             @default(false)
+  depsCases                       OM_DEPS_Header[]
+
+  @@unique([companyId, bookingNo, clientId])
+  @@schema("public")
+}

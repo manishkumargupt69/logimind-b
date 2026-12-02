@@ -1,0 +1,37 @@
+model MST_GBL_Stock_Status {
+  id                         String                              @id @default(uuid())
+  code                       String
+  status                     String
+  nameCode                   String?
+  description                String
+  availableForAllocation     Boolean                             @default(false)
+  availableForDispatch       Boolean                             @default(false)
+  clientId                   Int
+  createdByRole              String
+  createdById                String
+  createdBy                  String
+  createdAt                  DateTime                            @default(now())
+  updateBy                   String?
+  updateAt                   DateTime?
+  deletedBy                  String?
+  deletedAt                  DateTime?
+  deleted                    Boolean                             @default(false)
+  gsrnDetails                PRC_GSRN_Detail[]                   @relation("itemStatus")
+  invTrxDetails              INV_TRX_Detail[]                    @relation("invStockStatus")
+  internalStockTransferLines INV_STN_Detail[]                    @relation("invStockStatus")
+  onHandInventory            INV_OnHand_Header[]                 @relation("invStockStatus")
+  onHandInventoryLot         INV_OnHand_Lot[]                    @relation("StockLotStatus")
+  onHandInventorySerial      INV_OnHand_Serial[]                 @relation("stockStatus")
+  onHandInventoryDayWise     INV_OnHand_DayWise[]                @relation("StockDayWiseStatus")
+  tyreMasters                MST_FLT_Tyre_Master[]               @relation("TyreStockStatus")
+  tyreHistories              MST_FLT_Tyre_History[]              @relation("TyreHistoryStockStatus")
+  jobsheetMaterials          FLT_Jobsheet_Material_Requirement[]
+  repairOrderItems           MST_Repair_Order_Item[]
+  gatePassItems              MST_Gate_Pass_Item[]
+  materialAgainstJobSheets   FLT_Material_Against_Jobsheet[]
+  materialRequestDetails     INV_Material_Request_Detail[]
+  ormParts                   FLT_ORM_Part[]
+
+  @@unique([code, status, deleted])
+  @@schema("public")
+}

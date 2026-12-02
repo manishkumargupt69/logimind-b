@@ -1,0 +1,31 @@
+model VB_Order_Track {
+  id                   String              @id @default(uuid())
+  bookingId            String
+  booking              OM_BR_Header        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingNo            String
+  status               String
+  source               String
+  destination          String
+  currentLocation      String
+  remarks              String?
+  createdBy            String
+  createdById          String
+  createdByRole        String
+  clientId             Int
+  companyId            String
+  company              MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  eventCode            String?
+  eventTitle           String?
+  latitude             Float?
+  longitude            Float?
+  metadata             Json?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime?           @updatedAt
+  OM_CN_Header         OM_CN_Header?       @relation(fields: [oM_CN_HeaderId], references: [id])
+  oM_CN_HeaderId       String?
+  OPS_PE_TRIP_HEADER   OPS_PE_TRIP_HEADER? @relation(fields: [oPS_PE_TRIP_HEADERId], references: [id])
+  oPS_PE_TRIP_HEADERId String?
+
+  @@index([bookingId, createdAt])
+  @@schema("public")
+}

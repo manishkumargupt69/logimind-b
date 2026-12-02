@@ -1,0 +1,22 @@
+model MST_GBL_DocumentType {
+  id             String              @id @default(uuid())
+  documentTypeId String
+  documentType   MST_GBL_GeneralCode @relation(fields: [documentTypeId], references: [id])
+  category       Json
+  description    String?
+  clientId       Int
+  companyId      String?
+  company        MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+  createdBy      String
+  createdAt      DateTime            @default(now())
+  createdById    String
+  createdByRole  String
+  updateAt       DateTime?
+  updateBy       String?
+  deletedBy      String?
+  deletedAt      DateTime?
+  deleted        Boolean             @default(false)
+
+  @@unique([clientId, documentTypeId])
+  @@schema("public")
+}

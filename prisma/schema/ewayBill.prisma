@@ -1,0 +1,59 @@
+model OPS_Eway_Bill {
+  id                Int                     @id @default(autoincrement())
+  ewbNo             String
+  ewayBillDate      DateTime
+  validUpto         DateTime?
+  userGstin         String
+  docNo             String
+  docDate           DateTime
+  fromGstin         String
+  fromTrdName       String?
+  fromAddr1         String?
+  fromAddr2         String?
+  fromPlace         String?
+  fromPincode       Int
+  fromStateCode     Int
+  toGstin           String
+  toTrdName         String?
+  toAddr1           String?
+  toAddr2           String?
+  toPlace           String?
+  toPincode         String
+  toStateCode       Int
+  totalValue        Float
+  totInvValue       Float
+  cessValue         Float?
+  cgstValue         Float
+  sgstValue         Float
+  igstValue         Float
+  transporterId     String?
+  transporterName   String?
+  cessNonAdvolValue BigInt?
+  actualDist        Int
+  noValidDays       Int?
+  vehicleType       String?
+  actFromStateCode  Int
+  actToStateCode    Int
+  extendedTimes     Int?
+  rejectStatus      String?
+  genMode           String
+  status            String
+  otherValue        Float?
+  transactionType   Int
+  docType           String
+  subSupplyType     Int
+  supplyType        String?
+  clientId          Int
+  createdByRole     String
+  createdById       String
+  createdBy         String
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  triggeredAt       DateTime
+  eventname         String
+  event             String
+  itemList          OPS_Eway_Bill_Item[]    @relation("BillItems")
+  VehiclListDetails OPS_Eway_Bill_Vehicle[] @relation("BillVehicles")
+
+  @@schema("public")
+}

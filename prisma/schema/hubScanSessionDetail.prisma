@@ -1,0 +1,52 @@
+model HUB_INV_Scan_Session_Detail {
+  id                         String                      @id @default(uuid())
+  sessionId                  String
+  session                    HUB_INV_Scan_Session_Header @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  hubCNInvId                 String?
+  hubCNInv                   HUB_INV_CN_Header?          @relation("HubScanSessionDetailCNInv", fields: [hubCNInvId], references: [id])
+  scanType                   String
+  scanValue                  String
+  docType                    String?
+  docNumber                  String?
+  packageNumber              String?
+  packageType                String?
+  origin                     String?
+  destination                String?
+  weight                     Float?                      @default(0)
+  volume                     Float?                      @default(0)
+  sourceDocType              String?
+  sourceDocNumber            String?
+  targetDocType              String?
+  targetDocNumber            String?
+  movementStatusBefore       String?
+  movementStatusAfter        String?
+  expectedItemCount          Int                         @default(0)
+  expectedPackageCount       Int                         @default(0)
+  consolidatedPackageCount   Int                         @default(0)
+  deconsolidatedPackageCount Int                         @default(0)
+  scannedItemCount           Int                         @default(1)
+  scannedPackageCount        Int                         @default(0)
+  damaged                    Boolean                     @default(false)
+  damageRemarks              String?
+  isRemoved                  Boolean                     @default(false)
+  removedAt                  DateTime?
+  removedReason              String?
+  status                     String                      @default("scanned")
+  remarks                    String?
+  scannedAt                  DateTime                    @default(now())
+  clientId                   Int
+  companyId                  String?
+  company                    MST_ADM_Company?            @relation(fields: [companyId], references: [id])
+  createdByRole              String
+  createdById                String
+  createdBy                  String
+  createdAt                  DateTime                    @default(now())
+  updateBy                   String?
+  updateAt                   DateTime?
+
+  @@unique([sessionId, scanType, scanValue])
+  @@index([sessionId, status])
+  @@index([docNumber])
+  @@index([packageNumber])
+  @@schema("public")
+}

@@ -1,0 +1,25 @@
+model OPS_FLT_Vehicle_Event {
+  id            String              @id @default(uuid())
+  vehicleId     String
+  vehicle       MST_FLT_Vehicle     @relation(fields: [vehicleId], references: [id])
+  vehicleNumber String
+  eventId       String?
+  event         MST_GBL_Event?      @relation(fields: [eventId], references: [id])
+  eventCode     String?
+  eventName     String
+  eventDate     DateTime
+  tripId        String?
+  trip          OPS_PE_TRIP_HEADER? @relation(fields: [tripId], references: [id])
+  tripNumber    String?
+  remark        String?
+  clientId      Int
+  companyId     String?
+  createdBy     String
+  createdAt     DateTime            @default(now())
+  createdById   String
+  createdByRole String
+
+  @@index([vehicleId, eventDate])
+  @@index([tripId])
+  @@schema("public")
+}

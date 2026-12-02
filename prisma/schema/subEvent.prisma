@@ -1,0 +1,23 @@
+model MST_GBL_Sub_Event {
+  id             String              @id @default(uuid())
+  subEventNameId String
+  subEventName   MST_GBL_GeneralCode @relation(fields: [subEventNameId], references: [id])
+  eventId        String
+  event          MST_GBL_Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  subEventCode   String
+  nameCode       String
+  clientId       Int
+  companyId      String?
+  company        MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+  createdBy      String
+  createdAt      DateTime            @default(now())
+  createdById    String
+  createdByRole  String
+  updateAt       DateTime?
+  updateBy       String?
+  prerequisite   MST_GBL_Sub_Event_Prerequisite[] @relation("SubEventPrerequisites")
+  asPrerequisite MST_GBL_Sub_Event_Prerequisite[] @relation("SubPrerequisite")
+  tripSubEvents  OPS_PE_TRIP_Sub_Event[]
+
+  @@schema("public")
+}

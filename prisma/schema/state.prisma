@@ -1,0 +1,42 @@
+model MST_ADM_GEO_State {
+  id                 String                        @id @default(uuid())
+  nameCode           String
+  name               String
+  code               String
+  stateCode          String?
+  countryId          String
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime                      @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  BillingParty       MST_CC_BillingParty[]
+  cities             MST_ADM_GEO_City[]
+  Client             MST_GBL_Client[]
+  CompanyData        MST_ADM_Company[]             @relation("State_CompanyData")
+  ConsignorConsignee MST_OPS_Consignor_Consignee[]
+  Customer           MST_CC_Customer[]
+  ShipPoint          MST_OPS_ShipPoint[]
+  Location           MST_ADM_Branch[]
+  country            MST_ADM_GEO_Country           @relation(fields: [countryId], references: [id])
+  User               MST_ADM_User[]
+  Vendor             MST_ACT_Vendor[]
+  PermState          MST_FLT_Driver[]              @relation("PermState")
+  tempState          MST_FLT_Driver[]              @relation("TempState")
+  PostalCode         MST_OPS_GEO_PostalCode[]
+  Suburb             MST_OPS_GEO_Suburb[]
+  geoType            MST_ADM_GEO_GeoType[]
+  gstDetail          MST_ADM_GstDetail[]
+  VendorBranch       MST_ACT_Vendor_Branch[]
+  companyId          String?
+  company            MST_ADM_Company?              @relation(fields: [companyId], references: [id])
+  customerAddress    MST_CC_Customer_Address[]
+  deletedBy          String?
+  deletedAt          DateTime?
+  deleted            Boolean                       @default(false)
+
+  @@unique([name, stateCode, deleted])
+  @@schema("public")
+}

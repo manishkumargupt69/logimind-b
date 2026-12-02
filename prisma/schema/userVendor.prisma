@@ -1,0 +1,10 @@
+model MST_ADM_User_Vendor {
+  id       String         @id @default(uuid())
+  userId   String
+  vendorId String
+  user     MST_ADM_User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor   MST_ACT_Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vendorId])
+  @@schema("public")
+}

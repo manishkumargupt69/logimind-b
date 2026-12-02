@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Purchase Order</title>
+    <style>
+        body {
+            font-family: Calibri, Arial, sans-serif;
+            font-size: 13px;
+            margin: 0;
+            background: #d0d0d0;
+        }
+
+        .page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: auto;
+            background: #fff;
+            padding: 8mm;
+
+                {
+                    {
+                    !-- border: 1px solid black;
+                    --
+                }
+            }
+
+            box-sizing: border-box;
+        }
+
+        .header-table td {
+            border-left: 1px solid #000;
+            border-right: 1px solid #000;
+        }
+
+        .header-table tr:first-child td {
+            border-bottom: none;
+        }
+
+        .header-table tr:nth-child(2) td {
+            border-top: none;
+            border-bottom: none;
+        }
+
+        .header-table tr:last-child td {
+            border-top: none;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table+table {
+            margin-top: -1px;
+        }
+
+        th,
+        td {
+            border: 1px solid #000;
+            padding: 5px 4px;
+            vertical-align: top;
+        }
+
+        .center {
+            text-align: center;
+        }
+
+        .right {
+            text-align: right;
+        }
+
+        .bold {
+            font-weight: bold;
+        }
+
+        .section-hdr {
+            background: #ddd;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .small {
+            font-size: 10px;
+            line-height: 1.35;
+        }
+        .signature-table td{
+    border: none;
+}
+
+.signature-table{
+    border: 1px solid #000;
+    border-collapse: collapse;
+}
+
+.signature-left{
+    width:50%;
+    text-align:left;
+    vertical-align:top;
+}
+
+.signature-right{
+    width:50%;
+    text-align:right;
+    vertical-align:top;
+}
+
+.signature-space{
+    padding-top:0px;
+}
+
+.company-sign{
+    font-size:14px;
+    font-style:italic;
+}
+
+.acceptance-row td{
+    padding-top:30px;
+}
+
+.bottom-row td{
+    padding-top:8px;
+}
+
+        .page-break {
+            page-break-before: always;
+        }
+
+        @media print {
+            body {
+                background: #fff;
+            }
+
+            .page {
+                margin: 0;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+
+
+
+
+        <!-- HEADER -->
+        <table class="header-table">
+            <tr>
+                <td style="width:80%;text-align:center;font-size:22px;font-weight:bold;">{{documentType}}</td>
+            </tr>
+            <tr>
+                <td colspan="2" style="text-align:center;font-size:16px;font-weight:bold;">{{company.name}}</td>
+            </tr>
+            <tr>
+                <td colspan="2" style="text-align:center;font-size:10px;"><b>Branch Add :</b>{{company.branchAddress}}
+                </td>
+            </tr>
+        </table>
+
+        <!-- VENDOR DETAIL -->
+        <table>
+            <colgroup>
+                <col style="width:11%;">
+                <col style="width:18%;">
+                <col style="width:7%;">
+                <col style="width:5%;">
+                <col style="width:12%;">
+                <col style="width:13%;">
+                <col style="width:14%;">
+                <col style="width:20%;">
+            </colgroup>
+            <tr>
+                <th colspan="8" class="section-hdr">Vendor Detail</th>
+            </tr>
+            <tr>
+                <td>Name</td>
+                <td colspan="5">{{vendorDetail.name}}</td>
+                <td>P.O. No :</td>
+                <td>{{vendorDetail.poNumber}}</td>
+            </tr>
+            <tr>
+                <td>Supplier<br>Address</td>
+                <td colspan="5">{{vendorDetail.supplierAddress}}</td>
+                <td>P.O. Date/Time :</td>
+                <td>{{vendorDetail.poDate}}</td>
+            </tr>
+            <tr>
+                <td>GSTIN No</td>
+                <td>{{vendorDetail.gstin}}</td>
+                <td>State<br>Code</td>
+                <td>{{vendorDetail.stateCode}}</td>
+                <td>Registered<br>Location</td>
+                <td>{{vendorDetail.registeredLocation}}</td>
+                <td>Delivery location</td>
+                <td>{{vendorDetail.deliveryLocation}}</td>
+            </tr>
+        </table>
+
+        <!-- BILL TO + PLACE OF SUPPLY -->
+        <table>
+            <colgroup>
+                <col style="width:13%;">
+                <col style="width:14%;">
+                <col style="width:7%;">
+                <col style="width:5%;">
+                <col style="width:12%;">
+                <col style="width:14%;">
+                <col style="width:35%;">
+            </colgroup>
+            <tr>
+                <th colspan="6" class="section-hdr">BILL TO</th>
+                <th class="section-hdr">Place of Supply</th>
+            </tr>
+            <tr>
+                <td>Name/Receiver<br>Addess</td>
+                <td colspan="5">{{billTo.nameReceiver}}</td>
+                <td rowspan="2" style="vertical-align:top;">{{placeOfSupply.address}}</td>
+            </tr>
+            <tr>
+                <td>GSTIN No</td>
+                <td>{{billTo.gstin}}</td>
+                <td>State<br>Code</td>
+                <td>{{billTo.stateCode}}</td>
+                <td>Registered<br>Location</td>
+                <td>{{billTo.registeredLocation}}</td>
+            </tr>
+        </table>
+
+        <!-- ITEMS TABLE -->
+        <table>
+            <colgroup>
+                <col style="width:3%;">
+                <col style="width:13%;">
+                <col style="width:19%;">
+                <col style="width:4%;">
+                <col style="width:6%;">
+                <col style="width:6%;">
+                <col style="width:5%;">
+                <col style="width:10%;">
+                <col style="width:8%;">
+                <col style="width:8%;">
+                <col style="width:8%;">
+                <col style="width:10%;">
+            </colgroup>
+            <tr>
+                <th class="section-hdr">Sr<br>No</th>
+                <th class="section-hdr">Item Name</th>
+                <th class="section-hdr">Description Of Goods</th>
+                <th class="section-hdr">UOM</th>
+                <th class="section-hdr">Qty</th>
+                <th class="section-hdr">Rate<br>(Rs.)</th>
+                <th class="section-hdr">Disc<br>(%)</th>
+                <th class="section-hdr">Taxable<br>Amt</th>
+                <th class="section-hdr">CGST</th>
+                <th class="section-hdr">SGST</th>
+                <th class="section-hdr">IGST</th>
+                <th class="section-hdr">Total Amt<br>(Rs.)</th>
+            </tr>
+            {{#each items}}
+            <tr>
+                <td class="center">{{srNo}}</td>
+                <td>{{itemName}}<br><br><b>HSN Code:</b><br>{{descriptionOfGoods.hsnCode}}</td>
+                <td>{{descriptionOfGoods.product}}<br>{{#each descriptionOfGoods.specification}}{{this}}<br>{{/each}}
+                </td>
+                <td class="center">{{uom}}</td>
+                <td class="right fmt-num">{{qty}}</td>
+                <td class="right fmt-num">{{rate}}</td>
+                <td class="right fmt-num">{{discount}}</td>
+                <td class="right fmt-num">{{taxableAmount}}</td>
+                <td class="right"><span class="fmt-num">{{taxes.cgst.amount}}</span><br>@{{taxes.cgst.rate}}</td>
+                <td class="right"><span class="fmt-num">{{taxes.sgst.amount}}</span><br>@{{taxes.sgst.rate}}</td>
+                <td class="right"><span class="fmt-num">{{taxes.igst.amount}}</span><br>@{{taxes.igst.rate}}</td>
+                <td class="right fmt-num">{{totalAmount}}</td>
+            </tr>
+            {{/each}}
+            <tr>
+                <td colspan="11" class="right bold" style="padding-right:8px;">Total Amt.</td>
+                <td class="right bold fmt-num">{{totals.totalAmount}}</td>
+            </tr>
+        </table>
+
+        <!-- DELIVERY / REMARKS (left)  +  TOTALS (right),  then full-width rows -->
+        <table>
+            <colgroup>
+                <col style="width:65%;">
+                <col style="width:20%;">
+                <col style="width:15%;">
+            </colgroup>
+            <tr>
+                <td rowspan="3" style="vertical-align:top;">
+                    <b>Delivery at :</b>&nbsp;<span
+                        style="text-decoration:underline;">{{delivery.deliveryAt}}</span>{{#if
+                    delivery.distributionCenter}}&nbsp;(Distribution Center){{/if}}
+                    <br><br>
+                    <b>Remarks:</b><br>
+                    {{#each remarks}}{{this}}<br>{{/each}}
+                </td>
+                <td>FRIEGHT &amp; INS. @</td>
+                <td class="right bold">Rs.<span class="fmt-num">{{totals.freightAndInsurance}}</span></td>
+            </tr>
+            <tr>
+                <td>ADVANCE AMOUNT</td>
+                <td class="right bold">Rs.<span class="fmt-num">{{totals.advanceAmount}}</span></td>
+            </tr>
+            <tr>
+                <td class="bold" style="font-size:12px;background:#ddd;">TOTAL AMOUNT</td>
+                <td class="right bold" style="font-size:12px;background:#ddd;"><span
+                        class="fmt-num">{{totals.grandTotal}}</span></td>
+            </tr>
+            
+
+
+                <tr>
+                    <td colspan="3" style="border:#000"><b>Specification:</b>&nbsp;{{specifications}}</td>
+                </tr>
+                <tr>
+                    <td colspan="3" style="padding:0; border:none">
+                        <table style="width:100%;border-collapse:collapse;border:none;">
+                            <tr>
+                                <td style="width:13%;border:none;padding:5px 4px;vertical-align:top;">
+                                    <b>Other Terms &amp;<br>Condition:</b>
+                                </td>
+                                <td style="border:none;padding:5px 4px;vertical-align:top;">
+                                    {{#each otherTermsAndConditions}}{{this}}<br>{{/each}}
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td colspan="3" style="padding:0; border:none">
+                        <table style="width:100%;border-collapse:collapse;border:none;">
+                            <tr>
+                                <td style="width:13%;border:none;padding:5px 4px;vertical-align:top;">
+                                    <b>Payment<br>Terms:</b>
+                                </td>
+                                <td style="border:none;padding:5px 4px;vertical-align:top;">
+                                    {{paymentTerms.mode}}
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+        </table>
+
+        <!-- TERMS AND CONDITIONS -->
+        <table>
+            <tr>
+                <td class="small" style="border: none;">
+                    <b>TERMS AND CONDITIONS:-</b><br>
+                    {{termsAndConditions}}
+                </td>
+            </tr>
+        </table>
+   
+   <!-- SIGNATURE + ACCEPTANCE -->
+
+<table class="signature-table">
+
+    <tr>
+
+        <td class="signature-left">
+            {{signatures.vendor.label}}
+        </td>
+
+        <td class="signature-right">
+            {{signatures.company.label}}
+        </td>
+
+    </tr>
+
+    <tr>
+
+        <td class="signature-left signature-space">
+
+            {{#each signatures.vendor.fields}}
+                {{this}}
+            {{/each}}
+
+        </td>
+
+        <td class="signature-right signature-space company-sign">
+
+            {{signatures.company.signature}}
+
+        </td>
+
+    </tr>
+
+    <tr class="acceptance-row">
+
+        <td colspan="2">
+
+            {{acceptance.text}}
+
+        </td>
+
+    </tr>
+
+    <tr class="bottom-row">
+
+        <td class="signature-left">
+
+            EntryBy : {{acceptance.entryBy}}
+
+        </td>
+
+        <td class="signature-right">
+
+            Approved By : {{acceptance.approvedBy}}
+
+        </td>
+
+    </tr>
+
+</table>
+
+    <!-- PAGE 2 — FOR INTERNAL USE ONLY -->
+    
+
+    <table>
+        <colgroup>
+            <col style="width:4%;">
+            <col style="width:24%;">
+            <col style="width:13%;">
+            <col style="width:12%;">
+            <col style="width:13%;">
+            <col style="width:34%;">
+        </colgroup>
+        <tr>
+            <th colspan="6" class="section-hdr" style="font-size:13px;padding:6px;">{{internalUseOnly.title}}</th>
+        </tr>
+        <tr>
+            <th class="section-hdr">Sno</th>
+            <th class="section-hdr">GRN No</th>
+            <th class="section-hdr">GRN Date</th>
+            <th class="section-hdr">GRN Qty</th>
+            <th class="section-hdr">GRN AMT</th>
+            <th class="section-hdr">REMARKS</th>
+        </tr>
+        {{#each internalUseOnly.records}}
+        <tr>
+            <td class="center">{{sno}}</td>
+            <td>{{grnNo}}</td>
+            <td>{{grnDate}}</td>
+            <td class="right fmt-num">{{grnQty}}</td>
+            <td class="right fmt-num">{{grnAmount}}</td>
+            <td>{{remarks}}</td>
+        </tr>
+        {{/each}}
+    </table>
+
+
+    </div><!-- /.page -->
+
+    <script>
+        function fmtIndian(raw) {
+            var num = parseFloat(String(raw).replace(/,/g, ''));
+            if (isNaN(num)) return raw;
+            return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        document.querySelectorAll('.fmt-num').forEach(function (el) {
+            el.textContent = fmtIndian(el.textContent.trim());
+        });
+    </script>
+</body>
+
+</html>

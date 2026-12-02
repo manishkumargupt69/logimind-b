@@ -1,0 +1,9 @@
+model CNB_Contract_FuelSurcharge_City {
+  id                 String                     @id @default(uuid())
+  contractFuelCityId String
+  contractFuelCity   CNB_Contract_FuelSurcharge @relation(fields: [contractFuelCityId], references: [id], onDelete: Cascade)
+  cityId             String? // For Data Delete Optional
+  city               MST_ADM_GEO_City?          @relation(fields: [cityId], references: [id])
+
+  @@schema("public")
+}

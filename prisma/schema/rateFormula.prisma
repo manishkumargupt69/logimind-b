@@ -1,0 +1,24 @@
+model MST_CFG_Rate_Formula {
+  id             String              @id @default(uuid())
+  documentTypeId String
+  type           ContractType
+  documentType   MST_GBL_GeneralCode @relation("RateFormulaDocumentType", fields: [documentTypeId], references: [id])
+  rateBasis      String
+  tokens         Json
+  formulaText    String
+  clientId       Int
+  companyId      String?
+  company        MST_ADM_Company?    @relation(fields: [companyId], references: [id])
+  createdByRole  String
+  createdById    String
+  createdBy      String?
+  createdAt      DateTime            @default(now())
+  updateBy       String?
+  updateAt       DateTime?
+  deletedBy      String?
+  deletedAt      DateTime?
+  deleted        Boolean             @default(false)
+
+  @@unique([clientId, companyId, documentTypeId, rateBasis, type])
+  @@schema("public")
+}

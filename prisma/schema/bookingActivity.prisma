@@ -1,0 +1,56 @@
+model OPS_BR_Job_Activity {
+  id               String                        @id @default(uuid())
+  bookingJob       OPS_BR_Job                    @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  bookingJobId     String
+  name             String
+  sequence         Int
+  mandatory        Boolean?
+  resourceType     String? // Labour, Material, Vehicle
+  resource         String?
+  assignedTo       String?
+  quantity         Int?
+  remarks          String?
+  status           String                        @default("Pending") // Pending, In-Progress, Completed
+  performedById    String?
+  performedAt      DateTime?
+  inputPerformedAt DateTime?
+  startedAt        DateTime?
+  inputStartedAt   DateTime?
+  completedAt      DateTime?
+  inputCompletedAt DateTime?
+  taskActions      OPS_BR_Activity_Action[]
+  taskInstructions OPS_BR_Activity_Instruction[]
+
+  @@index([bookingJobId, status])
+  @@schema("public")
+}
+
+model OPS_BR_Activity_Action {
+  id               String              @id @default(uuid())
+  taskId           String
+  actionType       TaskActionType
+  actionText       String
+  mandatory        Boolean             @default(false)
+  completed        Boolean             @default(false)
+  completedAt      DateTime?
+  inputCompletedAt DateTime?
+  completedById    String?
+  remarks          String?
+  task             OPS_BR_Job_Activity @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@schema("public")
+}
+
+model OPS_BR_Activity_Instruction {
+  id            String              @id @default(uuid())
+  taskId        String
+  instructionId String
+  instruction   MST_OPS_Instruction @relation(fields: [instructionId], references: [id])
+  task          OPS_BR_Job_Activity @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  remarks       String?
+
+  @@index([taskId])
+  @@index([instructionId])
+  @@schema("public")
+}

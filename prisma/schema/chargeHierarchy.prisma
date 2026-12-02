@@ -1,0 +1,19 @@
+model MST_CFG_Charge_Hierarchy {
+  id            String              @id @default(uuid())
+  sequence      Int
+  geoTypeId     String
+  geo           MST_GBL_GeneralCode @relation(fields: [geoTypeId], references: [id])
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String?
+  createdAt     DateTime            @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean             @default(false)
+
+  @@unique([sequence, clientId, geoTypeId])
+  @@schema("public")
+}

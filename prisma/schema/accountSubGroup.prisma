@@ -1,0 +1,25 @@
+model MST_ACT_AccountSubGroup {
+  id                         String                         @id @default(uuid())
+  accountHeadId              String
+  accountHead                MST_ACT_AccountHead            @relation(fields: [accountHeadId], references: [id])
+  accountGroupId             String
+  accountGroup               MST_ACT_AccountGroup           @relation(fields: [accountGroupId], references: [id])
+  subGroupName               String
+  companyId                  String
+  company                    MST_ADM_Company                @relation(fields: [companyId], references: [id])
+  clientId                   Int
+  createdByRole              String
+  createdById                String
+  createdBy                  String?
+  createdAt                  DateTime                       @default(now())
+  updateBy                   String?
+  updateAt                   DateTime?
+  deletedBy                  String?
+  deletedAt                  DateTime?
+  deleted                    Boolean                        @default(false)
+  AccountMaster              MST_ACT_AccountMaster[]
+  accountLedgerConfiguration MST_ACT_Ledger_Configuration[]
+
+  @@unique([clientId, subGroupName, deleted, companyId, accountGroupId, accountHeadId])
+  @@schema("public")
+}

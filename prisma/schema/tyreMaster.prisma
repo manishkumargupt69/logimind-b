@@ -1,0 +1,218 @@
+model MST_FLT_Tyre_Master {
+  id                String                              @id @default(uuid())
+  tyreNumber        String
+  tyreItemId        String
+  tyreItem          MST_INV_Item                        @relation("TyreMasterItem", fields: [tyreItemId], references: [id])
+  tyreTypeId        String //  Default Repairable
+  tyreType          MST_GBL_GeneralCode                 @relation("TyreType", fields: [tyreTypeId], references: [id])
+  make              String
+  model             String
+  size              String
+  stockStatusId     String
+  stockStatus       MST_GBL_Stock_Status                @relation("TyreStockStatus", fields: [stockStatusId], references: [id])
+  inventoryStatusId String
+  inventoryStatus   MST_GBL_Inventory_Status            @relation("TyreInventoryStatus", fields: [inventoryStatusId], references: [id])
+  totalKms          Float                               @default(0)
+  currentKms        Float                               @default(0)
+  currentDepth      Float?                              
+  initialDepth      Float?
+  psi               Float                               @default(0)
+  initialKm         Float                               @default(0)
+  initialKmDate     DateTime?
+  purchaseDate      DateTime?
+  purchaseBillNo    String?
+  purchaseCost      Float?
+  currentCost       Float?
+  vendorId          String
+  vendor            MST_ACT_Vendor                      @relation("TyreVendor", fields: [vendorId], references: [id])
+  oemVehicleId      String?
+  oemVehicle        MST_FLT_Vehicle?                    @relation("TyreOemVehicle", fields: [oemVehicleId], references: [id])
+  currentVehicleId  String?
+  currentVehicle    MST_FLT_Vehicle?                    @relation("TyreCurrentVehicle", fields: [currentVehicleId], references: [id])
+  currentLocationId String
+  currentLocation   MST_ADM_Branch                      @relation("TyreCurrentLocation", fields: [currentLocationId], references: [id])
+  currentStoreId    String?
+  currentStore      MST_INV_Store?                      @relation("TyreCurrentStore", fields: [currentStoreId], references: [id])
+  wheelPositionId   String?
+  wheelPosition     MST_GBL_GeneralCode?                @relation("TyreWheelPosition", fields: [wheelPositionId], references: [id])
+  wheelPositionDate DateTime?
+  stepney           Boolean                             @default(false)
+  life              Int                                 @default(0)
+  remarks           String?
+  tyreKm            Float?
+  tyreDate          DateTime?
+  replacedTyre      MST_FLT_Tyre_Master?  @relation("TyreReplacement", fields: [replacedTyreId], references: [id])
+  replacements      MST_FLT_Tyre_Master[] @relation("TyreReplacement")
+  replacedTyreId    String?
+  histories         MST_FLT_Tyre_History[]
+  companyId         String
+  company           MST_ADM_Company                     @relation(fields: [companyId], references: [id])
+  clientId          Int
+  createdByRole     String
+  createdById       String
+  createdBy         String
+  createdAt         DateTime                            @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  deletedBy         String?
+  deletedAt         DateTime?
+  deleted           Boolean                             @default(false)
+  tyreOrders        FLT_Tyre_Order_Transaction_Detail[]
+  scrap             MST_FLT_Tyre_Scrap[]
+  remoulds          MST_FLT_Tyre_Remould[]
+  claims            MST_FLT_Tyre_Claim[]
+  stockTransfers    MST_FLT_Tyre_Stock_Transfer[]
+  statusHistories   MST_FLT_Tyre_Status_History[]
+  tyreJobSheets     FLT_Tyre_Detail[]
+  gsrnDetails       PRC_GSRN_Detail[]
+
+  @@unique([clientId, companyId, tyreNumber])
+  @@index([tyreItemId])
+  @@index([inventoryStatusId])
+  @@index([stockStatusId])
+  @@index([currentVehicleId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_History {
+  id                String                   @id @default(uuid())
+  tyreId            String
+  tyre              MST_FLT_Tyre_Master      @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  movementTypeId    String
+  movementType      MST_GBL_GeneralCode      @relation("TyreMovementType", fields: [movementTypeId], references: [id])
+  issueDate         DateTime?
+  receiveDate       DateTime?
+  vehicleId         String?
+  vehicle           MST_FLT_Vehicle?         @relation("TyreHistoryVehicle", fields: [vehicleId], references: [id])
+  issueLocationId   String?
+  issueLocation     MST_ADM_Branch?          @relation("TyreIssueLocation", fields: [issueLocationId], references: [id])
+  receiptLocationId String?
+  receiptLocation   MST_ADM_Branch?          @relation("TyreReceiptLocation", fields: [receiptLocationId], references: [id])
+  startKms          Float                    @default(0)
+  endKms            Float                    @default(0)
+  runKms            Float                    @default(0)
+  vehicleStartKms   Float                    @default(0)
+  vehicleEndKms     Float                    @default(0)
+  issueNsd          Float?
+  receiptNsd        Float?
+  tyrePositionId    String?
+  tyrePosition      MST_GBL_GeneralCode?     @relation("TyreHistoryPosition", fields: [tyrePositionId], references: [id])
+  wheelPositionDate DateTime?
+  stockStatusId     String
+  stockStatus       MST_GBL_Stock_Status     @relation("TyreHistoryStockStatus", fields: [stockStatusId], references: [id])
+  inventoryStatusId String
+  inventoryStatus   MST_GBL_Inventory_Status @relation("TyreHistoryInventoryStatus", fields: [inventoryStatusId], references: [id])
+  remarks           String?
+
+  @@index([tyreId])
+  @@index([vehicleId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_Scrap {
+  id         String              @id @default(uuid())
+  tyreId     String
+  tyre       MST_FLT_Tyre_Master @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  orderNo    String
+  scrapDate  DateTime
+  locationId String
+  location   MST_ADM_Branch      @relation(fields: [locationId], references: [id])
+  storeId    String
+  store      MST_INV_Store       @relation(fields: [storeId], references: [id])
+  kmsAtScrap Float
+  nsdAtScrap Float
+  scrapValue Float
+  vendorId   String
+  vendor     MST_ACT_Vendor      @relation(fields: [vendorId], references: [id])
+  remarks    String?
+
+  @@index([tyreId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_Remould {
+  id           String              @id @default(uuid())
+  tyreId       String
+  tyre         MST_FLT_Tyre_Master @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  orderNo      String
+  remouldDate  DateTime
+  kmsAtRemould Float
+  nsdAtRemould Float
+  locationId   String
+  location     MST_ADM_Branch      @relation(fields: [locationId], references: [id])
+  storeId      String
+  store        MST_INV_Store       @relation(fields: [storeId], references: [id])
+  vendorId     String
+  vendor       MST_ACT_Vendor      @relation(fields: [vendorId], references: [id])
+  remouldCost  Float?
+  remarks      String?
+
+  @@index([tyreId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_Claim {
+  id          String              @id @default(uuid())
+  tyreId      String
+  tyre        MST_FLT_Tyre_Master @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  orderNo     String
+  claimDate   DateTime
+  vendorId    String
+  vendor      MST_ACT_Vendor     @relation(fields: [vendorId], references: [id])
+  locationId  String
+  location    MST_ADM_Branch     @relation(fields: [locationId], references: [id])
+  storeId     String?
+  store       MST_INV_Store?      @relation(fields: [storeId], references: [id])
+  kmsAtClaim  Float?
+  nsdAtClaim  Float?
+  claimAmount Float?
+  remarks     String?
+
+  @@index([tyreId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_Stock_Transfer {
+  id             String              @id @default(uuid())
+  tyreId         String
+  tyre           MST_FLT_Tyre_Master @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  istnNo         String
+  transferDate   DateTime
+  fromLocationId String
+  fromLocation   MST_ADM_Branch      @relation("TyreStockTransferFromLocation", fields: [fromLocationId], references: [id])
+  toLocationId   String
+  toLocation     MST_ADM_Branch      @relation("TyreStockTransferToLocation", fields: [toLocationId], references: [id])
+  fromStoreId    String
+  fromStore      MST_INV_Store       @relation("TyreTransferFromStore", fields: [fromStoreId], references: [id])
+  toStoreId      String?
+  toStore        MST_INV_Store?      @relation("TyreTransferToStore", fields: [toStoreId], references: [id])
+  kmsAtTransfer  Float
+  nsdAtTransfer  Float
+  remarks        String?
+  dispatchDate   DateTime?
+  receivedDate   DateTime?
+  dispatchBy     String?
+  dispatchById   String?
+  receivedBy     String?
+  receivedById   String?
+
+  @@index([tyreId])
+  @@schema("public")
+}
+
+model MST_FLT_Tyre_Status_History {
+  id           String                   @id @default(uuid())
+  tyreId       String
+  tyre         MST_FLT_Tyre_Master      @relation(fields: [tyreId], references: [id], onDelete: Cascade)
+  fromStatusId String
+  fromStatus   MST_GBL_Inventory_Status @relation("TyreStatusFromHistory", fields: [fromStatusId], references: [id])
+  toStatusId   String
+  toStatus     MST_GBL_Inventory_Status @relation("TyreStatusToHistory", fields: [toStatusId], references: [id])
+  changeDate   DateTime
+  changedBy    String
+  changeAt     DateTime                 @default(now())
+  remarks      String?
+
+  @@index([tyreId])
+  @@schema("public")
+}

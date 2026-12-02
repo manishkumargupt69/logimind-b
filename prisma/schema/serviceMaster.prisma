@@ -1,0 +1,33 @@
+model MST_OPS_Service {
+  id               String                    @id @default(uuid())
+  serviceCode      String
+  serviceNameId    String
+  serviceName      MST_INV_Item              @relation(fields: [serviceNameId], references: [id])
+  nameCode         String
+  description      String?
+  cnTypeId         String?
+  cnType           MST_GBL_GeneralCode?      @relation(fields: [cnTypeId], references: [id])
+  clientId         Int
+  createdAt        DateTime                  @default(now())
+  updateAt         DateTime?
+  createdBy        String
+  createdById      String
+  createdByRole    String
+  updateBy         String?
+  BookingService   OM_BR_Service[]
+  SubService       MST_OPS_Sub_Service[]
+  companyId        String?
+  Company          MST_ADM_Company?          @relation(fields: [companyId], references: [id])
+  serviceNetwork   MST_OPS_Service_Network[]
+  contractRate     CNB_Contract_Rate[]
+  contractNTRate   CNB_Contract_NT_Rate[]
+  bookingRequest   OM_BR_Header[]
+  goodsConsignment OM_CN_Header[]
+  jobMaster        MST_OPS_Job[]
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean                   @default(false)
+
+  @@unique([companyId, serviceNameId, clientId, deleted])
+  @@schema("public")
+}

@@ -1,0 +1,20 @@
+model OPS_BID_Supplier_Response {
+  id                    String           @id @default(uuid())
+  bidSupplierId         String
+  bidSupplier           OPS_BID_Supplier @relation(fields: [bidSupplierId], references: [id], onDelete: Cascade)
+  scoreRanking          Int              @default(0)
+  ranking               String
+  price                 Float            @default(0)
+  remarks               String?
+  summary               String?
+  transcription         String?
+  sentiment             String?
+  userId                String?
+  userName              String?
+  responseDate          DateTime
+  tripHandlerDetailId   String?
+  tripEquipmentDetailId String?
+  itemId                String?
+
+  @@schema("public")
+}

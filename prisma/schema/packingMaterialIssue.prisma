@@ -1,0 +1,66 @@
+model OPS_INV_Packing_Material_Issue_Against_Job_Header {
+  id                   String                                              @id @default(uuid())
+  jobNumber            String
+  materialIssueNumber  String
+  issueSlipStatus      String                                              @default("Created")
+  jobStatus            String                                              @default("Started")
+  bookingRequestId     String
+  bookingRequest       OM_BR_Header                                        @relation(fields: [bookingRequestId], references: [id])
+  bookingNo            String
+  bookingJobId         String?
+  bookingJob           OPS_BR_Job?                                         @relation(fields: [bookingJobId], references: [id])
+  cnId                 String?
+  cnNumber             String?
+  brBranchId           String?
+  brBranchName         String?
+  customerId           String?
+  customer             MST_CC_Customer?                                    @relation(fields: [customerId], references: [id])
+  customerName         String?
+  materialDropLocation String?
+  materialDropDate     DateTime?
+  instructions         String?
+  issueLocationId      String?
+  issueLocationName    String?
+  reissueOfId          String?
+  remarks              String?
+  clientId             Int
+  companyId            String
+  createdBy            String?
+  createdById          String?
+  createdByRole        String?
+  createdAt            DateTime                                            @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  details              OPS_INV_Packing_Material_Issue_Against_Job_Detail[]
+
+  @@unique([clientId, companyId, materialIssueNumber])
+  @@index([bookingRequestId])
+  @@index([bookingJobId])
+  @@index([customerId])
+  @@index([issueSlipStatus])
+  @@schema("public")
+}
+
+model OPS_INV_Packing_Material_Issue_Against_Job_Detail {
+  id                     String                                            @id @default(uuid())
+  packingMaterialIssueId String
+  packingMaterialIssue   OPS_INV_Packing_Material_Issue_Against_Job_Header @relation(fields: [packingMaterialIssueId], references: [id], onDelete: Cascade)
+  lineNo                 Int
+  itemId                 String
+  itemCode               String?
+  itemName               String?
+  requiredQty            Float
+  stockQty               Float                                             @default(0)
+  allocatedQty           Float                                             @default(0)
+  issuedQty              Float?
+  uom                    String?
+  itemTypeId             String?
+  itemType               String?
+  displayGhu             Boolean                                           @default(false)
+  itemUsed               Boolean                                           @default(false)
+  remarks                String?
+
+  @@index([packingMaterialIssueId])
+  @@index([itemId])
+  @@schema("public")
+}

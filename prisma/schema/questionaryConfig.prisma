@@ -1,0 +1,37 @@
+model MST_CFG_QuestionaryConfig {
+  id                  String                        @id @default(uuid())
+  formId              String
+  heading             String
+  headingHi           String?
+  title               String?
+  titleHi             String?
+  inspectionDate      Boolean                       @default(false)
+  showQuestionNumbers Boolean                       @default(false)
+  moduleId            String?
+  module              MST_GBL_Menu?                 @relation("QuestionaryModuleMenu", fields: [moduleId], references: [id])
+  subModuleId         String?
+  subModule           MST_GBL_Menu?                 @relation("QuestionarySubModuleMenu", fields: [subModuleId], references: [id])
+  componentId         String?
+  component           MST_GBL_Menu?                 @relation("QuestionaryComponentMenu", fields: [componentId], references: [id])
+  sections            Json
+  sectionsHi          Json?
+  statusId            String?
+  status              MST_GBL_GeneralCode?          @relation("QuestionaryConfigStatus", fields: [statusId], references: [id])
+  release             Boolean                       @default(false)
+  events              MST_GBL_Event[]
+  responses           MST_CFG_QuestionaryResponse[]
+  clientId            Int
+  createdByRole       String
+  createdById         String
+  createdBy           String
+  createdAt           DateTime                      @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  deletedBy           String?
+  deletedAt           DateTime?
+  deleted             Boolean                       @default(false)
+
+  @@unique([clientId, formId], name: "unique_client_questionary_form")
+  @@index([statusId])
+  @@schema("public")
+}

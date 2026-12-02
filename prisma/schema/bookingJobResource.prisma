@@ -1,0 +1,17 @@
+model OPS_BR_Job_Resource {
+  id           String       @id @default(uuid())
+  bookingJobId String
+  bookingJob   OPS_BR_Job   @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  resourceType ResourceType
+  baseUom      String
+  baseQty      Int
+  roleId       String
+  role         MST_GBL_Role @relation(fields: [roleId], references: [id])
+  qty          Int
+  remark       String
+  assignments  OPS_BR_Job_Resource_Assignment[]
+
+  @@index([bookingJobId])
+  @@index([roleId])
+  @@schema("public")
+}

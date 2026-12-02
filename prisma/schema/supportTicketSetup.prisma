@@ -1,0 +1,34 @@
+model MST_ST_SubProcess {
+  id                String              @id @default(uuid())
+  applicationId     String?
+  application       MST_ST_Application? @relation(fields: [applicationId], references: [id])
+  processId         String
+  process           MST_OPS_Process     @relation(fields: [processId], references: [id])
+  subProcessId      String?
+  subProcess        MST_OPS_SubProcess? @relation(fields: [subProcessId], references: [id])
+  departmentId      String
+  department        MST_GBL_Department  @relation(fields: [departmentId], references: [id])
+  L1SupportPersonId String
+  L1SupportPerson   MST_ADM_User        @relation("LISupportPerson", fields: [L1SupportPersonId], references: [id])
+  L2SupportPersonId String?
+  L2SupportPerson   MST_ADM_User?       @relation("L2SupportPerson", fields: [L2SupportPersonId], references: [id])
+  L3SupportPersonId String?
+  L3SupportPerson   MST_ADM_User?       @relation("L3SupportPerson", fields: [L3SupportPersonId], references: [id])
+  L1ResolutionTime  Int
+  L2ResolutionTime  Int?
+  L3ResolutionTime  Int?
+  remarks           String?
+  clientId          Int
+  createdAt         DateTime            @default(now())
+  updateAt          DateTime?
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  updateBy          String?
+  deletedBy         String?
+  deletedAt         DateTime?
+  deleted           Boolean             @default(false)
+
+  @@unique([processId, subProcessId, departmentId, clientId])
+  @@schema("public")
+}

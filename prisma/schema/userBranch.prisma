@@ -1,0 +1,10 @@
+model MST_ADM_User_Branch {
+  id            String               @id @default(uuid())
+  branchId      String
+  branch        MST_ADM_Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  userCompanyId String
+  userCompany   MST_ADM_User_Company @relation(fields: [userCompanyId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, userCompanyId])
+  @@schema("public")
+}

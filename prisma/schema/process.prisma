@@ -1,0 +1,29 @@
+model MST_OPS_Process {
+  id               String                      @id @default(uuid())
+  name             String
+  code             String
+  nameCode         String
+  departmentId     String
+  department       MST_GBL_Department          @relation(fields: [departmentId], references: [id])
+  description      String?
+  clientId         Int
+  createdAt        DateTime                    @default(now())
+  updateAt         DateTime?
+  createdBy        String
+  createdById      String
+  createdByRole    String
+  updateBy         String?
+  companyId        String?
+  company          MST_ADM_Company?            @relation(fields: [companyId], references: [id])
+  subProcesses     MST_OPS_SubProcess[]
+  tickets          OPS_ST_Ticket[]
+  slaMaster        MST_ST_SubProcess[]
+  problemTypes     MST_ADM_Problem_Type[]
+  trxConfiguration MST_CFG_Trx_Configuration[]
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean                     @default(false)
+
+  @@unique([name, departmentId, clientId, companyId])
+  @@schema("public")
+}

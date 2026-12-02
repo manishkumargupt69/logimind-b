@@ -1,0 +1,12 @@
+model OPS_PE_Trip_Equipment_Info {
+  id                    String                               @id @default(uuid())
+  tripEquipmentDetailId String?
+  tripEquipmentDetail   OPS_PE_Trip_Equipment_Header_Detail? @relation(fields: [tripEquipmentDetailId], references: [id], onDelete: Cascade)
+  bidSupplierId         String? // kaun sa vendor ne ye info di
+  bidSupplier           OPS_BID_Supplier?                    @relation(fields: [bidSupplierId], references: [id])
+  operatorName          String?
+  operatorContact       String?
+  equipmentSrNo         String?
+
+  @@schema("public")
+}

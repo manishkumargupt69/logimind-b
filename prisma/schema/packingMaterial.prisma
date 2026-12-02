@@ -1,0 +1,17 @@
+model MST_OPS_Article_Packing_Material {
+  id                   String          @id @default(uuid())
+  articleMasterId      String
+  itemId               String
+  requiredUom          String?
+  requiredQty          Float
+  remarks              String?
+  articleMaster        MST_OPS_Article @relation(fields: [articleMasterId], references: [id], onDelete: Cascade)
+  item                 MST_INV_Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  consigneeCountryId   String?
+  consigneeCountry     MST_ADM_GEO_Country? @relation(fields: [consigneeCountryId], references: [id], onDelete: Cascade)
+  itemSubGroupId       String?
+  itemSubGroup         MST_INV_Item_Sub_Group? @relation(fields: [itemSubGroupId], references: [id], onDelete: Cascade)
+  
+
+  @@schema("public")
+}

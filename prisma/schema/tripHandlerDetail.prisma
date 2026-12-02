@@ -1,0 +1,18 @@
+model OPS_PE_Trip_Handler_Header_Detail {
+  id                    String                     @id @default(uuid())
+  tripHandlerId         String
+  tripHandler           OPS_PE_Trip_Handler_Header @relation(fields: [tripHandlerId], references: [id], onDelete: Cascade)
+  selectedBidSupplierId String? // final selected vendor's bidSupplierId
+  selectedBidSupplier   OPS_BID_Supplier?          @relation(fields: [selectedBidSupplierId], references: [id])
+  handlerCount          Int
+  roleId                String
+  role                  MST_GBL_Role               @relation(fields: [roleId], references: [id])
+  askingPrice           Float                      @default(0)
+  location              String?
+  timeFrom              DateTime?
+  timeTo                DateTime?
+  createdAt             DateTime                   @default(now())
+  handlerInfo           OPS_PE_Trip_Handler_Info[]
+
+  @@schema("public")
+}

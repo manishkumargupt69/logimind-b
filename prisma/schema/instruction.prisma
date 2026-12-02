@@ -1,0 +1,29 @@
+model MST_OPS_Instruction {
+  id                  String                         @id @default(uuid())
+  name                String
+  code                String
+  nameCode            String
+  description         String?
+  instructionTypeId   String
+  instructionType     MST_GBL_GeneralCode            @relation("InstructionType", fields: [instructionTypeId], references: [id])
+  clientId            Int?
+  createdByRole       String
+  createdById         String
+  createdBy           String?
+  createdAt           DateTime                       @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  companyId           String
+  company             MST_ADM_Company                @relation(fields: [companyId], references: [id])
+  MaterialInstruction MST_OPS_Material_Instruction[]
+  jobInstruction      MST_OPS_Job_Instruction[]
+  taskInstruction     MST_OPS_Activity_Instruction[]
+  bookingJobInstruction OPS_BR_Job_Instruction[]
+  bookingTaskInstruction OPS_BR_Activity_Instruction[]
+  deletedBy           String?
+  deletedAt           DateTime?
+  deleted             Boolean                        @default(false)
+
+  @@unique([name, code, clientId, companyId])
+  @@schema("public")
+}

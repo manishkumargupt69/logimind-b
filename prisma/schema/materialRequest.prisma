@@ -1,0 +1,112 @@
+model INV_Material_Request {
+  id                           String                              @id @default(uuid())
+  mrNumber                     String                              @unique
+  mrDate                       DateTime                            @default(now())
+  requestType                  MaterialRequestType?                @default(JOBSHEET)
+  jobSheetId                   String?
+  jobSheet                     FLT_JobSheet_Header?                @relation(fields: [jobSheetId], references: [id])
+  ormId                        String?
+  orm                          FLT_ORM_Header?                     @relation(fields: [ormId], references: [id])
+  vehicleId                    String?
+  vehicle                      MST_FLT_Vehicle?                    @relation(fields: [vehicleId], references: [id])
+  employeeId                   String?
+  employee                     MST_ADM_Employee?                   @relation("MREmployee", fields: [employeeId], references: [id])
+  driverId                     String?
+  driver                       MST_FLT_Driver?                     @relation(fields: [driverId], references: [id])
+  departmentId                 String?
+  department                   MST_GBL_Department?                 @relation(fields: [departmentId], references: [id])
+  storeId                      String?
+  store                        MST_INV_Store?                      @relation(fields: [storeId], references: [id])
+  remarks                      String?
+  statusId                     String
+  status                       MST_GBL_GeneralCode                 @relation(fields: [statusId], references: [id])
+  supervisorId                 String?
+  supervisor                   MST_ADM_Employee?                   @relation("MRSupervisor", fields: [supervisorId], references: [id])
+  submit                       Boolean                             @default(false)
+  branchId                     String
+  branch                       MST_ADM_Branch                      @relation(fields: [branchId], references: [id])
+  totalRequestedQty            Float                               @default(0)
+  totalApprovedQty             Float                               @default(0)
+  totalIssuedQty               Float                               @default(0)
+  totalConsumedQty             Float                               @default(0)
+  totalReturnedQty             Float                               @default(0)
+  clientId                     Int
+  createdByRole                String
+  createdById                  String
+  createdBy                    String?
+  createdAt                    DateTime                            @default(now())
+  updateBy                     String?
+  updateAt                     DateTime?
+  companyId                    String
+  company                      MST_ADM_Company                     @relation(fields: [companyId], references: [id])
+  materialRequestDetails       INV_Material_Request_Detail[]
+  approvals                    MA_WF_Approval[]
+  mrIssueLots                  INV_MR_Issue_Lot_Details[]
+  mrIssueHistory               INV_MR_Issue_History[]
+  mrIssueSerials               INV_MR_Issue_Serial[]
+  jobSheetMaterialRequirements FLT_Jobsheet_Material_Requirement[]
+  vehicleTools                 FLT_Vehicle_Tool[]
+
+  @@unique([clientId, mrNumber, companyId])
+  @@index([jobSheetId])
+  @@index([ormId])
+  @@index([vehicleId])
+  @@index([employeeId])
+  @@index([driverId])
+  @@schema("public")
+}
+
+enum MaterialRequestType {
+  JOBSHEET
+  VEHICLE
+  EMPLOYEE
+  DRIVER
+  ORM
+
+  @@schema("public")
+}
+
+model INV_Material_Request_Detail {
+  id                           String                              @id @default(uuid())
+  materialRequestId            String
+  materialRequest              INV_Material_Request                @relation(fields: [materialRequestId], references: [id])
+  itemId                       String
+  item                         MST_INV_Item                        @relation(fields: [itemId], references: [id])
+  itemName                     String?
+  itemDescription              String?
+  itemGroupId                  String
+  itemGroup                    MST_INV_Item_Group                  @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId               String
+  itemSubGroup                 MST_INV_Item_Sub_Group              @relation(fields: [itemSubGroupId], references: [id])
+  requestedQty                 Float
+  approvedQty                  Float                               @default(0)
+  issuedQty                    Float                               @default(0)
+  consumedQty                  Float                               @default(0)
+  returnedQty                  Float                               @default(0)
+  balanceQty                   Float                               @default(0)
+  isIssued                     Boolean                             @default(false)
+  totalAmount                  Float                               @default(0)
+  stockStatusId                String
+  stockStatus                  MST_GBL_Stock_Status                @relation(fields: [stockStatusId], references: [id])
+  inventoryStatusId            String
+  inventoryStatus              MST_GBL_Inventory_Status            @relation(fields: [inventoryStatusId], references: [id])
+  uom                          String
+  remarks                      String?
+  needDate                     DateTime?
+  issuedBy                     String?
+  issuedById                   String?
+  issuedByRole                 String?
+  issuedAt                     DateTime?
+  issueLotDetails              INV_MR_Issue_Lot_Details[]
+  issueHistory                 INV_MR_Issue_History[]
+  issueSerials                 INV_MR_Issue_Serial[]
+  jobSheetMaterialRequirements FLT_Jobsheet_Material_Requirement[]
+  vehicleTools                 FLT_Vehicle_Tool[]
+  ormPartId                    String?
+  ormPart                      FLT_ORM_Part?                       @relation(fields: [ormPartId], references: [id])
+
+  @@index([materialRequestId, itemId, itemSubGroupId])
+  @@index([itemGroupId])
+  @@index([ormPartId])
+  @@schema("public")
+}

@@ -1,0 +1,14 @@
+model OM_BR_Invoice {
+  id               String        @id @default(uuid())
+  invoiceNumber    String
+  invoiceDate      DateTime
+  value            Float
+  eWaybill         String?
+  expiryDate       DateTime?
+  gcId             String?
+  goodsConsignment OM_CN_Header? @relation(fields: [gcId], references: [id])
+  bookingRequestId String?
+  bookingRequest   OM_BR_Header? @relation(fields: [bookingRequestId], references: [id])
+
+  @@schema("public")
+}

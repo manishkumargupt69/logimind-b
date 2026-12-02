@@ -1,0 +1,37 @@
+model TRN_API_Execution_Log {
+  id           String                     @id @default(uuid())
+  clientId     Int
+  client       MST_GBL_Client             @relation("TRN_API_Execution_Log_Client", fields: [clientId], references: [clientId])
+  apiId        String
+  api          MST_API_List               @relation(fields: [apiId], references: [id], onDelete: Cascade)
+  assignmentId String?
+  assignment   TRN_Client_API_Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  scheduleId   String?
+  schedule     TRN_Client_API_Schedule?   @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  handlerKey   String?
+  requestMeta  Json?
+  responseMeta Json?
+  status       ApiExecutionStatus
+  errorMessage String?                    @db.Text
+  startedAt    DateTime
+  endedAt      DateTime?
+  durationMs   Int?
+  createdAt    DateTime                   @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([apiId, createdAt])
+  @@index([assignmentId, createdAt])
+  @@index([scheduleId, createdAt])
+  @@index([status, createdAt])
+  @@schema("public")
+}
+
+enum ApiExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+
+  @@schema("public")
+}

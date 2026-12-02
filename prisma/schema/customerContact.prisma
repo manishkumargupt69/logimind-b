@@ -1,0 +1,11 @@
+model MST_CC_Customer_Contact {
+  id         String          @id @default(uuid())
+  customerId String
+  name       String
+  role       String
+  email      String
+  phone      String
+  customer   MST_CC_Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

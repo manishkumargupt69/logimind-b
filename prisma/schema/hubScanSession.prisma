@@ -1,0 +1,58 @@
+model HUB_INV_Scan_Session_Header {
+  id                   String                        @id @default(uuid())
+  sessionNumber        String                        @unique
+  movementType         String
+  branchId             String
+  branch               MST_ADM_Branch                @relation("HubScanSessionBranch", fields: [branchId], references: [id])
+  tripId               String?
+  trip                 OPS_PE_TRIP_HEADER?           @relation("HubScanSessionTrip", fields: [tripId], references: [id])
+  fcId                 String?
+  fcHeader             HUB_INV_CN_FC_Header?         @relation("HubFCScanSession", fields: [fcId], references: [id])
+  hubReceivingId       String?
+  hubReceiving         HUB_INV_CN_Receiving_Header?  @relation("HubReceivingScanSession", fields: [hubReceivingId], references: [id])
+  hubLoadingId         String?
+  hubLoading           HUB_INV_CN_Loading_Header?    @relation("HubLoadingScanSession", fields: [hubLoadingId], references: [id])
+  vehicleNumber        String?
+  vehicleType          String?
+  driverName           String?
+  fromLocation         String?
+  toLocation           String?
+  dockId               String?
+  bayId                String?
+  scanMode             String?
+  outputGHUType        String?
+  outputGHUNumber      String?
+  ghuCapacityWeight    Float?
+  ghuCapacityVolume    Float?
+  actualWeight         Float?                        @default(0)
+  actualVolume         Float?                        @default(0)
+  sessionDate          DateTime                      @default(now())
+  status               String                        @default("open")
+  expectedDocCount     Int                           @default(0)
+  expectedPackageCount Int                           @default(0)
+  scannedDocCount      Int                           @default(0)
+  scannedPackageCount  Int                           @default(0)
+  removedDocCount      Int                           @default(0)
+  removedPackageCount  Int                           @default(0)
+  missingPackageCount  Int                           @default(0)
+  extraPackageCount    Int                           @default(0)
+  damagedPackageCount  Int                           @default(0)
+  remarks              String?
+  missingRemarks       String?
+  clientId             Int
+  companyId            String?
+  company              MST_ADM_Company?              @relation(fields: [companyId], references: [id])
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  createdAt            DateTime                      @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+  details              HUB_INV_Scan_Session_Detail[]
+  movementTransactions HUB_INV_CN_Transaction[]
+
+  @@index([movementType, branchId, status])
+  @@index([tripId])
+  @@index([fcId])
+  @@schema("public")
+}

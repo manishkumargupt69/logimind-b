@@ -1,0 +1,53 @@
+model MST_CFG_QuestionaryResponse {
+  id                  String                    @id @default(uuid())
+  questionaryConfigId String
+  questionaryConfig   MST_CFG_QuestionaryConfig @relation(fields: [questionaryConfigId], references: [id])
+  employeeId          String?
+  employee            MST_ADM_Employee?         @relation(fields: [employeeId], references: [id])
+  customerId          String?
+  customer            MST_CC_Customer?          @relation(fields: [customerId], references: [id])
+  vendorId            String?
+  vendor              MST_ACT_Vendor?           @relation(fields: [vendorId], references: [id])
+  statusId            String?
+  status              MST_GBL_GeneralCode?      @relation("QuestionaryResponseStatus", fields: [statusId], references: [id])
+  notifyVia           QuestionaryNotifyVia?
+  subjectKey          String?
+  name                String?
+  email               String?
+  mobile              String?
+  responseLink        String?
+  lastResponseDate    DateTime?
+  documentNumber      String?
+  inspectionDate      DateTime                  @default(now())
+  responses           Json
+  remarks             String?
+  createdByRole       String
+  createdById         String
+  createdBy           String
+  clientId            Int
+  createdAt           DateTime                  @default(now())
+  vehicleId           String?
+  vehicle             MST_FLT_Vehicle?          @relation("QuestionaryResponseVehicle", fields: [vehicleId], references: [id])
+  tripId              String?
+  trip                OPS_PE_TRIP_HEADER?       @relation("QuestionaryResponseTrip", fields: [tripId], references: [id])
+
+  @@index([questionaryConfigId])
+  @@index([employeeId])
+  @@index([customerId])
+  @@index([vendorId])
+  @@index([statusId])
+  @@index([clientId])
+  @@index([responseLink])
+  @@index([lastResponseDate])
+  @@index([vehicleId])
+  @@index([tripId])
+  @@schema("public")
+}
+
+enum QuestionaryNotifyVia {
+  Email
+  Sms
+  Whatsapp
+
+  @@schema("public")
+}

@@ -1,0 +1,43 @@
+model GPS_Vehicle_Current_Status {
+  id String @id @default(uuid())
+
+  // ── Vehicle static (set once on create) ──────────────────
+  clientId      Int
+  vehicleId     String
+  vehicle       MST_FLT_Vehicle  @relation(fields: [vehicleId], references: [id])
+  vehicleNumber String
+  vehicleCode   String
+  vehicleType   String
+  segment       String
+  fleetTraffic  String?
+  gpsProvider   String?
+  vehicleStatus String
+  ownershipType TypeOfOwnership?
+
+  // ── Dynamic (cron update every run) ──────────────────────
+  tripId          String?
+  tripNumber      String?
+  tripSheetNumber String?
+  tripSource      String?
+  tripDest        String?
+  tripStatus      String?
+  driverName      String?
+  driverContact   String?
+
+  // gps Data
+  lat          Float?
+  lng          Float?
+  speed        Float?
+  address      String?
+  city         String?
+  gpsStatus    String?
+  mainPower    Boolean?
+  odometer     Int?
+  trackingTime DateTime?
+  createdTime  DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([clientId, vehicleNumber])
+  @@index([clientId])
+  @@schema("public")
+}

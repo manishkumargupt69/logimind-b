@@ -1,0 +1,63 @@
+model INV_MR_Issue_Lot_Details {
+  id                String                      @id @default(uuid())
+  materialRequestId String
+  materialRequest   INV_Material_Request        @relation(fields: [materialRequestId], references: [id], onDelete: Cascade)
+  mrDetailId        String
+  mrDetail          INV_Material_Request_Detail @relation(fields: [mrDetailId], references: [id], onDelete: Cascade)
+  lotId             String?
+  lot               INV_OnHand_Lot?             @relation(fields: [lotId], references: [id])
+  lotNo             String
+  issuedQty         Float
+  rate              Float
+  amount            Float
+  createdAt         DateTime                    @default(now())
+
+  @@index([materialRequestId])
+  @@index([mrDetailId])
+  @@index([lotId])
+  @@schema("public")
+}
+
+model INV_MR_Issue_History {
+  id                String                      @id @default(uuid())
+  materialRequestId String
+  materialRequest   INV_Material_Request        @relation(fields: [materialRequestId], references: [id])
+  mrDetailId        String
+  mrDetail          INV_Material_Request_Detail @relation(fields: [mrDetailId], references: [id])
+  itemId            String
+  item              MST_INV_Item                @relation(fields: [itemId], references: [id])
+  storeId           String
+  store             MST_INV_Store               @relation(fields: [storeId], references: [id])
+  lotId             String?
+  lot               INV_OnHand_Lot?             @relation(fields: [lotId], references: [id])
+  lotNo             String?
+  rate              Float?
+  amount            Float?
+  issueQty          Float                       @default(0)
+  issuedBy          String?
+  issuedAt          DateTime                    @default(now())
+  remarks           String?
+
+  @@index([materialRequestId])
+  @@index([mrDetailId])
+  @@schema("public")
+}
+
+model INV_MR_Issue_Serial {
+  id                String                      @id @default(uuid())
+  materialRequestId String
+  materialRequest   INV_Material_Request        @relation(fields: [materialRequestId], references: [id], onDelete: Cascade)
+  mrDetailId        String
+  mrDetail          INV_Material_Request_Detail @relation(fields: [mrDetailId], references: [id], onDelete: Cascade)
+  lotId             String?
+  lot               INV_OnHand_Lot?             @relation(fields: [lotId], references: [id])
+  lotNo             String?
+  serialNo          String
+  createdAt         DateTime                    @default(now())
+
+  @@unique([mrDetailId, serialNo])
+  @@index([materialRequestId])
+  @@index([mrDetailId])
+  @@index([lotId])
+  @@schema("public")
+}

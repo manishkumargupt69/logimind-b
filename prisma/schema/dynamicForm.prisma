@@ -1,0 +1,18 @@
+model MST_CFG_DynamicForm {
+  id            String    @id @default(uuid())
+  formName      String
+  description   String?
+  form          Json
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  createdAt     DateTime  @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean   @default(false)
+
+  @@schema("public")
+}

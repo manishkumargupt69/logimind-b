@@ -1,0 +1,12 @@
+model OPS_BR_Job_Instruction {
+  id            String              @id @default(uuid())
+  bookingJobId  String
+  bookingJob    OPS_BR_Job          @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  instructionId String
+  instruction   MST_OPS_Instruction @relation(fields: [instructionId], references: [id])
+  description   String?
+
+  @@index([bookingJobId])
+  @@index([instructionId])
+  @@schema("public")
+}

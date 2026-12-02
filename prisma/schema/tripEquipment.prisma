@@ -1,0 +1,16 @@
+model OPS_PE_Trip_Equipment_Header {
+  id            String                                @id @default(uuid())
+  ownershipType TypeOfOwnership
+  vendorId      String?
+  vendor        MST_ACT_Vendor?                       @relation(fields: [vendorId], references: [id])
+  tripId        String
+  trip          OPS_PE_TRIP_HEADER                    @relation(fields: [tripId], references: [id])
+  createdAt     DateTime                              @default(now())
+  askingPrice   Float                                 @default(0)
+  createdBy     String?
+  details       OPS_PE_Trip_Equipment_Header_Detail[]
+  bidId         String?                               @unique
+  bid           OPS_BID_Header?                       @relation(fields: [bidId], references: [id])
+
+  @@schema("public")
+}

@@ -1,0 +1,54 @@
+model MST_FLT_Item_Work_Group {
+  id                       String                                   @id @default(uuid())
+  itemWorkGroupId          String
+  itemWorkGroup            MST_GBL_GeneralCode                      @relation("ItemWorkGroupQuickCode", fields: [itemWorkGroupId], references: [id])
+  itemWorkGroupName        String?
+  description              String?
+  isActive                 Boolean                                  @default(true)
+  companyId                String?
+  company                  MST_ADM_Company?                         @relation(fields: [companyId], references: [id])
+  clientId                 Int
+  createdAt                DateTime                                 @default(now())
+  updateAt                 DateTime?
+  createdBy                String
+  createdById              String
+  createdByRole            String
+  updateBy                 String?
+  deletedBy                String?
+  deletedAt                DateTime?
+  deleted                  Boolean                                  @default(false)
+  subGroups                MST_FLT_Item_Work_Sub_Group[]
+  itemList                 MST_INV_Item[]                           @relation("work_Group")
+
+  @@unique([itemWorkGroupId, clientId, companyId])
+  @@index([clientId, companyId])
+  @@schema("public")
+}
+
+model MST_FLT_Item_Work_Sub_Group {
+  id                                   String                                        @id @default(uuid())
+  itemWorkGroupMasterId                String
+  itemWorkGroupMaster                  MST_FLT_Item_Work_Group                       @relation(fields: [itemWorkGroupMasterId], references: [id])
+  itemWorkSubGroupId                   String
+  itemWorkSubGroup                     MST_GBL_GeneralCode                           @relation("ItemWorkSubGroupQuickCode", fields: [itemWorkSubGroupId], references: [id])
+  itemWorkSubGroupName                 String?
+  description                          String?
+  isActive                             Boolean                                       @default(true)
+  companyId                            String?
+  company                              MST_ADM_Company?                              @relation(fields: [companyId], references: [id])
+  clientId                             Int
+  createdAt                            DateTime                                      @default(now())
+  updateAt                             DateTime?
+  createdBy                            String
+  createdById                          String
+  createdByRole                        String
+  updateBy                             String?
+  deletedBy                            String?
+  deletedAt                            DateTime?
+  deleted                              Boolean                                       @default(false)
+  itemList                             MST_INV_Item[]                                @relation("workSub_Group")
+
+  @@unique([itemWorkGroupMasterId, itemWorkSubGroupId, clientId, companyId])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

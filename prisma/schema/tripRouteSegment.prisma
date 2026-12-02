@@ -1,0 +1,41 @@
+model OPS_PE_TRIP_Route_Segment {
+  id                String             @id @default(uuid())
+  tripId            String
+  trip              OPS_PE_TRIP_HEADER @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sequence          Int
+  location          String
+  branchId          String?
+  lat               Float?
+  lng               Float?
+  pickupWeight      Float              @default(0)
+  deliveryWeight    Float              @default(0)
+  balanceWeight     Float              @default(0)
+  distance          Float              @default(0)
+  duration          Float              @default(0)
+  loadCns           Json?
+  unloadCns         Json?
+  operationEvents   OPS_PE_TRIP_Route_Segment_Event[]
+  loadStartAt       DateTime?
+  loadEndAt         DateTime?
+  unloadStartAt     DateTime?
+  unloadEndAt       DateTime?
+  vehicleArrivedAt  DateTime?
+  vehicleDepartedAt DateTime?
+  lastEventType     String?
+  lastEventAt       DateTime?
+  remarks           String?
+  clientId          Int
+  companyId         String?
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  createdAt         DateTime           @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+
+  @@unique([tripId, sequence])
+  @@index([tripId])
+  @@index([branchId])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

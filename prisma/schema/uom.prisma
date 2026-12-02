@@ -1,0 +1,22 @@
+model MST_GBL_UOM {
+  id            String              @id @default(uuid())
+  typeId        String
+  type          MST_GBL_GeneralCode @relation(fields: [typeId], references: [id])
+  options       Json
+  description   String?
+  clientId      Int
+  createdBy     String
+  createdAt     DateTime            @default(now())
+  createdById   String
+  createdByRole String
+  updateAt      DateTime?
+  updateBy      String?
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean             @default(false)
+
+  @@unique([clientId, typeId])
+  @@schema("public")
+}
+
+// only super damin data will be here

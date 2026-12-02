@@ -1,0 +1,57 @@
+model MST_GBL_Client {
+  id                    String                                  @id @default(uuid())
+  clientCode            String?                                 @unique
+  clientId              Int                                     @unique
+  name                  String                                  @unique
+  displayName           String?                                 @unique
+  panNo                 String?
+  gstNo                 String?
+  tanNo                 String?
+  mobile                String                                  @unique
+  email                 String                                  @unique
+  countryId             String?
+  address1              String?
+  address2              String?
+  employeeCount         Int?
+  logo                  String?
+  active                Boolean                                 @default(true)
+  cityId                String?
+  stateId               String?
+  createdByRole         String
+  createdById           String
+  createdBy             String
+  createdAt             DateTime                                @default(now())
+  updateBy              String?
+  updateAt              DateTime?
+  city                  MST_ADM_GEO_City?                       @relation(fields: [cityId], references: [id])
+  country               MST_ADM_GEO_Country?                    @relation(fields: [countryId], references: [id])
+  state                 MST_ADM_GEO_State?                      @relation(fields: [stateId], references: [id])
+  companies             MST_ADM_Company[]
+  apiCategories         MST_API_Category[]                      @relation("MST_API_Category_Client")
+  apiAssignments        TRN_Client_API_Assignment[]             @relation("TRN_Client_API_Assignment_Client")
+  apiExecutionLogs      TRN_API_Execution_Log[]                 @relation("TRN_API_Execution_Log_Client")
+  activeInactiveHistory MST_GBL_Client_ActiveInactive_History[]
+
+  @@schema("public")
+}
+
+model MST_GBL_Client_ActiveInactive_History {
+  id            String         @id @default(uuid())
+  clientUuid    String
+  client        MST_GBL_Client @relation(fields: [clientUuid], references: [id])
+  clientId      Int
+  oldIsActive   Boolean?
+  newIsActive   Boolean
+  action        String
+  reason        String?
+  remark        String?
+  changedById   String?
+  changedBy     String?
+  changedByRole String?
+  createdAt     DateTime       @default(now())
+
+  @@index([clientUuid, createdAt])
+  @@index([clientId, createdAt])
+  @@index([newIsActive])
+  @@schema("public")
+}

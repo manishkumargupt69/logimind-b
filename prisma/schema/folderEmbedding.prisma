@@ -1,0 +1,33 @@
+model OPS_Folder_Embedding {
+  id             String    @id @default(uuid())
+  clientId       Int // multi-client isolation
+  folderName     String
+  bucketName     String
+  imageName      String
+  pHash          String
+  source         String // GCS , AWS
+  createdAt      DateTime  @default(now())
+  documentType   String? // Optional document type field to categorize images (e.g., "invoice", "receipt", "license")
+  documentNumber String? // Optional document number field to store associated document numbers (e.g., invoice number, license plate number)
+  employeeCode   String? // Optional employee code field to associate images with specific employees
+  employeeName   String? // Optional employee name field to associate images with specific employees
+  category       String? // Optional category field to further classify images (e.g., "finance", "HR", "operations")
+  uploadDate     DateTime?
+  latitude       Float? // Optional latitude field
+  longitude      Float? // Optional longitude field
+  approvedById   String?
+  approvedBy     String?
+  approvedAt     DateTime?
+  group          Int? // Optional group field to categorize images
+  groupCount     Int? // Optional group count field to track the number of images in a group
+  paymentBy      String? // Optional paymentBy field to indicate who made the payment (e.g., "employee", "company")
+
+  @@unique([clientId, folderName, bucketName, imageName, pHash]) // Ensure uniqueness of the combination of folderName, bucketName, and imageName within the same client
+  @@index([clientId, pHash]) // Ensure uniqueness of pHash within the same client
+  @@index([clientId, folderName, pHash])
+  @@index([clientId, uploadDate, pHash])
+  @@index([clientId, employeeCode, folderName, pHash]) // cron hash_sets GROUP BY + JOIN on all 4 fields
+  @@index([clientId, employeeCode, folderName, uploadDate, createdAt]) // detail API default filter + sort path
+  @@index([clientId, folderName, imageName]) // bulkUpdateFolderImageMetadata WHERE clause
+  @@schema("public")
+}

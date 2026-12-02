@@ -1,0 +1,21 @@
+model MST_FLT_Vehicle_Insurance {
+  id                 String               @id @default(uuid())
+  insuranceVendorId  String
+  insuranceVendor    MST_ACT_Vendor       @relation("InsuranceVendor", fields: [insuranceVendorId], references: [id])
+  insuranceCompanyId String?
+  insuranceCompany   MST_ACT_Vendor?      @relation("InsuranceCompany", fields: [insuranceCompanyId], references: [id])
+  policyNumber       String?
+  validFrom          DateTime?
+  validUpto          DateTime?
+  agentId            String?
+  agent              MST_ACT_Vendor?      @relation("InsuranceAgent", fields: [agentId], references: [id])
+  claimStatusId      String?
+  claimStatus        MST_GBL_GeneralCode? @relation("ClaimStatus", fields: [claimStatusId], references: [id])
+  lastClaimDate      DateTime?
+  insuranceTypeId    String?
+  insuranceType      MST_GBL_GeneralCode? @relation("InsuranceType", fields: [insuranceTypeId], references: [id])
+  vehicleMasterId    String
+  vehicleMaster      MST_FLT_Vehicle      @relation(fields: [vehicleMasterId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

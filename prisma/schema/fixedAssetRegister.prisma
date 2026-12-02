@@ -1,0 +1,93 @@
+model ACT_FA_Register {
+  id                             String                      @id @default(uuid())
+  registerDate                   DateTime?
+  assetClassCode                 String?
+  assetClassDescription          String?
+  assetCode                      String
+  assetLocation                  String?
+  branchId                       String?
+  branch                         MST_ADM_Branch?             @relation(fields: [branchId], references: [id])
+  storeId                        String?
+  store                          MST_INV_Store?              @relation(fields: [storeId], references: [id])
+  currentAssignedToEmployeeId    String?
+  currentAssignedToEmployee      MST_ADM_Employee?           @relation("FixedAssetCurrentAssignment", fields: [currentAssignedToEmployeeId], references: [id])
+  currentAssignedToUserId        String?
+  currentAssignedToUser          MST_ADM_User?               @relation("FixedAssetCurrentAssignmentUser", fields: [currentAssignedToUserId], references: [id])
+  currentAssignedToName          String?
+  currentAssignedDepartmentId    String?
+  currentAssignedDepartment      MST_GBL_Department?         @relation("FixedAssetCurrentAssignmentDepartment", fields: [currentAssignedDepartmentId], references: [id])
+  currentAssignedLocationId      String?
+  currentAssignedLocation        MST_ADM_Branch?             @relation("FixedAssetCurrentAssignmentLocation", fields: [currentAssignedLocationId], references: [id])
+  currentAssignedStoreId         String?
+  currentAssignedStore           MST_INV_Store?              @relation("FixedAssetCurrentAssignmentStore", fields: [currentAssignedStoreId], references: [id])
+  currentAssignmentDate          DateTime?
+  currentAssignmentRemarks       String?
+  poId                           String?
+  po                             PRC_PO_Header?              @relation(fields: [poId], references: [id])
+  poNo                           String?
+  poDate                         DateTime?
+  gsrnId                         String?
+  gsrn                           PRC_GSRN_Header?            @relation(fields: [gsrnId], references: [id])
+  grnNo                          String?
+  grnDate                        DateTime?
+  vendorId                       String?
+  vendor                         MST_ACT_Vendor?             @relation(fields: [vendorId], references: [id])
+  vendorCode                     String?
+  vendorName                     String?
+  vendorBillNo                   String?
+  vendorBillDate                 DateTime?
+  itemId                         String?
+  item                           MST_INV_Item?               @relation(fields: [itemId], references: [id])
+  skuCode                        String?
+  skuName                        String?
+  itemDescription                String?
+  qty                            Float?                      @default(1)
+  rate                           Float?                      @default(0)
+  taxableValue                   Float?                      @default(0)
+  gstRate                        Float?                      @default(0)
+  cgstRate                       Float?                      @default(0)
+  cgstAmt                        Float?                      @default(0)
+  sgstRate                       Float?                      @default(0)
+  sgstAmt                        Float?                      @default(0)
+  igstRate                       Float?                      @default(0)
+  igstAmt                        Float?                      @default(0)
+  originalCostOpening            Float?                      @default(0)
+  additionsDuringYear            Float?                      @default(0)
+  deductionsDisposal             Float?                      @default(0)
+  grossBlock                     Float?                      @default(0)
+  usefulLifeYears                Float?                      @default(0)
+  residualValue                  Float?                      @default(0)
+  depreciationMethod             String?
+  openingAccumulatedDepreciation Float?                      @default(0)
+  depreciationDuringYear         Float?                      @default(0)
+  deductionsDisposalDuringYear   Float?                      @default(0)
+  closingAccumulatedDepreciation Float?                      @default(0)
+  netBlockOpening                Float?                      @default(0)
+  netBlockClosing                Float?                      @default(0)
+  saleDate                       DateTime?
+  isActive                       Boolean                     @default(true)
+  salePrice                      Float?                      @default(0)
+  profitLossOnSale               Float?                      @default(0)
+  buyerName                      String?
+  saleInvoiceNo                  String?
+  saleInvoiceDate                DateTime?
+  buyerPanNo                     String?
+  remarks                        String?
+  companyId                      String
+  company                        MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  clientId                       Int
+  createdByRole                  String
+  createdById                    String
+  createdBy                      String
+  createdAt                      DateTime                    @default(now())
+  updateBy                       String?
+  updateAt                       DateTime?
+  assignmentHistory              ACT_FA_Assignment_History[]
+
+  @@unique([companyId, clientId, assetCode])
+  @@index([companyId, clientId, registerDate])
+  @@index([assetClassCode, assetCode])
+  @@index([vendorId])
+  @@index([itemId])
+  @@schema("public")
+}

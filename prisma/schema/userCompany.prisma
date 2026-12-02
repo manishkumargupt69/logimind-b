@@ -1,0 +1,16 @@
+model MST_ADM_User_Company {
+  id                String                @id @default(uuid())
+  userId            String
+  companyId         String
+  defaultRoleId     String?
+  defaultRoleName   String?
+  defaultBranchId   String?
+  defaultBranchName String?
+  company           MST_ADM_Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user              MST_ADM_User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userBranch        MST_ADM_User_Branch[]
+  userRole          MST_ADM_User_Role[]
+
+  @@unique([userId, companyId])
+  @@schema("public")
+}

@@ -1,0 +1,122 @@
+model FLT_Material_Against_Jobsheet {
+  id                String                            @id @default(uuid())
+  jobSheetId        String
+  jobSheet          FLT_JobSheet_Header               @relation(fields: [jobSheetId], references: [id], onDelete: Cascade)
+  materialRequestId String
+  materialRequest   FLT_Jobsheet_Material_Requirement @relation(fields: [materialRequestId], references: [id])
+  lineNo            Int?
+  storeId           String
+  store             MST_INV_Store                     @relation(fields: [storeId], references: [id])
+  itemGroupId       String
+  itemGroup         MST_INV_Item_Group                @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId    String?
+  itemSubGroup      MST_INV_Item_Sub_Group?           @relation(fields: [itemSubGroupId], references: [id])
+  itemId            String
+  item              MST_INV_Item                      @relation(fields: [itemId], references: [id])
+  itemDescription   String?
+  stockStatusId     String?
+  stockStatus       MST_GBL_Stock_Status?              @relation(fields: [stockStatusId], references: [id])
+  inventoryStatusId String?
+  inventoryStatus   MST_GBL_Inventory_Status?          @relation(fields: [inventoryStatusId], references: [id])
+  statusId          String
+  status            MST_GBL_GeneralCode               @relation("MaterialAgainstJobSheetStatus", fields: [statusId], references: [id])
+  requiredQty       Float
+  approvedQty       Float
+  stockQty          Float                             @default(0)
+  issuedQty         Float                             @default(0)
+  balanceQty        Float                             @default(0)
+  issueQty          Float                             @default(0)
+  consumedQty       Float                             @default(0)
+  toBeReturnedQty   Float                             @default(0)
+  returnedQty       Float                             @default(0)
+  isReturned        Boolean                           @default(false)
+  isIssued          Boolean                           @default(false)
+  remarks           String?
+  totalAmount       Float                             @default(0)
+  clientId          Int
+  companyId         String?
+  company           MST_ADM_Company?                  @relation(fields: [companyId], references: [id])
+  createdById       String
+  createdByRole     String
+  createdBy         String?
+  createdAt         DateTime                          @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  issuedBy          String?
+  issuedByRole      String?
+  issuedAt          DateTime                          @default(now())
+  returnedBy        String?
+  returnedByRole    String?
+  returnedById      String?
+  returnedAt        DateTime?
+  issueHistory      FLT_JS_Material_Issue_History[]   @relation("materialIssueHistory")
+  issueLotDetails   FLT_Material_Issue_Lot_Details[]  @relation("materialIssueLotDetails")
+  issueSerials      FLT_Material_Issue_Serial[] 
+
+  @@index([jobSheetId])
+  @@index([storeId])
+  @@index([itemId])
+  @@schema("public")
+}
+
+model FLT_JS_Material_Issue_History {
+  id                  String                        @id @default(uuid())
+  jobSheetId          String
+  jobSheet            FLT_JobSheet_Header           @relation(fields: [jobSheetId], references: [id])
+  materialAgainstJsId String
+  materialAgainstJs   FLT_Material_Against_Jobsheet @relation("materialIssueHistory", fields: [materialAgainstJsId], references: [id])
+  itemId              String
+  item                MST_INV_Item                  @relation(fields: [itemId], references: [id])
+  storeId             String
+  store               MST_INV_Store                 @relation(fields: [storeId], references: [id])
+  issueQty            Float
+  issuedAt            DateTime                      @default(now())
+  issuedBy            String
+  returnedQty         Float?
+  returnedBy          String?
+  returnedAt          DateTime?
+  remarks             String?
+  lotId               String?
+  lot                 INV_OnHand_Lot?               @relation(fields: [lotId], references: [id])
+  lotNo               String?
+  rate                Float?
+  amount              Float?
+
+  @@index([jobSheetId])
+  @@index([materialAgainstJsId])
+  @@schema("public")
+}
+model FLT_Material_Issue_Lot_Details {
+  id                  String                        @id @default(uuid())
+  materialAgainstJsId String
+  materialAgainstJs   FLT_Material_Against_Jobsheet @relation("materialIssueLotDetails", fields: [materialAgainstJsId], references: [id], onDelete: Cascade)
+  lotId               String
+  lot                 INV_OnHand_Lot                @relation(fields: [lotId], references: [id])
+  lotNo               String
+  issuedQty           Float
+  returnedQty         Float                         @default(0)
+  rate                Float
+  amount              Float // issuedQty * rate
+  createdAt           DateTime                      @default(now())
+
+  @@index([materialAgainstJsId])
+  @@index([lotId])
+  @@schema("public")
+}
+
+model FLT_Material_Issue_Serial {
+  id                  String                        @id @default(uuid())
+  materialAgainstJsId String
+  materialAgainstJs   FLT_Material_Against_Jobsheet @relation(fields: [materialAgainstJsId], references: [id], onDelete: Cascade)
+  lotId               String
+  lot                 INV_OnHand_Lot                @relation(fields: [lotId], references: [id])
+  lotNo               String
+  serialNo            String
+  isReturned          Boolean                       @default(false)
+  returnedAt          DateTime?
+  createdAt           DateTime                      @default(now())
+
+  @@index([materialAgainstJsId])
+  @@index([lotId])
+  @@schema("public")
+}

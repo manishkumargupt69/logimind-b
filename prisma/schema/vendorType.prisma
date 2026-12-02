@@ -1,0 +1,9 @@
+model MST_ACT_Vendor_Type {
+  id       String              @id @default(uuid())
+  vendorId String
+  vendor   MST_ACT_Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  typeId   String
+  type     MST_GBL_GeneralCode @relation(fields: [typeId], references: [id])
+
+  @@schema("public")
+}

@@ -1,0 +1,38 @@
+model FLT_Driver_Counselling {
+  id                     String              @id @default(uuid())
+  counceillingDate       DateTime
+  driverId               String
+  driver                 MST_FLT_Driver      @relation(fields: [driverId], references: [id])
+  vehicle                MST_FLT_Vehicle     @relation(fields: [vehicleId], references: [id])
+  vehicleId              String
+  docTypeId              String
+  docType                MST_GBL_GeneralCode @relation("DocType", fields: [docTypeId], references: [id])
+  docNumber              String
+  fleetName              String
+  segmentName            String
+  vehicleType            String
+  driverLedgerBalance    Float?
+  gpsLocation            String?
+  gpsLocationTime        DateTime?
+  incidentCategoryId     String
+  incidentCategory       MST_GBL_GeneralCode @relation("IncidentCategory", fields: [incidentCategoryId], references: [id])
+  incidentRemarks        String?
+  incidentReportedBy     String
+  incidentDate           DateTime
+  fleetSupervisorName    String
+  fleetSupervisorRemarks String?
+  dailyKms               Float?
+  companyId              String
+  company                MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  clientId               Int
+  createdByRole          String
+  createdById            String
+  createdBy              String
+  updateBy               String?
+  createdAt              DateTime            @default(now())
+  updateAt               DateTime?
+  remarks                String?
+  documents              MST_GBL_Document[]
+
+  @@schema("public")
+}

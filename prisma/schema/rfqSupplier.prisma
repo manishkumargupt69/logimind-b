@@ -1,0 +1,19 @@
+model PRC_RFQ_Supplier {
+  id               String                      @id @default(uuid())
+  RFQId            String
+  RFQ              PRC_RFQ_Header              @relation(fields: [RFQId], references: [id], onDelete: Cascade)
+  vendorId         String
+  vendor           MST_ACT_Vendor              @relation(fields: [vendorId], references: [id])
+  vendorCode       String
+  vendorName       String
+  vendorAddress    String
+  rfqSupplierName  String
+  rfqSupplierEmail String
+  rfqSupplierPhone String
+  rfqSentDate      DateTime
+  interested       Boolean                     @default(false)
+  remark           String?
+  rfqResponse      PRC_RFQ_Supplier_Response[]
+
+  @@schema("public")
+}

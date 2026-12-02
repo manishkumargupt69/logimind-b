@@ -1,0 +1,33 @@
+model ACT_FA_Assignment_History {
+  id                   String              @id @default(uuid())
+  fixedAssetRegisterId String
+  fixedAssetRegister   ACT_FA_Register     @relation(fields: [fixedAssetRegisterId], references: [id], onDelete: Cascade)
+  assignmentDate       DateTime
+  returnDate           DateTime?
+  assignedToEmployeeId String?
+  assignedToEmployee   MST_ADM_Employee?   @relation("FixedAssetAssignmentHistoryEmployee", fields: [assignedToEmployeeId], references: [id])
+  assignedToUserId     String?
+  assignedToUser       MST_ADM_User?       @relation("FixedAssetAssignmentHistoryUser", fields: [assignedToUserId], references: [id])
+  assignedToName       String?
+  departmentId         String?
+  department           MST_GBL_Department? @relation("FixedAssetAssignmentHistoryDepartment", fields: [departmentId], references: [id])
+  locationId           String?
+  location             MST_ADM_Branch?     @relation("FixedAssetAssignmentHistoryLocation", fields: [locationId], references: [id])
+  storeId              String?
+  store                MST_INV_Store?      @relation("FixedAssetAssignmentHistoryStore", fields: [storeId], references: [id])
+  status               String              @default("ASSIGNED")
+  remarks              String?
+  companyId            String
+  company              MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  createdAt            DateTime            @default(now())
+  updateBy             String?
+  updateAt             DateTime?
+
+  @@index([fixedAssetRegisterId, assignmentDate])
+  @@index([companyId, clientId, status])
+  @@schema("public")
+}

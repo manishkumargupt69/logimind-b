@@ -1,0 +1,20 @@
+model OM_BR_Article {
+  id                String              @id @default(uuid())
+  bookingRequestId  String?
+  articleId         String
+  articleLocationId String
+  articleLocation   MST_GBL_GeneralCode @relation("BookingArticleLocation", fields: [articleLocationId], references: [id])
+  articleCategoryId String
+  articleCategory   MST_GBL_GeneralCode @relation("BookingArticleCategory", fields: [articleCategoryId], references: [id])
+  articleName       String
+  article           MST_OPS_Article     @relation(fields: [articleId], references: [id])
+  packingRequired   Boolean             @default(false)
+  quantity          Float
+  unitPrice         Float?
+  totalPrice        Float?
+  bookingRequest    OM_BR_Header?       @relation(fields: [bookingRequestId], references: [id])
+  gcId              String?
+  gc                OM_CN_Header?       @relation(fields: [gcId], references: [id])
+
+  @@schema("public")
+}

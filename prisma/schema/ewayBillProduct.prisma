@@ -1,0 +1,20 @@
+model OPS_Eway_Bill_Item {
+  id            String        @id @default(uuid())
+  ewayBillId    Int
+  itemNo        String
+  productId     String
+  productName   String
+  productDesc   String
+  hsnCode       String
+  quantity      Int
+  qtyUnit       String
+  cgstRate      Int
+  sgstRate      Int
+  igstRate      Int
+  cessRate      Int
+  taxableAmount Float
+  cessValue     Int
+  ewayBill      OPS_Eway_Bill @relation("BillItems", fields: [ewayBillId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

@@ -1,0 +1,21 @@
+model MST_CFG_TableSetting {
+  id            String       @id @default(uuid())
+  tableName     String
+  roleId        String
+  settings      Json
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  createdAt     DateTime     @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  Role          MST_GBL_Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([tableName, roleId])
+  @@index([tableName])
+  @@index([roleId])
+  @@index([clientId, tableName])
+  @@index([clientId, roleId])
+  @@schema("public")
+}

@@ -1,0 +1,30 @@
+model MST_FLT_Work_Item_Skill_Mapping_Detail {
+  id                     String                                 @id @default(uuid())
+  maintenanceWorkGroupId String
+  maintenanceWorkGroup   MST_FLT_Work_Item_Skill_Mapping_Header @relation(fields: [maintenanceWorkGroupId], references: [id], onDelete: Cascade)
+  workSubGroupId         String
+  workSubGroup           MST_INV_Item_Sub_Group                 @relation(fields: [workSubGroupId], references: [id])
+  workItemId             String
+  workItem               MST_INV_Item                           @relation(fields: [workItemId], references: [id])
+  workItemDescription    String?
+  skillId                String?
+  skill                  MST_GBL_GeneralCode?                   @relation("WorkItemSKills", fields: [skillId], references: [id])
+  labelId                String?
+  label                  MST_GBL_GeneralCode?                   @relation("WorkItemLabels", fields: [labelId], references: [id])
+  timeTaken              Float? // Hours
+  clientId               Int?
+  companyId              String?
+  company                MST_ADM_Company?                       @relation(fields: [companyId], references: [id])
+  createdBy              String?
+  createdAt              DateTime                               @default(now())
+  createdById            String?
+  createdByRole          String?
+  updateAt               DateTime?
+  updateBy               String?
+  deletedBy              String?
+  deletedAt              DateTime?
+  deleted                Boolean                                @default(false)
+
+  @@unique([maintenanceWorkGroupId, workSubGroupId, workItemId])
+  @@schema("public")
+}

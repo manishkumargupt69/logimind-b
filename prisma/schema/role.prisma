@@ -1,0 +1,39 @@
+model MST_GBL_Role {
+  id               String                                @id @default(uuid())
+  code             String?
+  roleName         String
+  nameCode         String
+  admin            Boolean                               @default(false)
+  clientId         Int
+  createdByRole    String
+  createdById      String
+  createdBy        String?
+  createdAt        DateTime                              @default(now())
+  updateBy         String?
+  updateAt         DateTime?
+  User             MST_ADM_User[]                        @relation("UserDefaultRole")
+  roleComponent    MST_GBL_Role_Menu[]
+  userRole         MST_ADM_User_Role[]
+  WorkEngine       MST_CFG_Work_Engine_Level_Role[]
+  approvalRole     MA_WF_Approval_Role[]
+  companyId        String?
+  company          MST_ADM_Company?                      @relation(fields: [companyId], references: [id])
+  employee         MST_ADM_Employee[]
+  jobResource      MST_OPS_Job_Resource[]
+  bookingJobResource OPS_BR_Job_Resource[]
+  generalCodErole  MST_GBL_GeneralCode_ClientWise_Role[]
+  roleBaseSecurity MST_CFG_RoleBaseDataSecurity_Role[]
+  vendorTeams      MST_ACT_Vendor_Team[]
+  tripHandler      OPS_PE_Trip_Handler_Header_Detail[]
+  tableSetting     MST_CFG_TableSetting[]
+  autoMailConfig   MST_CFG_AutoMailConfig_Role[]
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean                               @default(false)
+  MST_ACT_Vendor MST_ACT_Vendor[] @relation("VendorRole")
+
+
+  @@unique([clientId, roleName, companyId])
+  @@schema("public")
+
+}

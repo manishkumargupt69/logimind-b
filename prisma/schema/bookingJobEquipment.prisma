@@ -1,0 +1,15 @@
+model OPS_BR_Job_Equipment {
+  id          String              @id @default(uuid())
+  bookingJobId String
+  bookingJob  OPS_BR_Job          @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  equipmentId String
+  equipment   MST_INV_Item        @relation(fields: [equipmentId], references: [id])
+  locationId  String
+  location    MST_GBL_GeneralCode @relation(fields: [locationId], references: [id])
+  quantity    Int
+  remark      String?
+
+  @@index([bookingJobId])
+  @@index([equipmentId])
+  @@schema("public")
+}

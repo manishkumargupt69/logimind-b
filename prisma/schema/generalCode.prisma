@@ -1,0 +1,207 @@
+model MST_GBL_GeneralCode {
+  id                            String                                   @id @default(uuid())
+  moduleName                    String?
+  codeType                      String
+  codeValue                     String
+  description                   String?
+  clientWiseGeneralCode         MST_GBL_GeneralCode_ClientWise[]
+  isActive                      Boolean                                  @default(true)
+  clientId                      Int?
+  createdByRole                 String
+  createdById                   String
+  createdBy                     String?
+  createdAt                     DateTime                                 @default(now())
+  updateBy                      String?
+  updateAt                      DateTime?
+  companyId                     String?
+  company                       MST_ADM_Company?                         @relation(fields: [companyId], references: [id])
+  articleCategory               MST_OPS_Article[]                        @relation("Article_Category")
+  articleLocation               MST_OPS_Article[]                        @relation("Article_Location")
+  ArticleSkill                  MST_OPS_Article_Skill[]
+  bookingStatus                 OM_BR_Header[]                           @relation("BookingStatus")
+  cnBillingStatus               OM_CN_Header[]                           @relation("CNBillingStatus")
+  cnPodStatus                   OM_CN_Header[]                           @relation("CNPodStatus")
+  riskCover                     OM_BR_Header[]                           @relation("RiskCover")
+  instructionType               MST_OPS_Instruction[]                    @relation("InstructionType")
+  addressType                   MST_CC_Customer_Address[]                @relation("CustomerAddressType")
+  LOB                           MST_CC_Customer[]                        @relation("LOB")
+  Category                      MST_CC_Customer[]                        @relation("Category")
+  CompanyType                   MST_CC_Customer[]                        @relation("CompanyType")
+  assetType                     MST_INV_Item[]                           @relation("asset_type")
+  fsnCategory                   MST_INV_Item[]                           @relation("fsn_Category")
+  goodsService                  MST_INV_Item[]                           @relation("goods_Service")
+  invTrackingMethod             MST_INV_Item[]                           @relation("invTracking_Method")
+  itemType                      MST_INV_Item[]                           @relation("item_Type")
+  purpose                       MST_INV_Item[]                           @relation("purpose")
+  product                       MST_INV_Item[]                           @relation("ItemProduct")
+  licenseType                   MST_FLT_Driver[]                         @relation("licenseType")
+  employmentType                MST_FLT_Driver[]                         @relation("employmentType")
+  driverStatus                  MST_FLT_Driver[]                         @relation("driverStatus")
+  segment                       MST_FLT_Vehicle[]                        @relation("segment")
+  ClaimStatus                   MST_FLT_Vehicle_Insurance[]              @relation("ClaimStatus")
+  InsuranceType                 MST_FLT_Vehicle_Insurance[]              @relation("InsuranceType")
+  VehicleStatus                 MST_FLT_Vehicle[]                        @relation("VehicleStatus")
+  VehicleEmissionStandard       MST_FLT_Vehicle[]                        @relation("VehicleEmissionStandard")
+  gpsDeviceTypes                MST_FLT_Vehicle_GPS_Device[]             @relation("GPSDeviceType")
+  bookFor                       MST_OPS_Stationary[]                     @relation("BookFor")
+  bookType                      MST_OPS_Stationary[]                     @relation("BookType")
+  nature                        MST_OPS_Stationary[]                     @relation("Nature")
+  bookStatus                    MST_OPS_Stationary[]                     @relation("BookStatus")
+  leafStatus                    MST_OPS_Stationary_Leaf[]                @relation("LeafStatus")
+  vendorStatus                  MST_ACT_Vendor[]                         @relation("vendorStatus")
+  vendorRating                  MST_ACT_Vendor[]                         @relation("vendorRating")
+  bankName                      MST_ACT_Vendor_Bank[]
+  vendorType                    MST_ACT_Vendor_Type[]
+  accountHeadStatements         MST_ACT_AccountHead[]                    @relation("AccountHeadStatement")
+  slaCategory                   CNB_Contract_Liability[]                 @relation("slaCategory")
+  serviceLevel                  CNB_Contract_Liability[]                 @relation("serviceLevel")
+  kpi                           CNB_Contract_Liability[]                 @relation("kpi")
+  slaMasterSlaCategory          MST_CFG_SLA_Master[]                     @relation("slaMasterSlaCategory")
+  slaMasterServiceLevel         MST_CFG_SLA_Master[]                     @relation("slaMasterServiceLevel")
+  slaMasterKpi                  MST_CFG_SLA_Master[]                     @relation("slaMasterKpi")
+  branchStatus                  MST_ADM_Branch[]                         @relation("branchStatus")
+  PR                            PRC_PR_Header[]
+  istnStatus                    INV_STN_Header[]                         @relation("istnStatus")
+  GoodsConsignmentByStatus      OM_CN_Header[]                           @relation("GCStatus")
+  ShipPoint                     MST_OPS_ShipPoint[]
+  RiskCover                     OM_CN_Header[]                           @relation("RiskCover")
+  jobPurpose                    MST_OPS_Job[]                            @relation("purpose")
+  jobMasterName                 MST_OPS_Job_Master[]                     @relation("jobName")
+  jobMasterPurpose              MST_OPS_Job_Master[]                     @relation("purpose")
+  itemNature                    PRC_PO_Header[]                          @relation("itemNature")
+  paymentMode                   PRC_PO_Header[]                          @relation("paymentMode")
+  deliveryMode                  PRC_PO_Header[]                          @relation("deliveryMode")
+  poStatus                      PRC_PO_Header[]                          @relation("poStatus")
+  poPaymentStatus               PRC_PO_Header[]                          @relation("poPaymentStatus")
+  lineStatus                    PRC_PO_Detail[]                          @relation("lineStatus")
+  RFQ                           PRC_RFQ_Header[]
+  GSRN                          PRC_GSRN_Header[]                        @relation("gsrnItemNature")
+  GSRNBasis                     PRC_GSRN_Header[]                        @relation("gsrnBasis")
+  WorkEngine                    MST_CFG_Work_Engine[]                    @relation("documentType")
+  rateFormulaDocumentType       MST_CFG_Rate_Formula[]                   @relation("RateFormulaDocumentType")
+  WorkEnginelevel               MST_CFG_Work_Engine_Level[]              @relation("level")
+  transportRoute                MST_OPS_Route[]
+  BayMasterType                 MST_HUB_BayMaster_Header[]               @relation("type")
+  approval                      MA_WF_Approval[]                         @relation("documentType")
+  trips                         OPS_PE_TRIP_HEADER[]
+  prStatus                      PRC_PR_Header[]                          @relation("prStatus")
+  routeGeoType                  MST_OPS_Route[]                          @relation("routeGeoType")
+  customerContract              CNB_Contract_Header[]                    @relation("status")
+  customerContractCat           CNB_Contract_Header[]                    @relation("category")
+  depreciationMethod            MST_INV_Item[]                           @relation("depreciation_Method")
+  metalTypeItems                MST_INV_Item[]                           @relation("metal_Type")
+  ghuUsageType                  MST_OPS_GHU[]
+  employee                      MST_ADM_Employee[]
+  bookingArticleLocation        OM_BR_Article[]                          @relation("BookingArticleLocation")
+  bookingArticleCategory        OM_BR_Article[]                          @relation("BookingArticleCategory")
+  typePrefix                    MST_ADM_DOC_Number[]
+  version                       CNB_Contract_Version[]
+  dailyFuelRate                 MST_FLT_Daily_Fuel_Rate[]
+  gsrnStatus                    PRC_GSRN_Header[]                        @relation("gsrnStatus")
+  gsrnReturnStatus              PRC_GSRN_Return_Header[]                 @relation("gsrnReturnStatus")
+  scheduleMasters               MST_OPS_Schedule[]                       @relation("TransportMode")
+  scheduleType                  MST_OPS_Schedule[]                       @relation("ScheduleType")
+  vehicleEvent                  MST_GBL_Event[]                          @relation("DocType")
+  vehicleSubEvent               MST_GBL_Sub_Event[]
+  tripSheet                     FLT_TripSheet_Header[]
+  prDetailLineStatus            PRC_PR_Detail[]
+  driverCounselling             FLT_Driver_Counselling[]                 @relation("DocType")
+  taskMaster                    MST_OPS_Activity[]
+  jonEquipment                  MST_OPS_Job_Equipment[]
+  bookingJobEquipmentLocation   OPS_BR_Job_Equipment[]
+  bookingMaterialBuildConfig    OPS_BR_Job_Material_Issue[]
+  materialIssueStatus           MST_OPS_Job_Material_Issue[]
+  priorityTicket                OPS_ST_Ticket[]                          @relation("priorityTicket")
+  severityTicket                OPS_ST_Ticket[]                          @relation("severityTicket")
+  statusTicket                  OPS_ST_Ticket[]                          @relation("statusTicket")
+  appEnvironmentTicket          OPS_ST_Ticket[]                          @relation("appEnvironmentTicket")
+  statusHandlerLink             MST_Status_Handler_Link[]
+  statusHandlerDoc              MST_Status_Handler[]                     @relation("docType")
+  statusHandlerCurrent          MST_Status_Handler[]                     @relation("currentStatus")
+  docTypeLink                   MST_CFG_DocType_Status_Link[]            @relation("docType")
+  geoType                       MST_CFG_Charge_Hierarchy[]
+  event                         MST_GBL_Event[]                          @relation("EventName")
+  docType                       MST_GBL_DocumentType[]
+  type                          MST_GBL_UOM[]
+  odaZone                       MST_ADM_ODA[]                            @relation("zoneType")
+  contractOdaZone               CNB_Contract_Exception_Time[]            @relation("zoneType")
+  bidSupplierStatus             OPS_BID_Supplier[]
+  bidHeader                     OPS_BID_Header[]
+  MST_OPS_GEO_Zone              MST_OPS_GEO_Zone[]
+  bulkUploadStatus              UPLOAD_BulkUpload[]                      @relation("BulkUploadStatus")
+  tempStatus                    MST_GBL_Temp[]                           @relation("TempStatus")
+  questionaryConfigStatuses     MST_CFG_QuestionaryConfig[]              @relation("QuestionaryConfigStatus")
+  questionaryResponseStatuses   MST_CFG_QuestionaryResponse[]            @relation("QuestionaryResponseStatus")
+  autoMailReportName            MST_CFG_AutoMailConfig[]                 @relation("AutoMailReportName")
+  branchType                    MST_ADM_Branch_Type[]
+  skillMasterSkillSet           MST_ADM_Skill_Master_Detail_SkillSet[]   @relation("SkillMasterSkillSet")
+  mechanicSkillLevels           MST_FLT_Mechanic_Skill_Matrix[]          @relation("MechanicSkillLevel")
+  ormStatuses                   FLT_ORM_Header[]                         @relation("OrmStatus")
+  ormTypes                      FLT_ORM_Header[]                         @relation("OrmType")
+  ormNatures                    FLT_ORM_Header[]                         @relation("OrmNature")
+  tyreTypes                     MST_FLT_Tyre_Master[]                    @relation("TyreType")
+  tyreWheelPositions            MST_FLT_Tyre_Master[]                    @relation("TyreWheelPosition")
+  tyreMovementTypes             MST_FLT_Tyre_History[]                   @relation("TyreMovementType")
+  tyreHistoryPositions          MST_FLT_Tyre_History[]                   @relation("TyreHistoryPosition")
+  tyreConfigureWheelPositions   MST_FLT_Tyre_Model_Configure_Position_Detail[] @relation("TyreModelConfigureWheelPosition")
+  deletedBy                     String?
+  deletedAt                     DateTime?
+  deleted                       Boolean                                  @default(false)
+  jobSheetType                  FLT_JobSheet_Header[]                    @relation("JobSheetType")
+  tripTrackStatuses             VB_Trip_Track[]                          @relation("TripTrackStatus")
+  tripAdvanceRequestHsdSources  FLT_Trip_Advance_Request[]               @relation("TripAdvanceRequestHsdSource")
+  tripAdvanceRequestFuelTypes   FLT_Trip_Advance_Request[]               @relation("TripAdvanceRequestFuelType")
+  tripAdvanceRequestStatuses    FLT_Trip_Advance_Request[]               @relation("TripAdvanceRequestStatus")
+  tripAdvanceType               MST_FLT_Advance_Type[]                   @relation("advanceType")
+  expenseType                   FLT_Trip_Expense_Request[]               @relation("TripExpenseType")
+  ExpenseStatus                 FLT_Trip_Expense_Request[]               @relation("ExpenseStatus")
+  itemWorkGroups                MST_FLT_Item_Work_Group[]                @relation("ItemWorkGroupQuickCode")
+  itemWorkSubGroups             MST_FLT_Item_Work_Sub_Group[]            @relation("ItemWorkSubGroupQuickCode")
+  fleetTrafficFleetType         MST_FLT_Fleet_Traffic[]                  @relation("fleetType")
+  BudgetMatrixFleetType         MST_FLT_Budget_Matrix[]                  @relation("fleetType")
+  meachnictype                  MST_FLT_Mechanic_Master[]                @relation("MechanicType")
+  vehicleDealerType             MST_FLT_Vehicle[]                        @relation("DealerType")
+  productModels                 MST_FLT_Product_Model[]                  @relation("ProductModelEmissionStandard")
+  accountLedgerConfiguration    MST_ACT_Ledger_Configuration[]
+  oemProducts                   MST_FLT_Oem_Product[]
+  jobsheetMechanicStatus        FLT_Mechanics_Assigned_To_Jobsheet[]     @relation("MechanicStatus")
+  contractLiabilityPeriods      CNB_Contract_Liability[]                 @relation("ContractLiabilityPeriod")
+  contractLiabilityImpacts      CNB_Contract_Liability[]                 @relation("ContractLiabilityImpact")
+  cnTypeService                 MST_OPS_Service[]
+  gcTypeGoodsConsignment        OM_CN_Header[]                           @relation("gcType")
+  jobSheetStatus                FLT_JobSheet_Header[]                    @relation("JobSheetStatus")
+  customerMaterial              MST_OPS_Material[]
+  itemListAfterUse              MST_INV_Item[]                           @relation("AfterUse")
+  productModel                  MST_FLT_Product_Model[]
+  vehicleTypeBody               MST_FLT_Vehicle_Type[]                   @relation("bodyType")
+  vehicleTypeCategory           MST_FLT_Vehicle_Type[]                   @relation("vehicleCategory")
+  tyreOrders                    FLT_Tyre_Order_Transaction[]
+  repairOrderPurpose            MST_Repair_Order[]                       @relation("RepairOrderPurpose")
+  repairOrderStatus             MST_Repair_Order[]                       @relation("RepairOrderStatus")
+  materialAgainstJobSheetStatus FLT_Material_Against_Jobsheet[]          @relation("MaterialAgainstJobSheetStatus")
+  driverCounsellingDocType      FLT_Driver_Counselling[]                 @relation("IncidentCategory")
+  articleUsedIn                 MST_OPS_Article[]                        @relation("Article_UsedIn")
+  gatePassPurpose               MST_Gate_Pass[]                          @relation("gatePassPurpose")
+  gatePassStatus                MST_Gate_Pass[]                          @relation("gatePassStatus")
+  depsCaseStatuses              OM_DEPS_Header[]                         @relation("DepsCaseStatus")
+  depsIncidentStatuses          OM_DEPS_Incident[]                       @relation("DepsIncidentStatus")
+  depsReasons                   OM_DEPS_Incident[]                       @relation("DepsReason")
+  depsInvestigationFindings     OM_DEPS_Incident[]                       @relation("DepsInvestigationFinding")
+  depsSettlementModes           OM_DEPS_Incident[]                       @relation("DepsSettlementMode")
+  tyreJobSheet                  FLT_Tyre_JobSheet_Header[]
+  tyreJobSheetDetail            FLT_Tyre_Detail[]                        @relation("lastWheelPosition")
+  tyreJobSheetDetailCurrent     FLT_Tyre_Detail[]                        @relation("currentWheelPosition")
+  workItemSkillMappingSkills    MST_FLT_Work_Item_Skill_Mapping_Detail[] @relation("WorkItemSKills")
+  workItemSkillMappingLabels    MST_FLT_Work_Item_Skill_Mapping_Detail[] @relation("WorkItemLabels")
+  gsrnType                      PRC_GSRN_Header[]                        @relation("gsrnType")
+  aiDocumentTypeCategories      AI_Document_Type[]                       @relation("aiDocumentTypeCategory")
+  materialRequests              INV_Material_Request[]
+  ormPartStatuses               FLT_ORM_Part[]                           @relation("OrmPartStatus")
+  carrier                       MST_OPS_Carrier[]
+  vehicleType                   MST_FLT_Vehicle_Type[]                   @relation("transportMode")
+  bayMasterRestriction          MST_HUB_BayMaster_Header[]               @relation("restriction")
+  bayMasterTempRange            MST_HUB_BayMaster_Header[]               @relation("tempRange")
+  
+  @@unique([codeType, codeValue, clientId, companyId, deleted])
+  @@schema("public")
+}

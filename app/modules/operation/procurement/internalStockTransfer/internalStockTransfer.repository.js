@@ -1,0 +1,86 @@
+function findCompany(tx, id) {
+    return tx.MST_ADM_Company.findUnique({ where: { id } });
+}
+
+function findCustomerByCompanyName(tx, name, companyId, clientId) {
+    return tx.MST_CC_Customer.findFirst({
+        where: {
+            name: { equals: name },
+            companyId,
+            clientId,
+        },
+    });
+}
+
+function findShipPointByBranch(tx, branchId, clientId, companyId) {
+    return tx.MST_OPS_ShipPoint.findFirst({
+        where: {
+            branchId,
+            clientId,
+            companyId,
+        },
+    });
+}
+
+function createGc(tx, data) {
+    return tx.OM_CN_Header.create({ data });
+}
+
+function updateIstnHeader(tx, id, data) {
+    return tx.INV_STN_Header.update({
+        where: { id },
+        data,
+    });
+}
+
+function createIstnHeader(tx, data) {
+    return tx.INV_STN_Header.create(data);
+}
+
+function findIstnHeader(txOrPrisma, id, include) {
+    return txOrPrisma.INV_STN_Header.findUnique({
+        where: { id },
+        ...(include ? { include } : {}),
+    });
+}
+
+function deleteIstnSerials(tx, transferId) {
+    return tx.INV_STN_Serial.deleteMany({
+        where: { internalStockTransferId: transferId },
+    });
+}
+
+function deleteIstnDispatchSerials(tx, transferId) {
+    if (!tx.INV_STN_Dispatch_Serial) return Promise.resolve();
+    return tx.INV_STN_Dispatch_Serial.deleteMany({
+        where: { internalStockTransferId: transferId },
+    });
+}
+
+function deleteIstnReceiveSerials(tx, transferId) {
+    if (!tx.INV_STN_Receive_Serial) return Promise.resolve();
+    return tx.INV_STN_Receive_Serial.deleteMany({
+        where: { internalStockTransferId: transferId },
+    });
+}
+
+function updateIstnDetail(tx, id, data) {
+    return tx.INV_STN_Detail.update({
+        where: { id },
+        data,
+    });
+}
+
+module.exports = {
+    findCompany,
+    findCustomerByCompanyName,
+    findShipPointByBranch,
+    createGc,
+    updateIstnHeader,
+    createIstnHeader,
+    findIstnHeader,
+    deleteIstnSerials,
+    deleteIstnDispatchSerials,
+    deleteIstnReceiveSerials,
+    updateIstnDetail,
+};

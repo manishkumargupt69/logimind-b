@@ -1,0 +1,43 @@
+model MST_HUB_BayMaster_Header {
+  id              String                     @id @default(uuid())
+  bayNumber       String?                    @unique
+  branchId        String
+  branch          MST_ADM_Branch             @relation(fields: [branchId], references: [id])
+  typeId          String // Short , Access , regular
+  type            MST_GBL_GeneralCode      @relation("type", fields: [typeId], references: [id])
+  restrictionId   String?
+  restriction     MST_GBL_GeneralCode?      @relation("restriction", fields: [restrictionId], references: [id])
+  tempRangeId     String?
+  tempRange       MST_GBL_GeneralCode?      @relation("tempRange", fields: [tempRangeId], references: [id])
+  status          String                   @default("Active")
+  clientId        Int
+  createdById     String
+  createdByRole   String
+  createdBy       String
+  createdAt       DateTime                   @default(now())
+  updateAt        DateTime?
+  updateBy        String?
+  hub_CNInvDetail HUB_INV_CN_Detail[]
+  BayMasterDetail MST_HUB_BayMaster_Detail[]
+  deletedBy       String?
+  deletedAt       DateTime?
+  deleted         Boolean                    @default(false)
+
+  @@schema("public")
+}
+
+model MST_HUB_BayMaster_Detail {
+  id                  String                   @id @default(uuid())
+  bayMasterId         String
+  bayMaster           MST_HUB_BayMaster_Header @relation(fields: [bayMasterId], references: [id], onDelete: Cascade)
+  bayCode             String
+  rowFrom             String
+  rowTo               String
+  columnFrom          String
+  columnTo            String
+  heightFrom          String
+  heightTo            String
+  totalSlots          String 
+
+  @@schema("public")
+}

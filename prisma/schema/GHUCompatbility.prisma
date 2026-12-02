@@ -1,0 +1,11 @@
+model MST_OPS_GHU_Compatbile {
+  id          String      @id @default(uuid())
+  fromId      String
+  toId        String
+  description String
+  from        MST_OPS_GHU @relation("GHUCompatibilityFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to          MST_OPS_GHU @relation("GHUCompatibilityTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+  @@schema("public")
+}

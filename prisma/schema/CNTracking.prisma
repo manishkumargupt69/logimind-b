@@ -1,0 +1,38 @@
+model VB_CN_Track {
+  id            String              @id @default(uuid())
+  cnNumber      String
+  status        String // in-transit, delivered, delayed, damaged
+  bookingId     String?
+  booking       OM_BR_Header?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  tripId        String?
+  trip          OPS_PE_TRIP_HEADER? @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  timeStamp     DateTime
+  fromBranchId  String
+  fromBranch    MST_ADM_Branch      @relation("CNTrackingFromLocation", fields: [fromBranchId], references: [id])
+  toBranchId    String
+  toLocation    MST_ADM_Branch      @relation("CNTrackingToLocation", fields: [toBranchId], references: [id])
+  createdBy     String
+  createdById   String
+  createdByRole String
+  remarks       String
+  clientId      Int?
+  companyId     String
+  company       MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  gcId          String
+  gc            OM_CN_Header        @relation(fields: [gcId], references: [id], onDelete: Cascade)
+  eventCode     String?
+  eventTitle    String?
+  locationName  String?
+  latitude      Float?
+  longitude     Float?
+  metadata      Json?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime?           @updatedAt
+
+  @@index([cnNumber, timeStamp(sort: Desc)])
+  @@index([gcId, timeStamp(sort: Desc)])
+  @@index([tripId, timeStamp(sort: Desc)])
+  @@index([bookingId, timeStamp(sort: Desc)])
+  @@index([clientId, companyId])
+  @@schema("public")
+}

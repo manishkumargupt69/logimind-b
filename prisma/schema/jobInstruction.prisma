@@ -1,0 +1,12 @@
+model MST_OPS_Job_Instruction {
+  id            String              @id @default(uuid())
+  jobId         String?
+  job           MST_OPS_Job?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobMasterId   String?
+  jobMaster     MST_OPS_Job_Master? @relation(fields: [jobMasterId], references: [id], onDelete: Cascade)
+  instructionId String
+  instruction   MST_OPS_Instruction @relation(fields: [instructionId], references: [id])
+  description   String?
+
+  @@schema("public")
+}

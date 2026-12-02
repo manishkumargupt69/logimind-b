@@ -1,0 +1,96 @@
+model PRC_GSRN_Header {
+  id                   String               @id @default(uuid())
+  gsrnCode             String?
+  gsrnNumber           String?
+  isPo                 Boolean              @default(false)
+  poId                 String?
+  po                   PRC_PO_Header?       @relation(fields: [poId], references: [id])
+  vendorId             String
+  vendor               MST_ACT_Vendor       @relation(fields: [vendorId], references: [id])
+  itemGroupId          String
+  itemGroup            MST_INV_Item_Group   @relation(fields: [itemGroupId], references: [id])
+  itemNatureId         String?
+  itemNature           MST_GBL_GeneralCode? @relation("gsrnItemNature", fields: [itemNatureId], references: [id])
+  branchId             String
+  branch               MST_ADM_Branch       @relation(fields: [branchId], references: [id])
+  storeId              String
+  store                MST_INV_Store        @relation(fields: [storeId], references: [id])
+  gsrnDate             DateTime
+  gsrnTypeId           String?
+  gsrnType             MST_GBL_GeneralCode? @relation("gsrnType", fields: [gsrnTypeId], references: [id])
+  gsrnBasisId          String
+  gsrnBasis            MST_GBL_GeneralCode  @relation("gsrnBasis", fields: [gsrnBasisId], references: [id])
+  deliveryChallan      String?
+  deliveryChallanDate  DateTime?
+  invoice              String?
+  invoiceDate          DateTime?
+  description          String
+  statusId             String
+  status               MST_GBL_GeneralCode  @relation("gsrnStatus", fields: [statusId], references: [id])
+  tyreOrderId          String?
+  tyreOrder            FLT_Tyre_Order_Transaction? @relation(fields: [tyreOrderId], references: [id])
+  repairOrderId        String?
+  repairOrder          MST_Repair_Order?    @relation(fields: [repairOrderId], references: [id])
+  approvedAmount       Float?               @default(0)
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  updateBy             String?
+  createdAt            DateTime             @default(now())
+  updateAt             DateTime?
+  latitude             Float?
+  longitude            Float?
+  source               String?
+  submit               Boolean              @default(false)
+  gsrnDetails          PRC_GSRN_Detail[]    @relation("gsrn")
+  companyId            String
+  company              MST_ADM_Company      @relation(fields: [companyId], references: [id])
+  gsrnLot              PRC_GSRN_Lot[]
+  InventoryTransaction INV_TRX_Header[]
+  approvals            MA_WF_Approval[]
+  gsrnSerial           PRC_GSRN_Serial[]
+  fixedAssetRegisters  ACT_FA_Register[]
+  gsrnReturnDetails    PRC_GSRN_Return_Detail[]
+
+  @@schema("public")
+}
+
+model PRC_GSRN_Detail {
+  id               String                    @id @default(uuid())
+  gsrnId           String
+  gsrn             PRC_GSRN_Header           @relation("gsrn", fields: [gsrnId], references: [id], onDelete: Cascade)
+  srNo             Int
+  itemSubGroupId   String
+  itemSubGroup     MST_INV_Item_Sub_Group    @relation(fields: [itemSubGroupId], references: [id])
+  itemId           String
+  item             MST_INV_Item              @relation("itemCode", fields: [itemId], references: [id])
+  tyreId           String?
+  tyre             MST_FLT_Tyre_Master?       @relation(fields: [tyreId], references: [id])
+  claimAmount      Float?                     @default(0)
+  itemCode         String
+  itemDescription  String
+  poQuantity       Int
+  poUom            String
+  receivedQty      Int
+  balanceQty       Int
+  gsrnQty          Int
+  gsrnUom          String
+  gsrnRate         Float
+  amountWithoutTax Float                     @default(0)
+  igst             Float                     @default(0)
+  cgst             Float                     @default(0)
+  sgst             Float                     @default(0)
+  amount           Float // total = amountWithoutTax + igst + cgst + sgst
+  itemStatusId     String
+  itemStatus       MST_GBL_Stock_Status      @relation("itemStatus", fields: [itemStatusId], references: [id])
+  invStatusId      String?
+  invStatus        MST_GBL_Inventory_Status? @relation("invStatus", fields: [invStatusId], references: [id])
+  remarks          String?
+  make             String?
+  gsrnSerial       PRC_GSRN_Serial[]
+  gsrnReturnDetails PRC_GSRN_Return_Detail[]
+
+  @@unique([gsrnId, srNo])
+  @@schema("public")
+}

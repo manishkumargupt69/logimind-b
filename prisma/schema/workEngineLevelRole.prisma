@@ -1,0 +1,9 @@
+model MST_CFG_Work_Engine_Level_Role {
+  id                String                    @id @default(uuid())
+  workEngineLevelId String
+  workEngineLevel   MST_CFG_Work_Engine_Level @relation(fields: [workEngineLevelId], references: [id], onDelete: Cascade)
+  roleId            String
+  role              MST_GBL_Role              @relation(fields: [roleId], references: [id])
+
+  @@schema("public")
+}

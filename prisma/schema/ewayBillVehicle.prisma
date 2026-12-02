@@ -1,0 +1,18 @@
+model OPS_Eway_Bill_Vehicle {
+  id               String        @id @default(uuid())
+  groupNo          String
+  transDocDate     DateTime?
+  transDocNo       String?
+  transMode        String
+  enteredDate      DateTime
+  userGSTINTransin String
+  tripshtNo        BigInt?
+  fromState        Int
+  fromPlace        String
+  vehicleNo        String
+  updMode          String
+  ewayBillId       Int
+  ewayBill         OPS_Eway_Bill @relation("BillVehicles", fields: [ewayBillId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

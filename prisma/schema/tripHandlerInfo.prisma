@@ -1,0 +1,17 @@
+model OPS_PE_Trip_Handler_Info {
+  id                  String                             @id @default(uuid())
+  tripHandlerDetailId String?
+  tripHandlerDetail   OPS_PE_Trip_Handler_Header_Detail? @relation(fields: [tripHandlerDetailId], references: [id], onDelete: Cascade)
+  bidSupplierId       String? // kaun sa vendor ne ye info di
+  bidSupplier         OPS_BID_Supplier?                  @relation(fields: [bidSupplierId], references: [id])
+  employeeId          String?
+  employee            MST_ADM_Employee?                  @relation(fields: [employeeId], references: [id])
+  vendorEmployeeId    String?
+  vendorEmployee      MST_ACT_Vendor_Team?               @relation(fields: [vendorEmployeeId], references: [id])
+  employeeName        String?
+  employeeContact     String?
+  empCode             String?
+  createdAt           DateTime                           @default(now())
+
+  @@schema("public")
+}

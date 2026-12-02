@@ -1,0 +1,33 @@
+model OPS_CFR_Event {
+  id                           String    @id @default(uuid())
+  cfrno                        String
+  AgndNo                       String
+  FromCity                     String
+  ToCity                       String
+  DOCKNO                       String
+  DOCKDT                       DateTime
+  PARTY_CODE                   String
+  EVENT_TYPE                   String
+  EVENTDATE                    DateTime
+  EVENT                        String
+  PackDate                     DateTime
+  PartyCode                    String
+  FinishGCGenerationBy         String
+  FinishGCGenerationDate       DateTime
+  DOCKDT_Entry                 DateTime
+  party_name                   String
+  LastEditBy                   String
+  EventDOCKDT                  DateTime?
+  ARRIVE_DATE                  DateTime?
+  VehicleNo                    String?
+  DOCKET_STATUS                String
+  IssueSlipDelivery            Boolean
+  PackingDate                  DateTime
+  Supervisor                   String
+  CSGNName                     String
+  CSGNCD                       String
+  createdAt                    DateTime    @default(now())
+  clientId                     Int
+
+   @@schema("public")
+}

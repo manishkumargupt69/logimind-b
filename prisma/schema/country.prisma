@@ -1,0 +1,47 @@
+model MST_ADM_GEO_Country {
+  id                         String                        @id @default(uuid())
+  name                       String
+  code                       String
+  currency                   String
+  callingCode                String
+  continent                  String
+  timezone                   String
+  nameCode                   String
+  maxMobileLength            Int
+  clientId                   Int
+  createdByRole              String
+  createdById                String
+  createdBy                  String
+  createdAt                  DateTime                      @default(now())
+  updateBy                   String?
+  updateAt                   DateTime?
+  BillingParty               MST_CC_BillingParty[]
+  Branch                     MST_ADM_Branch[]
+  Client                     MST_GBL_Client[]
+  companies                  MST_ADM_Company[]             @relation("CompanyCountry")
+  ConsignorConsignee         MST_OPS_Consignor_Consignee[]
+  Customer                   MST_CC_Customer[]
+  Driver                     MST_FLT_Driver[]              @relation("DriverCountry")
+  Employee                   MST_ADM_Employee[]
+  State                      MST_ADM_GEO_State[]
+  permCountry                MST_FLT_Driver[]              @relation("PermCountry")
+  tempCountry                MST_FLT_Driver[]              @relation("TempCountry")
+  User                       MST_ADM_User[]
+  VendorMaster               MST_ACT_Vendor[]
+  VendorBranch               MST_ACT_Vendor_Branch[]
+  VendorTeam                 MST_ACT_Vendor_Team[]
+  City                       MST_ADM_GEO_City[]
+  PostalCode                 MST_OPS_GEO_PostalCode[]
+  Suburb                     MST_OPS_GEO_Suburb[]
+  companyId                  String?
+  ownerCompany               MST_ADM_Company?              @relation("CountryOwnerCompany", fields: [companyId], references: [id])
+  customerAddress            MST_CC_Customer_Address[]
+  deletedBy                  String?
+  deletedAt                  DateTime?
+  deleted                    Boolean                       @default(false)
+  articlePackingMaterial     MST_OPS_Article_Packing_Material[]
+
+  @@unique([name, deleted])
+  @@index([name])
+  @@schema("public")
+}

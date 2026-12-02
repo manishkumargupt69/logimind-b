@@ -1,0 +1,29 @@
+model HUB_INV_CN_FC_Header {
+  id                         String                        @id @default(uuid())
+  fcNumber                   String
+  branchId                   String
+  branch                     MST_ADM_Branch                @relation(fields: [branchId], references: [id])
+  destnation                 String
+  outputGHUType              String
+  outputGHUNumber            String
+  fcDate                     DateTime
+  totalWeight                Float
+  totalVolume                Float
+  originalPackageCount       Int                           @default(0)
+  deconsolidatedPackageCount Int                           @default(0)
+  remainingPackageCount      Int                           @default(0)
+  deconsolidationStatus      String                        @default("open")
+  deconsolidatedAt           DateTime?
+  clientId                   Int
+  createdAt                  DateTime                      @default(now())
+  updateAt                   DateTime?
+  createdBy                  String
+  createdById                String
+  createdByRole              String
+  updateBy                   String?
+  details                    HUB_INV_CN_FC_Detail[]
+  scanSessions               HUB_INV_Scan_Session_Header[] @relation("HubFCScanSession")
+  movementTransactions       HUB_INV_CN_Transaction[]      @relation("HubFCMovementTransactions")
+
+  @@schema("public")
+}

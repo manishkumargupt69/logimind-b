@@ -1,0 +1,9 @@
+model MST_OPS_Material_Instruction {
+  id            String              @id @default(uuid())
+  instructionId String
+  instruction   MST_OPS_Instruction @relation(fields: [instructionId], references: [id])
+  materialId    String
+  material      MST_OPS_Material    @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

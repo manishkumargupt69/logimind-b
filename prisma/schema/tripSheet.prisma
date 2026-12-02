@@ -1,0 +1,35 @@
+model FLT_TripSheet_Header {
+  id                  String                   @id @default(uuid())
+  vehicleId           String
+  driverId            String
+  vehicle             MST_FLT_Vehicle          @relation(fields: [vehicleId], references: [id])
+  driver              MST_FLT_Driver           @relation(fields: [driverId], references: [id])
+  creationDate        DateTime                 @default(now())
+  fromDate            DateTime
+  toDate              DateTime?
+  statusId            String
+  status              MST_GBL_GeneralCode      @relation(fields: [statusId], references: [id])
+  branchId            String
+  branch              MST_ADM_Branch           @relation(fields: [branchId], references: [id])
+  tripSheetNumber     String // auto from prefix master
+  companyId           String
+  company             MST_ADM_Company          @relation(fields: [companyId], references: [id])
+  clientId            Int
+  createdBy           String
+  createdAt           DateTime                 @default(now())
+  updateBy            String?
+  updateAt            DateTime?
+  latitude            Float?
+  longitude           Float?
+  source              String?
+  createdByRole       String
+  createdById         String
+  operationalClosedAt DateTime?
+  financialClosedAt   DateTime?
+  trips               OPS_PE_TRIP_HEADER[]
+  ormHeaders          FLT_ORM_Header[]
+  vehicleStatusLogs   FLT_Vehicle_Status_Log[]
+
+  @@unique([clientId, tripSheetNumber])
+  @@schema("public")
+}

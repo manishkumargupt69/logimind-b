@@ -1,0 +1,53 @@
+model CNB_Contract_Liability {
+  id             String                                 @id @default(uuid())
+  slaCategoryId  String
+  slaCategory    MST_GBL_GeneralCode                    @relation("slaCategory", fields: [slaCategoryId], references: [id])
+  contractId     String
+  serviceLevelId String
+  KPIId          String
+  contract       CNB_Contract_Header                    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  serviceLevel   MST_GBL_GeneralCode                    @relation("serviceLevel", fields: [serviceLevelId], references: [id])
+  KPI            MST_GBL_GeneralCode                    @relation("kpi", fields: [KPIId], references: [id])
+  periodCodeId   String
+  periodCode     MST_GBL_GeneralCode                    @relation("ContractLiabilityPeriod", fields: [periodCodeId], references: [id])
+  impactCodeId   String
+  impactCode     MST_GBL_GeneralCode                    @relation("ContractLiabilityImpact", fields: [impactCodeId], references: [id])
+  applicable     Boolean
+  clauseDetails  CNB_Contract_Liability_Clause_Detail[]
+  versionId      String?
+  version        CNB_Contract_Version?                  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model CNB_Contract_Liability_Clause_Detail {
+  id          String                 @id @default(uuid())
+  liabilityId String
+  liability   CNB_Contract_Liability @relation(fields: [liabilityId], references: [id], onDelete: Cascade)
+  kpiFrom     Float
+  kpiTo       Float
+  kpiUom      String
+  kpiPerfFrom Float
+  kpiPerfTo   Float
+  chargeType  ChargeType? // percentage/fixed
+  chargeValue Float? // if percentage, then this is the percentage value; if fixed, then this is the fixed amount
+  chargeBasis ChargeBasis? // Invoice Value / Freight Value / Other
+
+
+  @@schema("public")
+}
+
+enum ChargeType {
+  PERCENTAGE
+  FIXED
+
+  @@schema("public")
+}
+
+enum ChargeBasis {
+  INVOICE_VALUE
+  FREIGHT_VALUE
+  OTHER
+
+  @@schema("public")
+}

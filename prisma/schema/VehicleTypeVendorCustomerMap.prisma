@@ -1,0 +1,34 @@
+model MST_ADM_Customer_Vendor_VehicleMapping {
+  id               String               @id @default(uuid())
+  organizationType ORGType
+  customerId       String?
+  vendorId         String?
+  vehicleTypeId    String
+  capacity         Float?
+  uom              String?
+  userTypeCapacity Float?
+  customer         MST_CC_Customer?     @relation(fields: [customerId], references: [id])
+  vendor           MST_ACT_Vendor?      @relation(fields: [vendorId], references: [id])
+  vehicleType      MST_FLT_Vehicle_Type @relation(fields: [vehicleTypeId], references: [id])
+  clientId         Int
+  createdBy        String
+  createdAt        DateTime             @default(now())
+  createdById      String
+  createdByRole    String
+  updateBy         String?
+  updateAt         DateTime?
+  deletedBy        String?
+  deletedAt        DateTime?
+  deleted          Boolean              @default(false)
+
+  @@unique([clientId, vendorId, vehicleTypeId])
+  @@unique([clientId, customerId, vehicleTypeId])
+  @@schema("public")
+}
+
+enum ORGType {
+  CUSTOMER
+  VENDOR
+
+  @@schema("public")
+}

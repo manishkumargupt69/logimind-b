@@ -1,0 +1,24 @@
+model MST_CC_Customer_Ghu_Map {
+  id                     String          @id @default(uuid())
+  customerGHUCode        String
+  customerGHUDescription String
+  status                 String
+  GHUCode                String
+  customerName           String
+  customerId             String
+  remark                 String?
+  clientId               Int
+  createdByRole          String
+  createdById            String
+  createdBy              String
+  createdAt              DateTime        @default(now())
+  updateBy               String?
+  updateAt               DateTime?
+  GHU                    MST_OPS_GHU     @relation(fields: [GHUCode], references: [id])
+  customer               MST_CC_Customer @relation(fields: [customerId], references: [id])
+  deletedBy              String?
+  deletedAt              DateTime?
+  deleted                Boolean         @default(false)
+
+  @@schema("public")
+}

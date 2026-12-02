@@ -1,0 +1,21 @@
+model FLT_Vehicle_Status_Log {
+  id             String                @id @default(uuid())
+  vehicleId      String
+  vehicle        MST_FLT_Vehicle       @relation(fields: [vehicleId], references: [id])
+  documentType   String
+  documentNumber String
+  oldStatus      String
+  newStatus      String
+  eventTime      DateTime
+  remarks        String
+  createdBy      String
+  tripId         String?
+  trip           OPS_PE_TRIP_HEADER?   @relation(fields: [tripId], references: [id])
+  jobSheetId     String?
+  jobSheet       FLT_JobSheet_Header?  @relation(fields: [jobSheetId], references: [id])
+  tripSheetId    String?
+  tripSheet      FLT_TripSheet_Header? @relation(fields: [tripSheetId], references: [id])
+  createdAt      DateTime              @default(now())
+
+  @@schema("public")
+}

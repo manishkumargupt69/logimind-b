@@ -1,0 +1,108 @@
+model MST_FLT_Vehicle {
+  id                        String                          @id @default(uuid())
+  trailer                   Boolean                         @default(false)
+  vehicleNumber             String
+  ownershipType             TypeOfOwnership
+  vehicleStatusId           String
+  vehicleStatus             MST_GBL_GeneralCode             @relation("VehicleStatus", fields: [vehicleStatusId], references: [id])
+  vehicleTypeId             String
+  vehicleType               MST_FLT_Vehicle_Type            @relation("VehicleType", fields: [vehicleTypeId], references: [id])
+  segmentId                 String? // will do madatory later when we have segment master data
+  segment                   MST_GBL_GeneralCode?            @relation("segment", fields: [segmentId], references: [id])
+  fleetTrafficId            String
+  fleetTraffic              MST_FLT_Fleet_Traffic           @relation("FleetTraffic", fields: [fleetTrafficId], references: [id])
+  registrationDate          DateTime? // will do madatory
+  vendorId                  String?
+  vendor                    MST_ACT_Vendor?                 @relation(fields: [vendorId], references: [id])
+  hypothecated              Boolean                         @default(false)
+  hypothecatedBank          String?
+  fleetSupervisor           String?
+  capacityRcTon             Float                           @default(0)
+  tareWeightTon             Float                           @default(0)
+  goodsWeightAllowedTon     Float                           @default(0)
+  grossWeightAllowedTon     Float                           @default(0)
+  dimensions                Float?
+  totalTyres                Int                             @default(0)
+  isAC                      Boolean?                        @default(false)
+  accountLedgerId           String?
+  accountLedger             MST_ACT_AccountMaster?          @relation("VehicleAccountLedger", fields: [accountLedgerId], references: [id])
+  ledgerAccountNumber       String?
+  makeId                    String? // will do madatory
+  make                      MST_FLT_Oem?                    @relation("VehicleMake", fields: [makeId], references: [id])
+  modelId                   String? // will do madatory
+  model                     MST_FLT_Product_Model?          @relation(fields: [modelId], references: [id])
+  yearOfManufacturing       Int?
+  chassisNumber             String? // will do madatory
+  engineNumber              String?
+  emissionStandardId        String? // will do madatory
+  emissionStandard          MST_GBL_GeneralCode?            @relation("VehicleEmissionStandard", fields: [emissionStandardId], references: [id])
+  dealerNameId              String?
+  dealerName                MST_ACT_Vendor?                 @relation("DealerName", fields: [dealerNameId], references: [id])
+  dealerTypeId              String?
+  dealerType                MST_GBL_GeneralCode?            @relation("DealerType", fields: [dealerTypeId], references: [id])
+  purchaseDate              DateTime?
+  amcUpto                   DateTime?
+  noOfTyresWithoutStepney   Int?                            @default(0)
+  noOfStepney               Int?                            @default(0)
+  initialKm                 Float                           @default(0)
+  initialKmDate             DateTime?
+  totalKilometer            Float?                          @default(0)
+  totalKilometerDate        DateTime?
+  gpsLastLocation           String?
+  gpsLastLocationTime       DateTime?
+  currentDriverId           String?
+  currentDriverName         String?
+  currentDriverCode         String?
+  currentDriverMobile       String?
+  trailerId                 String?
+  trailerVehicle            MST_FLT_Vehicle?                @relation("VehicleAttachedTrailer", fields: [trailerId], references: [id])
+  trailerNumber             String?
+  attachedTrailers          MST_FLT_Vehicle[]               @relation("VehicleAttachedTrailer")
+  attachedVehicleId         String?
+  attachedVehicle           MST_FLT_Vehicle?                @relation("TrailerAttachedTractor", fields: [attachedVehicleId], references: [id])
+  attachedVehicleNumber     String?
+  attachedTractors          MST_FLT_Vehicle[]               @relation("TrailerAttachedTractor")
+  controllingLocationId     String?
+  companyId                 String?
+  company                   MST_ADM_Company?                @relation(fields: [companyId], references: [id])
+  clientId                  Int
+  createdByRole             String
+  createdById               String
+  createdBy                 String
+  updateBy                  String?
+  createdAt                 DateTime                        @default(now())
+  updateAt                  DateTime?
+  documents                 MST_GBL_Document[]
+  drivers                   MST_FLT_Driver[]
+  gpsDevices                MST_FLT_Vehicle_GPS_Device[]
+  insurances                MST_FLT_Vehicle_Insurance[]
+  ownershipHistories        MST_FLT_Vehicle_Ownership[]
+  preferredCustomers        MST_FLT_Vehicle_Customer[]
+  trip                      OPS_PE_TRIP_HEADER[]
+  VehicleStatusLog          FLT_Vehicle_Status_Log[]
+  tripSheet                 FLT_TripSheet_Header[]
+  driverCounsellings        FLT_Driver_Counselling[]
+  controllingLocation       MST_ADM_Branch?                 @relation("VehicleControllingLocation", fields: [controllingLocationId], references: [id])
+  ormHeaders                FLT_ORM_Header[]
+  tyres                     MST_FLT_Tyre_Master[]           @relation("TyreOemVehicle")
+  currentTyres              MST_FLT_Tyre_Master[]           @relation("TyreCurrentVehicle")
+  tyreHistories             MST_FLT_Tyre_History[]          @relation("TyreHistoryVehicle")
+  currentGPSStatus          GPS_Vehicle_Current_Status[]
+  horseHistories            MST_FLT_Vehicle_Trailer_History[] @relation("VehicleHorseHistory")
+  trailerHistories          MST_FLT_Vehicle_Trailer_History[] @relation("VehicleTrailerHistory")
+  questionaryResponses      MST_CFG_QuestionaryResponse[]   @relation("QuestionaryResponseVehicle")
+  jobSheets                 FLT_JobSheet_Header[]
+  tripAdvanceRequests       FLT_Trip_Advance_Request[]
+  tripExpenseRequests       FLT_Trip_Expense_Request[]
+  dailyKilometers           FLT_Vehicle_Daily_Kilometer[]
+  workItemsAgainstJobSheet  FLT_WorkItem_Against_Jobsheet[]
+  depsIncidents             OM_DEPS_Incident[]
+  tyreJobSheets             FLT_Tyre_JobSheet_Header[]
+  materialRequests          INV_Material_Request[]
+  vehicleTools              FLT_Vehicle_Tool[]
+  toolVerificationHistories FLT_Tool_Verification_History[]
+  vehicleEvents             OPS_FLT_Vehicle_Event[]
+
+  @@unique([clientId, vehicleNumber, companyId])
+  @@schema("public")
+}

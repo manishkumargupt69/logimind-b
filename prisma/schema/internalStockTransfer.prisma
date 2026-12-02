@@ -1,0 +1,56 @@
+model INV_STN_Header {
+  id                   String                   @id @default(uuid())
+  stnNo                String
+  fromLocationId       String
+  toLocationId         String
+  fromStoreId          String
+  toStoreId            String?
+  itemGroupId          String
+  itemGroup            MST_INV_Item_Group       @relation(fields: [itemGroupId], references: [id])
+  stockTransferDate    DateTime
+  dispatchDate         DateTime?
+  receiveDate          DateTime?
+  statusId             String
+  status               MST_GBL_GeneralCode      @relation("istnStatus", fields: [statusId], references: [id])
+  reason               String?
+  remarks              String?
+  clientId             Int
+  createdByRole        String
+  createdById          String
+  createdBy            String
+  createdAt            DateTime?                @default(now())
+  updateBy             String?
+  updateAt             DateTime?                @updatedAt
+  latitude             Float?
+  longitude            Float?
+  source               String?
+  pickedBy             String?
+  pickedById           String?
+  pickedAt             DateTime?
+  dispatchBy           String?
+  dispatchById         String?
+  dispatchAt           DateTime?
+  receiveBy            String?
+  receiveById          String?
+  receiveAt            DateTime?
+  fromLocation         MST_ADM_Branch           @relation("FromLocation", fields: [fromLocationId], references: [id])
+  toLocation           MST_ADM_Branch           @relation("ToLocation", fields: [toLocationId], references: [id])
+  fromStore            MST_INV_Store            @relation("FromStore", fields: [fromStoreId], references: [id])
+  toStore              MST_INV_Store?           @relation("ToStore", fields: [toStoreId], references: [id])
+  lines                INV_STN_Detail[]
+  InventoryTransaction INV_TRX_Header[]
+  submit               Boolean                  @default(false)
+  branchId             String
+  branch               MST_ADM_Branch           @relation("branch", fields: [branchId], references: [id])
+  companyId            String
+  company              MST_ADM_Company          @relation(fields: [companyId], references: [id])
+  gcId                 String?
+  gc                   OM_CN_Header?            @relation(fields: [gcId], references: [id])
+  internalStockSerial  INV_STN_Serial[]
+  dispatchSerials      INV_STN_Dispatch_Serial[]
+  receiveSerials       INV_STN_Receive_Serial[]
+  InternalStockLot     INV_STN_Lot[]
+  accountVouchers      ACT_TRN_Voucher_Header[]
+
+  @@schema("public")
+}

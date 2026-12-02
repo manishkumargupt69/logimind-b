@@ -1,0 +1,29 @@
+model INV_OnHand_DayWise {
+  id                String                   @id @default(uuid())
+  itemGroupId       String
+  itemGroup         MST_INV_Item_Group       @relation(fields: [itemGroupId], references: [id])
+  itemSubGroupId    String
+  itemSubGroup      MST_INV_Item_Sub_Group   @relation(fields: [itemSubGroupId], references: [id])
+  itemId            String
+  item              MST_INV_Item             @relation(fields: [itemId], references: [id])
+  locationId        String
+  location          MST_ADM_Branch           @relation(fields: [locationId], references: [id])
+  storeId           String
+  store             MST_INV_Store            @relation(fields: [storeId], references: [id])
+  inventoryStatusId String
+  inventoryStatus   MST_GBL_Inventory_Status @relation("InventoryDayWiseStatus", fields: [inventoryStatusId], references: [id])
+  stockStatusId     String
+  stockStatus       MST_GBL_Stock_Status     @relation("StockDayWiseStatus", fields: [stockStatusId], references: [id])
+  date              DateTime
+  companyId         String
+  company           MST_ADM_Company          @relation(fields: [companyId], references: [id])
+  clientId          Int
+  openingQty        Float                    @default(0)
+  receivedQty       Float                    @default(0)
+  issuedQty         Float                    @default(0)
+  closingQty        Float                    @default(0)
+  createdAt         DateTime                 @default(now())
+
+  @@unique([itemId, locationId, storeId, inventoryStatusId, stockStatusId, date, companyId, clientId])
+  @@schema("public")
+}

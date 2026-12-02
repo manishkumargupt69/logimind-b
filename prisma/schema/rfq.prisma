@@ -1,0 +1,43 @@
+model PRC_RFQ_Header {
+  id                 String              @id @default(uuid())
+  rfqNumber          String
+  rfqDate            DateTime
+  statusId           String
+  status             MST_GBL_GeneralCode @relation(fields: [statusId], references: [id])
+  rfqResponse        String?
+  departmentId       String
+  department         MST_GBL_Department  @relation(fields: [departmentId], references: [id])
+  itemGroupId        String
+  itemGroup          MST_INV_Item_Group  @relation(fields: [itemGroupId], references: [id])
+  totalEstimatedCost Float               @default(0)
+  deliveryLocationId String
+  deliveryLocation   MST_ADM_Branch      @relation("deliveryLocation", fields: [deliveryLocationId], references: [id])
+  rfqContactName     String?
+  rfqContactEmail    String?
+  rfqContactPhone    String?
+  lastResponseDate   DateTime?
+  submit             Boolean             @default(false)
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  updateBy           String?
+  createdAt          DateTime            @default(now())
+  updateAt           DateTime?
+  latitude           Float?
+  longitude          Float?
+  source             String?
+  rfqItem            PRC_RFQ_Detail[]
+  rfqSupplier        PRC_RFQ_Supplier[]
+  po                 PRC_PO_Header[]
+  companyId          String
+  company            MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  branchId           String
+  branch             MST_ADM_Branch      @relation("rfqBranch", fields: [branchId], references: [id])
+  prRfqLinks         PRC_PR_Rfq_Link[]
+  bidId              String?             @unique
+  bid                OPS_BID_Header?     @relation(fields: [bidId], references: [id])
+
+  @@unique([clientId, rfqNumber, companyId])
+  @@schema("public")
+}

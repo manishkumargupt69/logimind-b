@@ -1,0 +1,48 @@
+model MST_OPS_Consignor_Consignee {
+  id             String                       @id @default(uuid())
+  name           String
+  code           String
+  nameCode       String
+  customerId     String
+  locationName   String
+  address        String
+  cityId         String?
+  stateId        String?
+  postalCodeId   String?
+  contactPerson  String
+  phone          String
+  email          String
+  countryId      String?
+  Geofencing     Geofence
+  latitude       Float?
+  longitude      Float?
+  googleLocation String?
+  companyId      String
+  company        MST_ADM_Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  clientId       Int
+  createdByRole  String
+  createdById    String
+  createdBy      String
+  createdAt      DateTime                     @default(now())
+  updateAt       DateTime?
+  updateBy       String?
+  city           MST_ADM_GEO_City?            @relation(fields: [cityId], references: [id])
+  country        MST_ADM_GEO_Country?         @relation(fields: [countryId], references: [id])
+  Customer       MST_CC_Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  postalCode     MST_OPS_GEO_PostalCode_Area? @relation(fields: [postalCodeId], references: [id])
+  state          MST_ADM_GEO_State?           @relation(fields: [stateId], references: [id])
+  shipPoint      MST_OPS_ShipPoint[]
+  deletedBy      String?
+  deletedAt      DateTime?
+  deleted        Boolean                      @default(false)
+
+  @@schema("public")
+}
+
+enum Geofence {
+  YES
+  NO
+  NOT_REQUIRED
+
+  @@schema("public")
+}

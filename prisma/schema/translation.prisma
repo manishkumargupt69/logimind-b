@@ -1,0 +1,20 @@
+model MST_GBL_Translation {
+  id            String           @id @default(uuid())
+  key           String
+  entityType    String
+  entityId      String
+  languageCode  String
+  value         String
+  clientId      Int
+  createdBy     String
+  createdById   String
+  createdByRole String
+  createdAt     DateTime         @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  language      MST_CFG_Language @relation(fields: [languageCode], references: [code])
+
+  @@unique([key, languageCode, entityId, entityType, value])
+  @@index([entityType, entityId, languageCode])
+  @@schema("public")
+}

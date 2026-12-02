@@ -1,0 +1,14 @@
+model MST_OPS_Stationary_Leaf {
+  id               String              @id @default(uuid())
+  leafNumber       String
+  statusId         String
+  stationaryBookId String
+  usedInDocType    String?
+  usedInDocNumber  String?
+  usedAt           DateTime?
+  usedBy           String?
+  stationaryBook   MST_OPS_Stationary  @relation(fields: [stationaryBookId], references: [id])
+  status           MST_GBL_GeneralCode @relation("LeafStatus", fields: [statusId], references: [id])
+
+  @@schema("public")
+}

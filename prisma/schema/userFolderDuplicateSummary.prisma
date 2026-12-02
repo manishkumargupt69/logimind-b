@@ -1,0 +1,23 @@
+model OPS_User_Folder_Duplicate_Summary {
+  id             String   @id @default(uuid())
+  clientId       Int
+  companyId      String?
+  employeeCode   String?
+  employeeName   String?
+  folderName     String
+  duplicateCount Int      @default(0)
+  totalImages    Int      @default(0)
+  countOfSets    Int      @default(0)
+  maxDuplicate   Int      @default(0)
+  minDuplicate   Int      @default(0)
+  avgDuplicate   Int      @default(0)
+  snapshotDate   DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime?
+
+  @@index([clientId, employeeCode, folderName])
+  @@index([clientId, folderName])          // getFolderDuplicateSummarySnapshot folderName-only filter
+  @@index([clientId, duplicateCount])
+  @@index([clientId, snapshotDate])
+  @@schema("public")
+}

@@ -1,0 +1,15 @@
+model PRC_GSRN_Lot {
+  id        String          @id @default(uuid())
+  gsrnId    String
+  gsrn      PRC_GSRN_Header @relation(fields: [gsrnId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      MST_INV_Item    @relation(fields: [itemId], references: [id])
+  lotNo     String
+  qty       Float
+  uom       String
+  rate      Float
+  createdAt DateTime        @default(now())
+
+  @@unique([gsrnId, itemId, lotNo])
+  @@schema("public")
+}

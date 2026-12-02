@@ -1,0 +1,29 @@
+model CNB_Contract_Exception_Time {
+  id           String                             @id @default(uuid())
+  contractId   String
+  contract     CNB_Contract_Header                @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  zoneTypeId   String // STANDARD/ODA/NSA/ESA/RAD/PREMIUM
+  zoneType     MST_GBL_GeneralCode                @relation("zoneType", fields: [zoneTypeId], references: [id])
+  geoType      String // Pincode/City/State
+  areaName     CNB_Contract_Exception_Time_Zone[]
+  additionDays Int?
+  chargeType   ChargeType? // percentage/fixed
+  chargeRate   Float? // if percentage, then this is the percentage value; if fixed, then this is the fixed amount
+  chargeBasis  ChargeBasis? // Invoice Value / Freight Value / Other
+  versionId    String?
+  version      CNB_Contract_Version?              @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model CNB_Contract_Exception_Time_Zone {
+  id                      String                      @id @default(uuid())
+  contractExceptionTimeId String
+  contractExceptionTime   CNB_Contract_Exception_Time @relation(fields: [contractExceptionTimeId], references: [id], onDelete: Cascade)
+  zoneId                  String
+  zone                    MST_OPS_GEO_Zone            @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  createdAt               DateTime                    @default(now())
+
+  @@unique([contractExceptionTimeId, zoneId])
+  @@schema("public")
+}

@@ -1,0 +1,19 @@
+model MST_GBL_Menu_Permission {
+  id            String       @id @default(uuid())
+  componentId   String
+  action        ActionType
+  clientId      Int
+  createdByRole String
+  createdById   String
+  createdBy     String
+  createdAt     DateTime     @default(now())
+  updateBy      String?
+  updateAt      DateTime?
+  component     MST_GBL_Menu @relation(fields: [componentId], references: [id], onDelete: Cascade)
+  deletedBy     String?
+  deletedAt     DateTime?
+  deleted       Boolean      @default(false)
+
+  @@unique([componentId, action])
+  @@schema("public")
+}

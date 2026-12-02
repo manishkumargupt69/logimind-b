@@ -1,0 +1,19 @@
+model TRN_Client_API_Config {
+  id              String                    @id @default(uuid())
+  assignmentId    String
+  assignment      TRN_Client_API_Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  configName      String                    @default("default")
+  baseUrlOverride String?
+  secretConfig    Json?
+  isActive        Boolean                   @default(true)
+  createdBy       String
+  createdById     String
+  createdByRole   String
+  createdAt       DateTime                  @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+
+  @@unique([assignmentId, configName])
+  @@index([assignmentId, isActive])
+  @@schema("public")
+}

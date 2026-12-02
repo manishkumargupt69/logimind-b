@@ -1,0 +1,31 @@
+model OPS_BR_Job_Resource_Assignment {
+  id                   String               @id @default(uuid())
+  bookingJobId         String
+  bookingJob           OPS_BR_Job           @relation(fields: [bookingJobId], references: [id], onDelete: Cascade)
+  bookingJobResourceId String?
+  bookingJobResource   OPS_BR_Job_Resource? @relation(fields: [bookingJobResourceId], references: [id], onDelete: SetNull)
+  roleId               String
+  employeeId           String
+  employee             MST_ADM_Employee     @relation(fields: [employeeId], references: [id])
+  assignedAt           DateTime             @default(now())
+  assignedById         String?
+  assignedBy           String?
+  assignedByRole       String?
+  isActive             Boolean              @default(true)
+  actualStartAt        DateTime?
+  inputStartAt         DateTime?
+  startRemark          String?
+  actualEndAt          DateTime?
+  inputEndAt           DateTime?
+  endRemark            String?
+  actualCompletedAt    DateTime?
+  inputCompletedAt     DateTime?
+  completeRemark       String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([bookingJobId, roleId])
+  @@index([bookingJobId, employeeId])
+  @@index([bookingJobResourceId])
+  @@schema("public")
+}

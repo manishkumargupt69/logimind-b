@@ -1,0 +1,52 @@
+model MST_OPS_Schedule {
+  id                String                      @id @default(uuid())
+  transportModeId   String
+  transportMode     MST_GBL_GeneralCode         @relation("TransportMode", fields: [transportModeId], references: [id])
+  scheduleNumber    String
+  scheduleTypeId    String
+  scheduleType      MST_GBL_GeneralCode         @relation("ScheduleType", fields: [scheduleTypeId], references: [id])
+  vehicleTypeId     String?
+  vehicleType       MST_FLT_Vehicle_Type?       @relation(fields: [vehicleTypeId], references: [id])
+  capacity          Float?
+  capacityAvailable Float?
+  bookedCapacity    Float?
+  bookedRate        Float?
+  uom               String?
+  carrierId         String
+  carrier           MST_OPS_Carrier              @relation(fields: [carrierId], references: [id])
+  vendorId          String?
+  vendor            MST_ACT_Vendor?              @relation("Agent", fields: [vendorId], references: [id])
+  monday            Boolean                     @default(false)
+  tuesday           Boolean                     @default(false)
+  wednesday         Boolean                     @default(false)
+  thursday          Boolean                     @default(false)
+  friday            Boolean                     @default(false)
+  saturday          Boolean                     @default(false)
+  sunday            Boolean                     @default(false)
+  fromShipPointId   String
+  fromShipPoint     MST_OPS_ShipPoint           @relation("FromShipPoint", fields: [fromShipPointId], references: [id])
+  scheduleFromDate  DateTime?
+  scheduleToDate    DateTime?
+  toShipPointId     String
+  toShipPoint       MST_OPS_ShipPoint           @relation("ToShipPoint", fields: [toShipPointId], references: [id])
+  transitTimeHours  Int
+  preferred         Boolean                     @default(false)
+  daysDifferance    Int?
+  remarks           String?
+  companyId         String
+  company           MST_ADM_Company             @relation(fields: [companyId], references: [id])
+  clientId          Int
+  createdBy         String
+  createdById       String
+  createdByRole     String
+  createdAt         DateTime                    @default(now())
+  updateBy          String?
+  updateAt          DateTime?
+  hubLoadings       HUB_INV_CN_Loading_Header[]
+  deletedBy         String?
+  deletedAt         DateTime?
+  deleted           Boolean                     @default(false)
+
+  @@unique([transportModeId, scheduleTypeId, vendorId, fromShipPointId, toShipPointId, companyId])
+  @@schema("public")
+}

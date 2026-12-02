@@ -1,0 +1,22 @@
+model INV_OnHand_Serial {
+  id                   String                   @id @default(uuid())
+  itemId               String
+  item                 MST_INV_Item             @relation(fields: [itemId], references: [id])
+  serialNo             String
+  locationId           String
+  location             MST_ADM_Branch           @relation(fields: [locationId], references: [id])
+  storeId              String?
+  store                MST_INV_Store?            @relation(fields: [storeId], references: [id])
+  inventoryStatusId    String
+  inventoryStatus      MST_GBL_Inventory_Status @relation("inventoryStatus", fields: [inventoryStatusId], references: [id])
+  stockStatusId        String
+  stockStatus          MST_GBL_Stock_Status     @relation("stockStatus", fields: [stockStatusId], references: [id])
+  onHandInventoryId    String
+  onHandInventory      INV_OnHand_Header        @relation(fields: [onHandInventoryId], references: [id], onDelete: Cascade)
+  createdAt            DateTime                 @default(now())
+  onHandInventoryLotId String?
+  onHandInventoryLot   INV_OnHand_Lot?          @relation(fields: [onHandInventoryLotId], references: [id])
+
+  @@unique([serialNo, itemId])
+  @@schema("public")
+}

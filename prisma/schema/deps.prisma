@@ -1,0 +1,143 @@
+model OM_DEPS_Header {
+  id                 String              @id @default(uuid())
+  depsCaseNumber     String
+  cnId               String
+  cn                 OM_CN_Header        @relation(fields: [cnId], references: [id])
+  bookingRequestId   String?
+  bookingRequest     OM_BR_Header?       @relation(fields: [bookingRequestId], references: [id])
+  depsCaseStatusId   String
+  depsCaseStatus     MST_GBL_GeneralCode @relation("DepsCaseStatus", fields: [depsCaseStatusId], references: [id])
+  bookingBranchId    String
+  bookingBranch      MST_ADM_Branch      @relation("DepsBookingBranch", fields: [bookingBranchId], references: [id])
+  deliveryBranchId   String
+  deliveryBranch     MST_ADM_Branch      @relation("DepsDeliveryBranch", fields: [deliveryBranchId], references: [id])
+  customerId         String?
+  customer           MST_CC_Customer?    @relation(fields: [customerId], references: [id])
+  consignorId        String?
+  consignor          MST_OPS_ShipPoint?  @relation("DepsConsignorRelation", fields: [consignorId], references: [id])
+  consignorName      String?
+  consigneeId        String?
+  consignee          MST_OPS_ShipPoint?  @relation("DepsConsigneeRelation", fields: [consigneeId], references: [id])
+  consigneeName      String?
+  totalClaimAmount   Float               @default(0)
+  totalSettledAmount Float               @default(0)
+  totalIncidents     Int                 @default(0)
+  remarks            String?
+  companyId          String
+  company            MST_ADM_Company     @relation(fields: [companyId], references: [id])
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime            @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+  incidents          OM_DEPS_Incident[]
+
+  @@unique([clientId, depsCaseNumber, companyId])
+  @@index([cnId])
+  @@index([depsCaseStatusId])
+  @@schema("public")
+}
+
+model OM_DEPS_Incident {
+  id                          String                                @id @default(uuid())
+  depsCaseId                  String
+  depsCase                    OM_DEPS_Header                        @relation(fields: [depsCaseId], references: [id], onDelete: Cascade)
+  depsIncidentNumber          String
+  depsIncidentStatusId        String
+  depsIncidentStatus          MST_GBL_GeneralCode                   @relation("DepsIncidentStatus", fields: [depsIncidentStatusId], references: [id])
+  incidentLocation            String // Pickup / Hub / Delivery / Intransit
+  incidentEvent               String // Loading / Unloading / Intransit / Hub Inventory / Storage
+  tripId                      String?
+  trip                        OPS_PE_TRIP_HEADER?                   @relation(fields: [tripId], references: [id])
+  vehicleId                   String?
+  vehicle                     MST_FLT_Vehicle?                      @relation(fields: [vehicleId], references: [id])
+  driverId                    String?
+  driver                      MST_FLT_Driver?                       @relation(fields: [driverId], references: [id])
+  incidentDateTime            DateTime
+  incidentReportingDateTime   DateTime                              @default(now())
+  reportDate                  DateTime                              @default(now())
+  incidentDescription         String?
+  damageType                  String?
+  damageSeverity              String?
+  damageRemark                String?
+  incidentReportedBy          String // Internal / Customer
+  customerRefNo               String?
+  incidentClaimAmount         Float                                 @default(0)
+  depsType                    DEPS_Type                             @default(Damage)
+  depsReasonId                String?
+  depsReason                  MST_GBL_GeneralCode?                  @relation("DepsReason", fields: [depsReasonId], references: [id])
+  incidentPkgQty              Int                                   @default(0)
+  packageNumbers              Json? // List of Barcode / QR / Package Numbers
+  cnInvoiceQty                Int?
+  cnInvoiceValue              Float?
+  sealStatus                  String?
+  insurance                   Boolean                               @default(false)
+  customerEvidence            Json? // Customer uploaded document URLs
+  photosVideos                Json? // Photos / Videos URLs
+  podAttachmentUrl            String?
+  customerSignatureUrl        String?
+  driverRemarks               String?
+  supervisorRemarks           String?
+  gpsLocation                 String?
+  investigatorId              String?
+  investigatorName            String?
+  investigationFindingId      String?
+  investigationFinding        MST_GBL_GeneralCode?                  @relation("DepsInvestigationFinding", fields: [investigationFindingId], references: [id])
+  investigationFindingRemarks String?
+  assessedClaimAmount         Float?
+  recoverySettledAmount       Float?
+  recoverySettlementModeId    String?
+  recoverySettlementMode      MST_GBL_GeneralCode?                  @relation("DepsSettlementMode", fields: [recoverySettlementModeId], references: [id])
+  companyId                   String
+  company                     MST_ADM_Company                       @relation(fields: [companyId], references: [id])
+  clientId                    Int
+  createdByRole               String
+  createdById                 String
+  createdBy                   String
+  createdAt                   DateTime                              @default(now())
+  updateBy                    String?
+  updateAt                    DateTime?
+  responsiblePersons          OM_DEPS_Incident_Responsible_Person[]
+
+  @@unique([clientId, depsIncidentNumber, companyId])
+  @@index([depsCaseId])
+  @@index([depsIncidentStatusId])
+  @@index([depsType])
+  @@schema("public")
+}
+
+model OM_DEPS_Incident_Responsible_Person {
+  id                 String           @id @default(uuid())
+  depsIncidentId     String
+  depsIncident       OM_DEPS_Incident @relation(fields: [depsIncidentId], references: [id], onDelete: Cascade)
+  roleId             String?
+  roleName           String?
+  userId             String?
+  userName           String?
+  recoveryPercentage Float            @default(0)
+  recoveryAmount     Float            @default(0)
+  remarks            String?
+  companyId          String
+  company            MST_ADM_Company  @relation(fields: [companyId], references: [id])
+  clientId           Int
+  createdByRole      String
+  createdById        String
+  createdBy          String
+  createdAt          DateTime         @default(now())
+  updateBy           String?
+  updateAt           DateTime?
+
+  @@index([depsIncidentId])
+  @@schema("public")
+}
+
+enum DEPS_Type {
+  Damage
+  Shortage
+  Excess
+  Pilferage
+
+  @@schema("public")
+}
