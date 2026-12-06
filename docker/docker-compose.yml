@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg16}
+    container_name: jivonex-postgres
+    restart: unless-stopped
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "max_connections=100"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jivonex_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-jivonex_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jivonex_user} -d ${POSTGRES_DB:-jivonex_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: jivonex-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/manishkumargupt69/jivonex-backend:latest
+    container_name: jivonex-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 5012
+      NODE_OPTIONS: "--max-old-space-size=1024"
+      RUN_HTTP_SERVER: "true"
+      RUN_SCHEDULER: ${RUN_SCHEDULER:-false}
+      WARM_DMMF_ON_STARTUP: "false"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-jivonex_user}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-jivonex_db}
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - backend_uploads:/app/uploads
+      - backend_files:/app/files
+      - backend_logs:/app/logs
+    expose:
+      - "5012"
+    mem_limit: 1536m
+
+  frontend:
+    image: ghcr.io/manishkumargupt69/jivonex-frontend:latest
+    container_name: jivonex-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    mem_limit: 256m
+
+volumes:
+  postgres_data:
+  redis_data:
+  backend_uploads:
+  backend_files:
+  backend_logs:
