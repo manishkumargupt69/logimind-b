@@ -7,7 +7,9 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package.json ./
-RUN npm install --no-package-lock --no-audit --no-fund
+RUN npm install --no-package-lock --no-audit --no-fund \
+    && npm install --no-save --no-package-lock --no-audit --no-fund \
+       helmet axios csv-parser firebase-admin form-data handlebars mkdirp@^1.0.4 uuid@^9.0.1
 
 COPY prisma ./prisma
 RUN npx prisma generate
