@@ -5,6 +5,7 @@ function buildAutoBookingData(gcBody, bookingNo, statusId) {
         submit: Boolean(gcBody.submit),
         riskCoverId: gcBody.riskCoverId,
         dropByConsignor: true,
+        pickupByConsignee: Boolean(gcBody.pickupByConsignee),
         brDateTime: gcBody.gcDate,
         customerId: gcBody.customerId,
         billingPartyId: gcBody.billingPartyId,

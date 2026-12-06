@@ -148,6 +148,17 @@ function validateVendorMasterBusinessPayload(data, cache) {
         errors.push(`TAN No "${payload.tanNo}" is not a valid TAN format`);
     }
 
+    if (!isBlank(payload.tdsPercentage)) {
+        const parsedTdsPercentage = Number(payload.tdsPercentage);
+        if (typeof payload.tdsPercentage === 'boolean' || !Number.isFinite(parsedTdsPercentage) || parsedTdsPercentage < 0 || parsedTdsPercentage > 100) {
+            errors.push(`TDS Percentage "${payload.tdsPercentage}" must be a valid number between 0 and 100`);
+        } else {
+            payload.tdsPercentage = parsedTdsPercentage;
+        }
+    } else if (Object.prototype.hasOwnProperty.call(payload, 'tdsPercentage')) {
+        payload.tdsPercentage = null;
+    }
+
     // vendorTypes / associatedBranches are relations to join tables
     // (MST_ACT_Vendor_Type, MST_ACT_Vendor_Associated_Branch), not scalar FK
     // columns on MST_ACT_Vendor. A flat `vendorTypeIds` array has no matching

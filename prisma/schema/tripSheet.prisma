@@ -29,6 +29,7 @@ model FLT_TripSheet_Header {
   trips               OPS_PE_TRIP_HEADER[]
   ormHeaders          FLT_ORM_Header[]
   vehicleStatusLogs   FLT_Vehicle_Status_Log[]
+  helpers             FLT_TripSheet_Helper[]
 
   @@unique([clientId, tripSheetNumber])
   @@schema("public")

@@ -28,6 +28,11 @@ function findBookingById(tx, id) {
                 },
             },
             brStatus: true,
+            gcs: {
+                select: {
+                    gcNumber: true,
+                },
+            },
             serviceNetwork: {
                 select: {
                     pickupAndDelivery: true,

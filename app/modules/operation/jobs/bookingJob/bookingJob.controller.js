@@ -310,9 +310,14 @@ async function markJobInProgress(tx, bookingJobId) {
 }
 
 async function markNextJobDue(tx, bookingJob) {
+    const scopeFilter = bookingJob.gcId
+        ? { gcId: bookingJob.gcId }
+        : (bookingJob.bookingRequestId ? { bookingRequestId: bookingJob.bookingRequestId, gcId: null } : null);
+    if (!scopeFilter) return;
+
     const nextJob = await tx.OPS_BR_Job.findFirst({
         where: {
-            bookingRequestId: bookingJob.bookingRequestId,
+            ...scopeFilter,
             sequence: { gt: bookingJob.sequence },
             status: { not: JOB_STATUS.COMPLETED },
         },
@@ -384,6 +389,7 @@ async function completeJobAndUnlockNext(tx, bookingJobId) {
         where: { id: bookingJobId },
         select: {
             id: true,
+            gcId: true,
             bookingRequestId: true,
             sequence: true,
             status: true,
@@ -1261,7 +1267,7 @@ const handleDeleteJob = async (req) => {
                     const nextJob = await tx.OPS_BR_Job.findFirst({
                         where: {
                             ...(bookingRequestId ? { bookingRequestId } : {}),
-                            ...(gcId !== null ? { gcId } : {}),
+                            ...(gcId !== null ? { gcId } : { gcId: null }),
                             sequence: { gt: deletedSequence },
                             status: { in: ['Not_Due', 'Pending'] },
                         },
@@ -1279,7 +1285,7 @@ const handleDeleteJob = async (req) => {
                 const remainingJobs = await tx.OPS_BR_Job.findMany({
                     where: {
                         ...(bookingRequestId ? { bookingRequestId } : {}),
-                        ...(gcId !== null ? { gcId } : {}),
+                        ...(gcId !== null ? { gcId } : { gcId: null }),
                         ...(req.user.role !== 'Super Admin'
                             ? { clientId: req.user.clientId, companyId: req.headers.company }
                             : {}),

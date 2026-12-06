@@ -239,7 +239,8 @@ async function generateGC(tx, booking) {
     const gcNumber = await commonUtility.generateCnNumber({
         gcNumber: booking.gcNumber,
         customerId: booking.customerId,
-        branchId: booking.bookingBranchId,
+        branchId: booking.servingBranchId || booking.bookingBranchId,
+        servingBranchId: booking.servingBranchId,
         clientId: booking.clientId,
         companyId: booking.companyId,
         docType: 'CN',
@@ -494,7 +495,8 @@ bookingService.addBooking = async (body, documentsMeta = [], files = []) => {
                 await commonUtility.autoGenerateShipmentLabelSerials({
                     shipmentDetails: body.shipmentDetails,
                     customerId: body.customerId,
-                    branchId: body.bookingBranchId,
+                    branchId: body.servingBranchId || body.bookingBranchId,
+                    servingBranchId: body.servingBranchId,
                     docNumber: body.bookingNo,
                     docType: 'Booking',
                     user: body.createdBy,
@@ -594,14 +596,23 @@ bookingService.updateBooking = async (body, id, documentsMeta = [], files = []) 
                 body.brStatusId = status.id;
 
                 const targetCustomerId = body.customerId || booking.customerId;
-                const targetBranchId = body.bookingBranchId || booking.bookingBranchId;
+                const targetServingBranchId = body.servingBranchId || booking.servingBranchId;
+                const targetBranchId = targetServingBranchId || body.bookingBranchId || booking.bookingBranchId;
+                const allowedUsedDocs = [
+                    ...(booking.gcNumber ? [{ docType: 'CN', docNumber: booking.gcNumber }] : []),
+                    ...(Array.isArray(booking.gcs)
+                        ? booking.gcs.filter((g) => g.gcNumber).map((g) => ({ docType: 'CN', docNumber: g.gcNumber }))
+                        : []),
+                ];
                 if (Array.isArray(body.shipmentDetails)) {
                     await commonUtility.autoGenerateShipmentLabelSerials({
                         shipmentDetails: body.shipmentDetails,
                         customerId: targetCustomerId,
                         branchId: targetBranchId,
+                        servingBranchId: targetServingBranchId,
                         docNumber: body.bookingNo || booking.bookingNo,
                         docType: 'Booking',
+                        allowedUsedDocs,
                         user: body.updateBy || body.createdBy,
                         userName: body.updateBy || body.createdBy,
                         clientId: body.clientId || booking.clientId,
@@ -631,7 +642,7 @@ bookingService.updateBooking = async (body, id, documentsMeta = [], files = []) 
 
             if (body.submit && !Array.isArray(body.shipmentDetails)) {
                 const targetCustomerId = body.customerId || booking.customerId;
-                const targetBranchId = body.bookingBranchId || booking.bookingBranchId;
+                const targetBranchId = body.servingBranchId || booking.servingBranchId || body.bookingBranchId || booking.bookingBranchId;
                 await commonUtility.ensureExistingGoodsLabelSerials({
                         headerId: id,
                         foreignKey: 'bookingRequestId',
@@ -641,6 +652,7 @@ bookingService.updateBooking = async (body, id, documentsMeta = [], files = []) 
                         userName: body.updateBy || body.createdBy,
                         customerId: targetCustomerId,
                         branchId: targetBranchId,
+                        servingBranchId: body.servingBranchId || booking.servingBranchId,
                         clientId: body.clientId || booking.clientId,
                         companyId: body.companyId || booking.companyId,
                         tx,
@@ -649,6 +661,13 @@ bookingService.updateBooking = async (body, id, documentsMeta = [], files = []) 
 
             if (shouldSyncJobMasterData) {
                 await copyJobMasterDataToBookingJobs(tx, updatedBooking.id);
+            }
+
+            if (updatedBooking.gcId && Object.prototype.hasOwnProperty.call(body, 'pickupByConsignee')) {
+                await tx.OM_CN_Header.update({
+                    where: { id: updatedBooking.gcId },
+                    data: { pickupByConsignee: Boolean(updatedBooking.pickupByConsignee) },
+                });
             }
 
             if (updatedBooking.dropByConsignor === true && !updatedBooking.gcId && body.submit) {
@@ -685,162 +704,193 @@ bookingService.updateBooking = async (body, id, documentsMeta = [], files = []) 
 };
 
 bookingService.confirmBooking = async (body, id) => {
+    let targetIds = [];
+    if (Array.isArray(body?.ids) && body.ids.length > 0) {
+        targetIds = [...new Set(body.ids.map(item => String(item).trim()).filter(Boolean))];
+    } else if (id) {
+        targetIds = [String(id).trim()];
+    } else if (body?.id) {
+        targetIds = [String(body.id).trim()];
+    }
+
+    if (!targetIds.length) {
+        throw AppError.badRequest("No valid booking ID(s) provided");
+    }
+
+    const isBatch = Array.isArray(body?.ids);
+
     return prisma.$transaction(async (tx) => {
-        const booking = await bookingRepository.findBookingById(tx, id);
-
-        if (!booking) {
-            throw AppError.notFound("Booking not found");
-        }
-
         const status = await bookingRepository.findStatus(tx, "BookingStatus", "Confirmed");
         if (!status) {
             throw AppError.notFound("Booking status 'Confirmed' not found");
         }
 
-        await statusHandlerService.validateNextStatusTransition({
-            documentType: "BR",
-            currentStatus: booking.brStatusId,
-            nextStatus: status.id,
-            clientId: booking.clientId,
-            companyId: booking.companyId,
-            tx,
-        });
+        const updatedBookings = [];
 
-        const updatedBooking = await bookingRepository.updateBooking(tx, id, { brStatusId: status.id });
+        for (const targetId of targetIds) {
+            const booking = await bookingRepository.findBookingById(tx, targetId);
 
-        await commonUtility.orderTracking({
-            bookingId: updatedBooking.id,
-            bookingNo: updatedBooking.bookingNo,
-            status: "Confirmed",
-            source: updatedBooking.servingBranchId,
-            destination: updatedBooking.deliveryBranchId,
-            currentLocation: updatedBooking.bookingBranchId || updatedBooking.servingBranchId,
-            createdBy: body.confirmBy || updatedBooking.createdBy,
-            createdById: body.confirmById || updatedBooking.createdById,
-            createdByRole: body.confirmByRole || updatedBooking.createdByRole,
-            clientId: updatedBooking.clientId,
-            companyId: updatedBooking.companyId,
-            tx,
-        });
-
-        // Generate or confirm GC at confirm time
-        const fullBookingForGc = await bookingRepository.findBookingById(tx, updatedBooking.id);
-        let linkedGcId = booking.gcId;
-
-        if (!linkedGcId) {
-            if (booking.dropByConsignor === true) {
-                const shipmentDetails = fullBookingForGc?.shipmentDetails || [];
-                if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) {
-                    throw AppError.unprocessable(
-                        "Goods Handling Unit (GHU / Shipment Details) are required. CN cannot be confirmed without GHU details."
-                    );
-                }
-
-                if (!fullBookingForGc?.billingPartyId) {
-                    throw AppError.unprocessable(
-                        "Billing Party is required. CN cannot be confirmed without Billing Party."
-                    );
-                }
-
-                // dropByConsignor: create GC and immediately confirm it (unless it has a temporary pre-printed number)
-                const gc = await generateGC(tx, { ...fullBookingForGc, submit: true });
-                linkedGcId = gc.id;
-            } else {
-                // Normal booking: create GC in Submitted state
-                const gc = await generateGC(tx, { ...fullBookingForGc, submit: true });
-                linkedGcId = gc.id;
+            if (!booking) {
+                throw AppError.notFound(targetIds.length > 1 ? `Booking not found: ${targetId}` : "Booking not found");
             }
-        }
 
-        if (booking.dropByConsignor === true && linkedGcId) {
-            const isTempNumber = /^TEMP/i.test(String(fullBookingForGc?.gcNumber || booking.gcNumber || '').trim());
-            const confirmedCnStatus = !isTempNumber ? await bookingRepository.findStatus(tx, "CNStatus", "Confirmed") : null;
-            if (confirmedCnStatus) {
-                await tx.OM_CN_Header.update({
-                    where: { id: linkedGcId },
-                    data: { gcStatusId: confirmedCnStatus.id },
-                });
-                await commonUtility.CNTracking({
-                    cnNumber: fullBookingForGc?.gcNumber || booking.gcNumber,
-                    status: "Confirmed",
-                    fromBranchId: updatedBooking.servingBranchId,
-                    toBranchId: updatedBooking.deliveryBranchId,
-                    createdBy: body.confirmBy || updatedBooking.createdBy,
-                    createdById: body.confirmById || updatedBooking.createdById,
-                    createdByRole: body.confirmByRole || updatedBooking.createdByRole,
-                    gcId: linkedGcId,
-                    bookingId: updatedBooking.id,
-                    clientId: updatedBooking.clientId,
-                    companyId: updatedBooking.companyId,
-                    syncPackageTracking: true,
-                    tx,
-                });
+            await statusHandlerService.validateNextStatusTransition({
+                documentType: "BR",
+                currentStatus: booking.brStatusId,
+                nextStatus: status.id,
+                clientId: booking.clientId,
+                companyId: booking.companyId,
+                tx,
+            });
 
-                // Fetch full GC for hub inventory
-                const linkedGc = await tx.OM_CN_Header.findUnique({
-                    where: { id: linkedGcId },
-                    select: {
-                        id: true,
-                        gcStatusId: true,
-                        gcNumber: true,
-                        servingBranchId: true,
-                        servingBranch: { select: { branchName: true } },
-                        deliveryBranchId: true,
-                        deliveryBranch: { select: { branchName: true } },
-                        clientId: true,
-                        companyId: true,
-                        serviceNetworkId: true,
-                        createdBy: true,
-                        createdById: true,
-                        createdByRole: true,
-                        customerId: true,
-                        customerName: true,
-                        customerCode: true,
-                        consignorId: true,
-                        consignorName: true,
-                        consignorMobile: true,
-                        consignorEmail: true,
-                        consignorAddress: true,
-                        consigneeId: true,
-                        consigneeName: true,
-                        consigneeMobile: true,
-                        consigneeEmail: true,
-                        consigneeAddress: true,
-                        totalPackages: true,
-                        totalWeight: true,
-                        totalVolume: true,
-                        shipmentDetails: {
-                            select: {
-                                id: true,
-                                ghuSrNo: true,
-                                ghuCode: true,
-                                ghuDescription: true,
-                                totalWeight: true,
-                                weight: true,
-                                totalVolume: true,
+            const updatedBooking = await bookingRepository.updateBooking(tx, targetId, {
+                brStatusId: status.id,
+                confirmById: body.confirmById || booking.confirmById || null,
+                confirmBy: body.confirmBy || booking.confirmBy || null,
+                confirmAt: body.confirmAt || new Date(),
+                updateBy: body.confirmBy || booking.updateBy || booking.createdBy || null,
+                updateAt: new Date(),
+            });
+
+            await commonUtility.orderTracking({
+                bookingId: updatedBooking.id,
+                bookingNo: updatedBooking.bookingNo,
+                status: "Confirmed",
+                source: updatedBooking.servingBranchId,
+                destination: updatedBooking.deliveryBranchId,
+                currentLocation: updatedBooking.bookingBranchId || updatedBooking.servingBranchId,
+                createdBy: body.confirmBy || updatedBooking.createdBy,
+                createdById: body.confirmById || updatedBooking.createdById,
+                createdByRole: body.confirmByRole || updatedBooking.createdByRole,
+                clientId: updatedBooking.clientId,
+                companyId: updatedBooking.companyId,
+                tx,
+            });
+
+            // Generate or confirm GC at confirm time
+            const fullBookingForGc = await bookingRepository.findBookingById(tx, updatedBooking.id);
+            let linkedGcId = booking.gcId;
+
+            if (!linkedGcId) {
+                if (booking.dropByConsignor === true) {
+                    const shipmentDetails = fullBookingForGc?.shipmentDetails || [];
+                    if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) {
+                        throw AppError.unprocessable(
+                            `Goods Handling Unit (GHU / Shipment Details) are required. CN cannot be confirmed without GHU details.`
+                        );
+                    }
+
+                    if (!fullBookingForGc?.billingPartyId) {
+                        throw AppError.unprocessable(
+                            `Billing Party is required. CN cannot be confirmed without Billing Party.`
+                        );
+                    }
+
+                    // dropByConsignor: create GC and immediately confirm it (unless it has a temporary pre-printed number)
+                    const gc = await generateGC(tx, { ...fullBookingForGc, submit: true });
+                    linkedGcId = gc.id;
+                } else {
+                    // Normal booking: create GC in Submitted state
+                    const gc = await generateGC(tx, { ...fullBookingForGc, submit: true });
+                    linkedGcId = gc.id;
+                }
+            }
+
+            if (booking.dropByConsignor === true && linkedGcId) {
+                const isTempNumber = /^TEMP/i.test(String(fullBookingForGc?.gcNumber || booking.gcNumber || '').trim());
+                const confirmedCnStatus = !isTempNumber ? await bookingRepository.findStatus(tx, "CNStatus", "Confirmed") : null;
+                if (confirmedCnStatus) {
+                    await tx.OM_CN_Header.update({
+                        where: { id: linkedGcId },
+                        data: { gcStatusId: confirmedCnStatus.id },
+                    });
+                    await commonUtility.CNTracking({
+                        cnNumber: fullBookingForGc?.gcNumber || booking.gcNumber,
+                        status: "Confirmed",
+                        fromBranchId: updatedBooking.servingBranchId,
+                        toBranchId: updatedBooking.deliveryBranchId,
+                        createdBy: body.confirmBy || updatedBooking.createdBy,
+                        createdById: body.confirmById || updatedBooking.createdById,
+                        createdByRole: body.confirmByRole || updatedBooking.createdByRole,
+                        gcId: linkedGcId,
+                        bookingId: updatedBooking.id,
+                        clientId: updatedBooking.clientId,
+                        companyId: updatedBooking.companyId,
+                        syncPackageTracking: true,
+                        tx,
+                    });
+
+                    // Fetch full GC for hub inventory
+                    const linkedGc = await tx.OM_CN_Header.findUnique({
+                        where: { id: linkedGcId },
+                        select: {
+                            id: true,
+                            gcStatusId: true,
+                            gcNumber: true,
+                            servingBranchId: true,
+                            servingBranch: { select: { branchName: true } },
+                            deliveryBranchId: true,
+                            deliveryBranch: { select: { branchName: true } },
+                            clientId: true,
+                            companyId: true,
+                            serviceNetworkId: true,
+                            createdBy: true,
+                            createdById: true,
+                            createdByRole: true,
+                            customerId: true,
+                            customerName: true,
+                            customerCode: true,
+                            consignorId: true,
+                            consignorName: true,
+                            consignorMobile: true,
+                            consignorEmail: true,
+                            consignorAddress: true,
+                            consigneeId: true,
+                            consigneeName: true,
+                            consigneeMobile: true,
+                            consigneeEmail: true,
+                            consigneeAddress: true,
+                            totalPackages: true,
+                            totalWeight: true,
+                            totalVolume: true,
+                            shipmentDetails: {
+                                select: {
+                                    id: true,
+                                    ghuSrNo: true,
+                                    ghuCode: true,
+                                    ghuDescription: true,
+                                    totalWeight: true,
+                                    weight: true,
+                                    totalVolume: true,
+                                },
                             },
                         },
-                    },
-                });
-
-                if (linkedGc) {
-                    const existingInv = await tx.HUB_INV_CN_Header.findFirst({
-                        where: { gcId: linkedGcId },
                     });
-                    if (!existingInv) {
-                        const cnInvData = buildCnInvData(
-                            { ...linkedGc, booking: { bookingBranchId: updatedBooking.bookingBranchId } },
-                            { isDropByConsignor: true }
-                        );
-                        await tx.HUB_INV_CN_Header.create({ data: cnInvData });
+
+                    if (linkedGc) {
+                        const existingInv = await tx.HUB_INV_CN_Header.findFirst({
+                            where: { gcId: linkedGcId },
+                        });
+                        if (!existingInv) {
+                            const cnInvData = buildCnInvData(
+                                { ...linkedGc, booking: { bookingBranchId: updatedBooking.bookingBranchId } },
+                                { isDropByConsignor: true }
+                            );
+                            await tx.HUB_INV_CN_Header.create({ data: cnInvData });
+                        }
                     }
                 }
             }
+
+            const refreshedBooking = await tx.OM_BR_Header.findUnique({ where: { id: targetId } });
+            updatedBookings.push(refreshedBooking || updatedBooking);
         }
 
         return {
-            message: "Booking confirmed successfully",
-            data: updatedBooking,
+            message: isBatch
+                ? (updatedBookings.length > 1 ? "Bookings confirmed successfully" : "Booking confirmed successfully")
+                : "Booking confirmed successfully",
+            data: isBatch ? updatedBookings : updatedBookings[0],
         };
     }, BOOKING_TX_OPTIONS);
 };

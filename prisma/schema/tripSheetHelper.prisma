@@ -1,0 +1,11 @@
+model FLT_TripSheet_Helper {
+  id          String               @id @default(uuid())
+  tripSheetId String
+  tripSheet   FLT_TripSheet_Header @relation(fields: [tripSheetId], references: [id], onDelete: Cascade)
+  driverId    String
+  driver      MST_FLT_Driver       @relation("TripSheetHelperDriver", fields: [driverId], references: [id])
+  driverName  String?
+
+  @@unique([tripSheetId, driverId])
+  @@schema("public")
+}

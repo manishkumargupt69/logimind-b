@@ -526,9 +526,10 @@ router.put('/approve/:id', requestHandler(async (req) => {
             else if (approval.gatePassId) mandatoryCondition = { gatePassId: approval.gatePassId };
             else if (approval.orderTyreId) mandatoryCondition = { orderTyreId: approval.orderTyreId };
             else if (approval.materialRequestId) mandatoryCondition = { materialRequestId: approval.materialRequestId };
+            else if (approval.tripDealId) mandatoryCondition = { tripDealId: approval.tripDealId };
             else
                 throw AppError.badRequest(
-                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder/ GatePass / OrderTyre/ MaterialRequest)'
+                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder/ GatePass / OrderTyre/ MaterialRequest / TripDeal)'
                 );
 
             // 3️⃣ Validate previous level
@@ -749,9 +750,10 @@ router.put('/reject/:id', requestHandler(async (req) => {
             else if (approval.gatePassId) mandatoryCondition = { gatePassId: approval.gatePassId };
             else if (approval.orderTyreId) mandatoryCondition = { orderTyreId: approval.orderTyreId };
             else if (approval.materialRequestId) mandatoryCondition = { materialRequestId: approval.materialRequestId };
+            else if (approval.tripDealId) mandatoryCondition = { tripDealId: approval.tripDealId };
             else
                 throw AppError.badRequest(
-                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder / GatePass / MaterialRequest   )'
+                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder / GatePass / MaterialRequest / TripDeal)'
                 );
 
             const remarks = req.body?.remarks ?? null;
@@ -979,6 +981,11 @@ async function updateDocumentStatusCommon(approval, status, txPrisma = prisma, o
             docId = approval.materialRequestId;
             statusCodeType = 'MaterialRequestStatus';
             documentTypeCode = 'MaterialRequest';
+        } else if (approval.tripDealId) {
+            docTable = 'FLT_Trip_Deal_Header';
+            docId = approval.tripDealId;
+            statusCodeType = 'TripDealStatus';
+            documentTypeCode = 'TripDeal';
         }
 
         if (!docTable || !docId) return;
@@ -990,6 +997,7 @@ async function updateDocumentStatusCommon(approval, status, txPrisma = prisma, o
                 statusId: true,
                 clientId: true,
                 companyId: true,
+                ...(approval.tripDealId ? { approvedAmount: true, paidAmount: true, finalDealAmount: true } : {}),
             }
         });
 
@@ -1053,8 +1061,17 @@ async function updateDocumentStatusCommon(approval, status, txPrisma = prisma, o
                 ? Number(approval.approvedAmount)
                 : undefined);
 
-        if (status !== 'Rejected' && (approval.prId || approval.poId || approval.gsrnId || approval.ormId || approval.tripExpenseId) && effectiveApprovedAmount !== undefined) {
+        if (status !== 'Rejected' && (approval.prId || approval.poId || approval.gsrnId || approval.ormId || approval.tripExpenseId || approval.tripDealId) && effectiveApprovedAmount !== undefined) {
             updateData.approvedAmount = effectiveApprovedAmount;
+            if (approval.tripDealId) {
+                updateData.balanceAmount = Math.max(0, effectiveApprovedAmount - Number(currentDocument.paidAmount || 0));
+            }
+        } else if (approval.tripDealId && status === 'Approved') {
+            const resolvedApprovedAmount = Number(currentDocument.approvedAmount || 0) > 0
+                ? Number(currentDocument.approvedAmount)
+                : Number(currentDocument.finalDealAmount || 0);
+            updateData.approvedAmount = resolvedApprovedAmount;
+            updateData.balanceAmount = Math.max(0, resolvedApprovedAmount - Number(currentDocument.paidAmount || 0));
         }
 
         if (approval.tripExpenseId) {

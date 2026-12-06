@@ -71,6 +71,30 @@ function updateIstnDetail(tx, id, data) {
     });
 }
 
+function findGhuById(txOrPrisma, id, include) {
+    const includeClause = include?.include ? include.include : include;
+    return txOrPrisma.MST_OPS_GHU.findFirst({
+        where: { id, deleted: false },
+        ...(includeClause ? { include: includeClause } : {}),
+    });
+}
+
+function createShipmentDetail(tx, data) {
+    const { remarks, ...goodsData } = data || {};
+    return tx.OM_BR_Goods.create({ data: goodsData });
+}
+
+function createGoodsSerial(tx, data) {
+    return tx.OM_CN_Goods_Serial.create({ data });
+}
+
+function updateGcHeader(tx, id, data) {
+    return tx.OM_CN_Header.update({
+        where: { id },
+        data,
+    });
+}
+
 module.exports = {
     findCompany,
     findCustomerByCompanyName,
@@ -83,4 +107,8 @@ module.exports = {
     deleteIstnDispatchSerials,
     deleteIstnReceiveSerials,
     updateIstnDetail,
+    findGhuById,
+    createShipmentDetail,
+    createGoodsSerial,
+    updateGcHeader,
 };

@@ -86,6 +86,7 @@ model OPS_PE_TRIP_HEADER {
   depsIncidents            OM_DEPS_Incident[]
   vehicleEvents            OPS_FLT_Vehicle_Event[]
   attachments              MST_GBL_Document[]
+  tripDeals                FLT_Trip_Deal_Header[]
 
   @@index([advanceBudgetMatrixId])
   @@schema("public")

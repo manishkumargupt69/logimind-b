@@ -1,0 +1,135 @@
+model FLT_Trip_Deal_Header {
+  id              String                    @id @default(uuid())
+  dealNumber      String
+  voucherDate     DateTime
+  dueDate         DateTime?
+  tripId          String
+  trip            OPS_PE_TRIP_HEADER        @relation(fields: [tripId], references: [id])
+  freight         Float                     @default(0)
+  totalCharges    Float                     @default(0)
+  totalDeduction  Float                     @default(0)
+  totalDealAmount Float                     @default(0)
+  tdsPercentage   Float                     @default(0)
+  tdsAmount       Float                     @default(0)
+  finalDealAmount Float                     @default(0)
+  approvedAmount  Float?                    @default(0)
+  paidAmount      Float                     @default(0)
+  balanceAmount   Float                     @default(0)
+  remarks         String?
+  bankAccountId   String?
+  bankAccount     MST_ACT_Vendor_Bank?      @relation(fields: [bankAccountId], references: [id])
+  beneficiaryName String?
+  bankAccountNo   String?
+  bankName        String?
+  ifscCode        String?
+  statusId        String
+  status          MST_GBL_GeneralCode       @relation("TripDealStatus", fields: [statusId], references: [id])
+  submit          Boolean                   @default(false)
+  charges         FLT_Trip_Deal_Charge[]
+  deductions      FLT_Trip_Deal_Deduction[]
+  payments        FLT_Trip_Deal_Payment[]
+  approvals       MA_WF_Approval[]
+  clientId        Int
+  companyId       String
+  company         MST_ADM_Company           @relation(fields: [companyId], references: [id])
+  branchId        String
+  branch          MST_ADM_Branch            @relation(fields: [branchId], references: [id])
+  createdBy       String
+  createdById     String
+  createdByRole   String
+  createdAt       DateTime                  @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+  deleted         Boolean                   @default(false)
+  deletedAt       DateTime?
+  deletedBy       String?
+
+  @@unique([clientId, companyId, dealNumber])
+  @@index([clientId, companyId, branchId])
+  @@index([tripId])
+  @@index([statusId])
+  @@schema("public")
+}
+
+model FLT_Trip_Deal_Charge {
+  id         String               @id @default(uuid())
+  tripDealId String
+  tripDeal   FLT_Trip_Deal_Header @relation(fields: [tripDealId], references: [id], onDelete: Cascade)
+  itemId     String
+  item       MST_INV_Item         @relation(fields: [itemId], references: [id])
+  itemName   String
+  amount     Float                @default(0)
+  remark     String?
+  createdAt  DateTime             @default(now())
+  updateAt   DateTime?
+
+  @@index([tripDealId])
+  @@index([itemId])
+  @@schema("public")
+}
+
+model FLT_Trip_Deal_Deduction {
+  id            String               @id @default(uuid())
+  tripDealId    String
+  tripDeal      FLT_Trip_Deal_Header @relation(fields: [tripDealId], references: [id], onDelete: Cascade)
+  slaMasterId   String
+  slaMaster     MST_CFG_SLA_Master   @relation(fields: [slaMasterId], references: [id])
+  slaMasterName String
+  amount        Float                @default(0)
+  remark        String?
+  createdAt     DateTime             @default(now())
+  updateAt      DateTime?
+
+  @@index([tripDealId])
+  @@index([slaMasterId])
+  @@schema("public")
+}
+
+model FLT_Trip_Deal_Payment {
+  id              String                         @id @default(uuid())
+  dealId          String
+  deal            FLT_Trip_Deal_Header           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealNumber      String
+  paymentDate     DateTime
+  totalPaidAmount Float                          @default(0)
+  remark          String?
+  payments        FLT_Trip_Deal_Payment_Detail[]
+  clientId        Int
+  companyId       String
+  company         MST_ADM_Company                @relation(fields: [companyId], references: [id])
+  branchId        String
+  branch          MST_ADM_Branch                 @relation(fields: [branchId], references: [id])
+  createdBy       String
+  createdById     String
+  createdByRole   String
+  createdAt       DateTime                       @default(now())
+  updateBy        String?
+  updateAt        DateTime?
+  deleted         Boolean                        @default(false)
+  deletedAt       DateTime?
+  deletedBy       String?
+
+  @@index([dealId])
+  @@index([clientId, companyId, branchId])
+  @@schema("public")
+}
+
+model FLT_Trip_Deal_Payment_Detail {
+  id                   String                @id @default(uuid())
+  tripDealPaymentId    String
+  tripDealPayment      FLT_Trip_Deal_Payment @relation(fields: [tripDealPaymentId], references: [id], onDelete: Cascade)
+  bankAccountId        String?
+  bankAccount          MST_ACT_Vendor_Bank?  @relation(fields: [bankAccountId], references: [id])
+  paymentDate          DateTime
+  amount               Float                 @default(0)
+  paymentMode          String
+  referenceNumber      String?
+  remark               String?
+  createdAt            DateTime              @default(now())
+  updateAt             DateTime?
+
+  @@index([tripDealPaymentId])
+  @@index([bankAccountId])
+  @@schema("public")
+}
+

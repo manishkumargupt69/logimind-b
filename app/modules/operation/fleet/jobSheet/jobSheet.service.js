@@ -8,21 +8,11 @@ const { prepareDocumentRows } = require("../../../../shared/files/fileAttachment
 const jobSheetRepository = require("./jobSheet.repository");
 const { assignMechanicsFromPayload } = require("./jobSheetMechanic.helper");
 const statusHandlerService = require("../../../masterData/configuration/statusHandler/statusHandler.service");
-const {
-    recordInventoryIssue,
-} = require("../../inventory/onHandInventoryDayWiseHelper");
-const {
-    batchInsertSafe,
-    createInventoryTransaction,
-    fetchRequiredStockStatuses,
-    updateOnHandAggregate,
-} = require("../../inventory/inventoryCommonHelper");
-const {
-    getEffectiveParameterValue,
-} = require("../../../masterData/configuration/processLevel/processLevel.service");
+const {batchInsertSafe} = require("../../inventory/inventoryCommonHelper");
+const {getEffectiveParameterValue} = require("../../../masterData/configuration/processLevel/processLevel.service");
 const mrService = require("../../procurement/materialRequest/materialRequest.service");
 const logger = require("../../../../shared/logging/winstonLogger")("[JobSheetService]");
-const { syncJobOrderInventory } = require("../../../../shared/integrations/fleetInventory");
+const { syncInsertJobOrderData } = require("../../../../shared/integrations/fleetInventory");
 
 const jobSheetService = {};
 
@@ -2766,6 +2756,7 @@ jobSheetService.closeJobSheet = async (jobSheetId, body) => {
             };
         });
 
+        /* Commented out old AddRemoveJobOrderInventory sync on JobSheet close (replaced by InsertJobOrderData)
         // Trigger 3rd-party Fleet Inventory Sync for consumed materials
         try {
             const consumedMaterials = await prisma.FLT_Material_Against_Jobsheet.findMany({
@@ -2832,6 +2823,17 @@ jobSheetService.closeJobSheet = async (jobSheetId, body) => {
         } catch (syncErr) {
             logger.error(`[Fleet Sync Close JobSheet] Failed to initiate sync: ${syncErr.message}`);
         }
+        */
+
+        // Trigger APML InsertJobOrderData sync on JobSheet close
+        syncInsertJobOrderData({
+            jobSheetId,
+            updateById: body.updateById,
+            updateBy,
+            contextType: "FLEET_JOBSHEET_CLOSE",
+        }).catch((syncErr) => {
+            logger.error(`[Fleet InsertJobOrder Close JobSheet] Error: ${syncErr.message}`);
+        });
 
         return result;
     } catch (err) {

@@ -124,6 +124,12 @@ const {
  *           nullable: true
  *         fsnCategoryId:
  *           type: string
+ *         abcCategoryId:
+ *           type: string
+ *           nullable: true
+ *         fsn_abc:
+ *           type: string
+ *           nullable: true
  *       example:
  *         itemCode: "BPK001"
  *         itemName: "Brake Pad"

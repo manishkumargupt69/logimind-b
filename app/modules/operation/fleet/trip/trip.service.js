@@ -1366,7 +1366,7 @@ const handleSkippedLoadAndUnloadOnDepart = async (tx, {
                 where: {
                     OR: [
                         ...(skippedGcIds.length ? [{ gcId: { in: skippedGcIds } }] : []),
-                        ...(skippedBookingIds.length ? [{ bookingRequestId: { in: skippedBookingIds } }] : []),
+                        ...(skippedBookingIds.length ? [{ gcId: null, bookingRequestId: { in: skippedBookingIds } }] : []),
                     ],
                     status: { not: "Completed" },
                 },
@@ -1376,7 +1376,7 @@ const handleSkippedLoadAndUnloadOnDepart = async (tx, {
             const targetSkippedJobIds = new Set();
             const processedKeys = new Set();
             for (const sj of skippedJobs) {
-                const key = sj.bookingRequestId || sj.gcId || sj.id;
+                const key = sj.gcId || sj.bookingRequestId || sj.id;
                 if (!processedKeys.has(key)) {
                     processedKeys.add(key);
                     targetSkippedJobIds.add(sj.id);
@@ -1454,7 +1454,7 @@ const handleSkippedLoadAndUnloadOnDepart = async (tx, {
                     where: {
                         OR: [
                             ...(failedGcIds.length ? [{ gcId: { in: failedGcIds } }] : []),
-                            ...(failedBookingIds.length ? [{ bookingRequestId: { in: failedBookingIds } }] : []),
+                            ...(failedBookingIds.length ? [{ gcId: null, bookingRequestId: { in: failedBookingIds } }] : []),
                         ],
                         status: { not: "Completed" },
                     },
@@ -1464,7 +1464,7 @@ const handleSkippedLoadAndUnloadOnDepart = async (tx, {
                 const targetFailedJobIds = new Set();
                 const processedKeys = new Set();
                 for (const fj of failedJobs) {
-                    const key = fj.bookingRequestId || fj.gcId || fj.id;
+                    const key = fj.gcId || fj.bookingRequestId || fj.id;
                     if (!processedKeys.has(key)) {
                         processedKeys.add(key);
                         targetFailedJobIds.add(fj.id);
@@ -1499,7 +1499,7 @@ const handleSkippedLoadAndUnloadOnDepart = async (tx, {
     }
 };
 
-const extractRouteOperationItems = (eventType, data) => {
+const extractRouteOperationItems = (eventType, data, rootBayId = null) => {
     if (eventType === "LOAD" || eventType === "UNLOAD") {
         if (!Array.isArray(data) || data.length === 0) {
             throw AppError.badRequest("data must be a non-empty array for LOAD/UNLOAD events");
@@ -1524,6 +1524,10 @@ const extractRouteOperationItems = (eventType, data) => {
                 ? item[qtyField]
                 : (item.qty !== undefined && item.qty !== null && item.qty !== "" ? item.qty : null);
 
+            const itemBayId = (item.bayId !== undefined && item.bayId !== null && String(item.bayId).trim() !== "")
+                ? String(item.bayId).trim()
+                : (rootBayId !== undefined && rootBayId !== null && String(rootBayId).trim() !== "" ? String(rootBayId).trim() : null);
+
             return {
                 cnNumber,
                 eventDateTime: parseDate(rawDate, `data[${index}].${dateField}`),
@@ -1532,6 +1536,7 @@ const extractRouteOperationItems = (eventType, data) => {
                 podDocuments: eventType === "UNLOAD" ? item.podDocuments : null,
                 remarks: item.remarks || null,
                 ghus: Array.isArray(item.ghus) ? item.ghus : null,
+                bayId: itemBayId,
             };
         });
     }
@@ -1543,6 +1548,10 @@ const extractRouteOperationItems = (eventType, data) => {
     const rawDate = data.eventDateTime || data.loadDateTime || data.unloadDateTime;
     const resolvedDate = rawDate ? parseDate(rawDate, "data.eventDateTime") : new Date();
 
+    const itemBayId = (data.bayId !== undefined && data.bayId !== null && String(data.bayId).trim() !== "")
+        ? String(data.bayId).trim()
+        : (rootBayId !== undefined && rootBayId !== null && String(rootBayId).trim() !== "" ? String(rootBayId).trim() : null);
+
     return [{
         cnNumber: null,
         eventDateTime: resolvedDate,
@@ -1550,7 +1559,8 @@ const extractRouteOperationItems = (eventType, data) => {
         podStatus: null,
         podDocuments: null,
         remarks: data.remarks || data.reason || null,
-        ghus: null,
+        ghus: Array.isArray(data.ghus) ? data.ghus : null,
+        bayId: itemBayId,
     }];
 };
 
@@ -1849,8 +1859,12 @@ const resolveRoute = async (tx, { routeId, routeName, clientId, companyId }) => 
 };
 
 const resolveJobs = async (tx, { jobIds, jobNames, clientId, companyId }) => {
-    const normalizedJobIds = normalizeArray(jobIds);
-    const normalizedJobNames = normalizeArray(jobNames);
+    const normalizedJobIds = compactUnique(
+        normalizeArray(jobIds).map((id) => String(id).trim()).filter(Boolean)
+    );
+    const normalizedJobNames = compactUnique(
+        normalizeArray(jobNames).map((name) => String(name).trim()).filter(Boolean)
+    );
 
     if (!normalizedJobIds.length && !normalizedJobNames.length) return [];
 
@@ -1889,7 +1903,9 @@ const resolveJobs = async (tx, { jobIds, jobNames, clientId, companyId }) => {
     });
 
     if (normalizedJobIds.length && jobs.length !== normalizedJobIds.length) {
-        throw AppError.notFound("One or more booking jobs not found");
+        const foundIdSet = new Set(jobs.map((job) => job.id));
+        const notFoundJobIds = normalizedJobIds.filter((id) => !foundIdSet.has(id));
+        throw AppError.notFound(`One or more booking jobs not found: ${notFoundJobIds.join(", ")}`);
     }
 
     if (normalizedJobNames.length) {
@@ -3782,6 +3798,520 @@ function parseCnList(input) {
     return [];
 }
 
+const normalizeInventoryMatchToken = (val) => (val === undefined || val === null ? "" : String(val).trim().toLowerCase());
+
+async function findActiveHubCnInvAtBranch(tx, {
+    cnNumber,
+    branchId,
+    clientId,
+    gcId = null,
+    bayId = null,
+    includeInTransitTripNumber = null,
+    allowFallbackNonTransferred = false,
+}) {
+    if (!cnNumber) return null;
+
+    let resolvedGcId = gcId;
+    if (!resolvedGcId) {
+        const cn = await tx.OM_CN_Header.findFirst({
+            where: { gcNumber: cnNumber, ...(clientId ? { clientId } : {}) },
+            select: { id: true },
+        });
+        resolvedGcId = cn?.id || null;
+    }
+
+    const identityOr = [
+        ...(resolvedGcId ? [{ gcId: resolvedGcId }] : []),
+        { docNumber: cnNumber },
+    ];
+    const include = {
+        gc: {
+            select: {
+                id: true,
+                bookingId: true,
+                clientId: true,
+                companyId: true,
+            },
+        },
+        transactions: true,
+    };
+
+    if (branchId) {
+        const receivedAtBranch = await tx.HUB_INV_CN_Header.findFirst({
+            where: {
+                branchId,
+                status: "received",
+                ...(clientId ? { clientId } : {}),
+                OR: identityOr,
+            },
+            orderBy: { createdAt: "desc" },
+            include,
+        });
+        if (receivedAtBranch) return receivedAtBranch;
+    }
+
+    if (bayId) {
+        const receivedInBay = await tx.HUB_INV_CN_Header.findFirst({
+            where: {
+                status: "received",
+                ...(clientId ? { clientId } : {}),
+                OR: identityOr,
+                transactions: { some: { bayNumberId: bayId } },
+            },
+            orderBy: { createdAt: "desc" },
+            include,
+        });
+        if (receivedInBay) return receivedInBay;
+    }
+
+    if (includeInTransitTripNumber && branchId) {
+        const inTransitForTrip = await tx.HUB_INV_CN_Header.findFirst({
+            where: {
+                branchId,
+                status: "in-transit",
+                receiveByDocNumber: includeInTransitTripNumber,
+                ...(clientId ? { clientId } : {}),
+                OR: identityOr,
+            },
+            orderBy: { createdAt: "desc" },
+            include,
+        });
+        if (inTransitForTrip) return inTransitForTrip;
+    }
+
+    if (allowFallbackNonTransferred && branchId) {
+        return tx.HUB_INV_CN_Header.findFirst({
+            where: {
+                branchId,
+                status: { not: "transferred" },
+                ...(clientId ? { clientId } : {}),
+                OR: identityOr,
+            },
+            orderBy: { createdAt: "desc" },
+            include,
+        });
+    }
+
+    return null;
+}
+
+const getGoodsRowSlotCount = (sd) => {
+    const labelCount = Array.isArray(sd?.labelSerials) ? sd.labelSerials.length : 0;
+    const serialCount = Array.isArray(sd?.serials) ? sd.serials.length : 0;
+    const declaredQty = Number(sd?.quantity ?? sd?.totalPackages ?? 0) || 0;
+    return Math.max(declaredQty, labelCount, serialCount, 1);
+};
+
+function buildPartialLoadGoodsLookup(loadedGoods = [], shortGoods = []) {
+    const loadedSlotTokens = new Set();
+    const shortSlotTokens = new Set();
+    const ghuSummaryByToken = new Map();
+
+    const registerGoods = (rows, isLoaded) => {
+        for (const sd of rows) {
+            const qty = getGoodsRowSlotCount(sd);
+            const ghuTokens = compactUnique(
+                [sd.ghuSrNo, sd.ghuCode, sd.ghuid, sd.id].map(normalizeInventoryMatchToken)
+            );
+            const slotTokens = compactUnique([
+                ...(sd.labelSerials || []).flatMap((s) => [s?.serialNo, s?.id]),
+                ...(sd.serials || []).flatMap((s) => [s?.serialNo, s?.id]),
+            ].map(normalizeInventoryMatchToken));
+
+            for (const st of slotTokens) {
+                if (isLoaded) loadedSlotTokens.add(st);
+                else shortSlotTokens.add(st);
+            }
+
+            if (!ghuTokens.length) continue;
+
+            // Share one Mutable summary object across all aliases of the same GHU
+            let summary = null;
+            for (const gt of ghuTokens) {
+                if (ghuSummaryByToken.has(gt)) {
+                    summary = ghuSummaryByToken.get(gt);
+                    break;
+                }
+            }
+            if (!summary) {
+                summary = {
+                    loadedQty: 0,
+                    shortQty: 0,
+                    loadedSlotTokens: new Set(),
+                    shortSlotTokens: new Set(),
+                };
+            }
+            if (isLoaded) {
+                summary.loadedQty += qty;
+                slotTokens.forEach((st) => summary.loadedSlotTokens.add(st));
+            } else {
+                summary.shortQty += qty;
+                slotTokens.forEach((st) => summary.shortSlotTokens.add(st));
+            }
+            for (const gt of ghuTokens) {
+                ghuSummaryByToken.set(gt, summary);
+            }
+        }
+    };
+
+    registerGoods(loadedGoods, true);
+    registerGoods(shortGoods, false);
+
+    return { loadedSlotTokens, shortSlotTokens, ghuSummaryByToken };
+}
+
+function buildExplicitGhuTokenSet(ghus) {
+    const tokens = new Set();
+    if (!Array.isArray(ghus)) return tokens;
+
+    for (const g of ghus) {
+        if (!g) continue;
+        if (typeof g === "string" || typeof g === "number") {
+            const tok = normalizeInventoryMatchToken(g);
+            if (tok) tokens.add(tok);
+            continue;
+        }
+        if (typeof g === "object") {
+            for (const c of [g.labelSerialNo, g.serialNo, g.packageNumber, g.ghuNumber, g.ghu, g.ghuSerialNo, g.ghuCode, g.ghuId, g.ghuid, g.id]) {
+                const tok = normalizeInventoryMatchToken(c);
+                if (tok) tokens.add(tok);
+            }
+        }
+    }
+    return tokens;
+}
+
+async function applyPartialLoadHubInventorySplit(tx, {
+    cnInv,
+    suffixResult,
+    itemConfig,
+    activeTrip,
+    createdBy,
+    createdById,
+    createdByRole,
+}) {
+    const { parentGc, suffixGc, loadedCount, remainingPackages } = suffixResult;
+    const [loadedGoods, shortGoods] = await Promise.all([
+        tx.OM_BR_Goods.findMany({
+            where: { gcId: parentGc.id },
+            include: { labelSerials: true, serials: true },
+        }),
+        tx.OM_BR_Goods.findMany({
+            where: { gcId: suffixGc.id },
+            include: { labelSerials: true, serials: true },
+        }),
+    ]);
+
+    const totalPkgs = (loadedCount || 0) + (remainingPackages || 0);
+    const ratio = totalPkgs > 0 ? loadedCount / totalPkgs : 1;
+    const origWeight = Number(cnInv.totalWeight ?? 0);
+    const origVolume = Number(cnInv.totalVolume ?? 0);
+    const invLoadedWeight = Math.round(origWeight * ratio * 1000) / 1000;
+    const invSuffixWeight = Math.round((origWeight - invLoadedWeight) * 1000) / 1000;
+    const invLoadedVolume = Math.round(origVolume * ratio * 1000) / 1000;
+    const invSuffixVolume = Math.round((origVolume - invLoadedVolume) * 1000) / 1000;
+
+    const suffixCnInv = await tx.HUB_INV_CN_Header.create({
+        data: {
+            docType: cnInv.docType || "GC",
+            gcId: suffixGc.id,
+            docNumber: suffixGc.gcNumber,
+            branchId: cnInv.branchId,
+            scan: false,
+            status: "received",
+            receiptDate: cnInv.receiptDate || new Date(),
+            nextLocationId: cnInv.nextLocationId,
+            damage: Boolean(cnInv.damage),
+            damageRemarks: cnInv.damageRemarks || null,
+            receiveByDocType: cnInv.receiveByDocType || null,
+            receiveByDocNumber: cnInv.receiveByDocNumber || null,
+            clientId: cnInv.clientId,
+            companyId: cnInv.companyId,
+            sourceBranchId: cnInv.sourceBranchId,
+            sourceBranchName: cnInv.sourceBranchName,
+            destinationBranchId: cnInv.destinationBranchId,
+            destinationBranchName: cnInv.destinationBranchName,
+            customerId: cnInv.customerId,
+            customerName: cnInv.customerName,
+            customerCode: cnInv.customerCode,
+            consignorId: cnInv.consignorId,
+            consignorName: cnInv.consignorName,
+            consignorMobile: cnInv.consignorMobile,
+            consignorEmail: cnInv.consignorEmail,
+            consignorAddress: cnInv.consignorAddress,
+            consigneeId: cnInv.consigneeId,
+            consigneeName: cnInv.consigneeName,
+            consigneeMobile: cnInv.consigneeMobile,
+            consigneeEmail: cnInv.consigneeEmail,
+            consigneeAddress: cnInv.consigneeAddress,
+            totalPackages: remainingPackages,
+            totalWeight: invSuffixWeight,
+            totalVolume: invSuffixVolume,
+            createdBy: createdBy || cnInv.createdBy || "System",
+            createdById: createdById || cnInv.createdById || "System",
+            createdByRole: createdByRole || cnInv.createdByRole || "System",
+        },
+    });
+
+    await tx.HUB_INV_CN_Header.update({
+        where: { id: cnInv.id },
+        data: {
+            status: "in-transit",
+            scan: true,
+            receiveByDocType: "TRIP",
+            receiveByDocNumber: activeTrip.tripNumber || null,
+            totalPackages: loadedCount,
+            totalWeight: invLoadedWeight,
+            totalVolume: invLoadedVolume,
+        },
+    });
+
+    const { loadedSlotTokens, shortSlotTokens, ghuSummaryByToken } = buildPartialLoadGoodsLookup(loadedGoods, shortGoods);
+    const explicitLoadedTokens = buildExplicitGhuTokenSet(itemConfig?.ghus);
+    const detailRows = Array.isArray(cnInv.transactions) ? cnInv.transactions : [];
+    const detailPkgTokenSet = new Set(detailRows.map((d) => normalizeInventoryMatchToken(d.packageNumber)).filter(Boolean));
+    const removedBayIds = [];
+
+    for (const detail of detailRows) {
+        const pkgToken = normalizeInventoryMatchToken(detail.packageNumber);
+        const isLoadedSlot = loadedSlotTokens.has(pkgToken) && !shortSlotTokens.has(pkgToken);
+        const isShortSlot = shortSlotTokens.has(pkgToken) && !loadedSlotTokens.has(pkgToken);
+
+        if (isLoadedSlot) {
+            if (detail.bayNumberId) removedBayIds.push(detail.bayNumberId);
+            await tx.HUB_INV_CN_Detail.update({
+                where: { id: detail.id },
+                data: { activityType: "loading", scan: true, bayNumberId: null },
+            });
+            continue;
+        }
+
+        if (isShortSlot) {
+            await tx.HUB_INV_CN_Detail.update({
+                where: { id: detail.id },
+                data: { hubCNInvId: suffixCnInv.id },
+            });
+            continue;
+        }
+
+        const ghuSummary = ghuSummaryByToken.get(pkgToken);
+        if (ghuSummary) {
+            // Subtract slots already represented as separate HUB_INV_CN_Detail rows (e.g. Shortage bay splits)
+            const sepLoadedCount = [...ghuSummary.loadedSlotTokens].filter((st) => st !== pkgToken && detailPkgTokenSet.has(st)).length;
+            const sepShortCount = [...ghuSummary.shortSlotTokens].filter((st) => st !== pkgToken && detailPkgTokenSet.has(st)).length;
+            const effLoadedQty = Math.max(0, ghuSummary.loadedQty - sepLoadedCount);
+            const effShortQty = Math.max(0, ghuSummary.shortQty - sepShortCount);
+
+            if (effLoadedQty > 0 && effShortQty === 0) {
+                if (detail.bayNumberId) removedBayIds.push(detail.bayNumberId);
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: detail.id },
+                    data: { activityType: "loading", scan: true, bayNumberId: null },
+                });
+            } else if (effLoadedQty === 0 && effShortQty > 0) {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: detail.id },
+                    data: { hubCNInvId: suffixCnInv.id },
+                });
+            } else if (effLoadedQty > 0 && effShortQty > 0) {
+                const ghuTotal = effLoadedQty + effShortQty;
+                const ghuKeepRatio = effLoadedQty / ghuTotal;
+                const origDWeight = Number(detail.weight || 0);
+                const origDVolume = Number(detail.volume || 0);
+                const loadedDWeight = Math.round(origDWeight * ghuKeepRatio * 1000) / 1000;
+                const loadedDVolume = Math.round(origDVolume * ghuKeepRatio * 1000) / 1000;
+
+                const origBayNumberId = detail.bayNumberId || null;
+                if (origBayNumberId) removedBayIds.push(origBayNumberId);
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: detail.id },
+                    data: {
+                        weight: loadedDWeight,
+                        volume: loadedDVolume,
+                        activityType: "loading",
+                        scan: true,
+                        bayNumberId: null,
+                    },
+                });
+                await tx.HUB_INV_CN_Detail.create({
+                    data: {
+                        hubCNInvId: suffixCnInv.id,
+                        packageNumber: detail.packageNumber,
+                        weight: Math.round((origDWeight - loadedDWeight) * 1000) / 1000,
+                        volume: Math.round((origDVolume - loadedDVolume) * 1000) / 1000,
+                        scan: Boolean(detail.scan),
+                        activityType: detail.activityType || "receipt",
+                        remarks: detail.remarks || null,
+                        damage: Boolean(detail.damage),
+                        damageRemarks: detail.damageRemarks || null,
+                        bayNumberId: origBayNumberId,
+                    },
+                });
+            } else {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: detail.id },
+                    data: { hubCNInvId: suffixCnInv.id },
+                });
+            }
+            continue;
+        }
+
+        if (explicitLoadedTokens.has(pkgToken)) {
+            if (detail.bayNumberId) removedBayIds.push(detail.bayNumberId);
+            await tx.HUB_INV_CN_Detail.update({
+                where: { id: detail.id },
+                data: { activityType: "loading", scan: true, bayNumberId: null },
+            });
+        } else {
+            await tx.HUB_INV_CN_Detail.update({
+                where: { id: detail.id },
+                data: { hubCNInvId: suffixCnInv.id },
+            });
+        }
+    }
+
+    cnInv.transactions = await tx.HUB_INV_CN_Detail.findMany({
+        where: { hubCNInvId: cnInv.id },
+    });
+
+    return {
+        suffixCnInv,
+        removedBayIds: compactUnique(removedBayIds),
+        loadedCount,
+        remainingPackages,
+    };
+}
+
+async function handleLoadHubInventory(tx, {
+    segment,
+    trip,
+    cnNumbers = [],
+    operationItems = [],
+    bayId = null,
+    suffixResultsByCn = new Map(),
+    clientId,
+    companyId,
+    createdBy,
+    createdById,
+    createdByRole,
+}) {
+    const itemsByCn = new Map();
+    for (const item of (Array.isArray(operationItems) ? operationItems : [])) {
+        if (item?.cnNumber && !itemsByCn.has(String(item.cnNumber).trim())) {
+            itemsByCn.set(String(item.cnNumber).trim(), item);
+        }
+    }
+    const targetCnNumbers = compactUnique([
+        ...(Array.isArray(cnNumbers) ? cnNumbers : []),
+        ...Array.from(itemsByCn.keys()),
+    ]);
+    if (!targetCnNumbers.length) return;
+
+    const activeTrip = trip || segment?.trip || {};
+    const branchIds = await findTrackingBranchIdsForSegment(tx, segment, activeTrip, { clientId, companyId });
+    const currentBranchId = branchIds?.loadFromBranchId || segment.branchId || activeTrip.branchId;
+    if (!currentBranchId) return;
+
+    for (const cnNumber of targetCnNumbers) {
+        const itemConfig = itemsByCn.get(cnNumber) || null;
+        const effectiveBayId = (itemConfig?.bayId && String(itemConfig.bayId).trim())
+            || (bayId && String(bayId).trim())
+            || null;
+        const suffixResult = suffixResultsByCn.get(cnNumber) || null;
+
+        const cnInv = await findActiveHubCnInvAtBranch(tx, {
+            cnNumber,
+            branchId: currentBranchId,
+            clientId,
+            gcId: suffixResult?.parentGc?.id || null,
+            bayId: effectiveBayId,
+            includeInTransitTripNumber: activeTrip.tripNumber || null,
+        });
+
+        if (!cnInv) continue;
+
+        const hasBayDetails = (cnInv.transactions || []).some((t) => Boolean(t.bayNumberId));
+        if (cnInv.status !== "received" && (!hasBayDetails || suffixResult?.isPartial)) {
+            continue;
+        }
+
+        const statusBefore = cnInv.status || "received";
+        let removedBayIds = [];
+        let processedPackages = cnInv.totalPackages || 0;
+        let expectedPackages = cnInv.totalPackages || 0;
+
+        if (suffixResult?.isPartial && suffixResult.suffixGc) {
+            const splitInfo = await applyPartialLoadHubInventorySplit(tx, {
+                cnInv,
+                suffixResult,
+                itemConfig,
+                activeTrip,
+                createdBy,
+                createdById,
+                createdByRole,
+            });
+            removedBayIds = splitInfo.removedBayIds;
+            processedPackages = splitInfo.loadedCount;
+            expectedPackages = (splitInfo.loadedCount || 0) + (splitInfo.remainingPackages || 0);
+        } else {
+            removedBayIds = compactUnique((cnInv.transactions || []).map((t) => t.bayNumberId).filter(Boolean));
+            await tx.HUB_INV_CN_Header.update({
+                where: { id: cnInv.id },
+                data: {
+                    status: "in-transit",
+                    scan: true,
+                    receiveByDocType: "TRIP",
+                    receiveByDocNumber: activeTrip.tripNumber || null,
+                },
+            });
+
+            await tx.HUB_INV_CN_Detail.updateMany({
+                where: { hubCNInvId: cnInv.id },
+                data: {
+                    activityType: "loading",
+                    scan: true,
+                    bayNumberId: null,
+                },
+            });
+        }
+
+        let bayRemark = "";
+        if (removedBayIds.length > 0) {
+            const bays = await tx.MST_HUB_BayMaster_Header.findMany({
+                where: { id: { in: removedBayIds } },
+                select: { id: true, bayNumber: true },
+            });
+            const bayLabels = bays.map((b) => b.bayNumber || b.id);
+            if (bayLabels.length > 0) {
+                bayRemark = ` (removed from Bay ${bayLabels.join(", ")})`;
+            }
+        }
+
+        const loadRemark = suffixResult?.isPartial && suffixResult.suffixGc
+            ? `Partial Load (${suffixResult.loadedCount}/${expectedPackages}) on Trip ${activeTrip.tripNumber || ""}${bayRemark}; remaining in ${suffixResult.suffixGc.gcNumber}`.trim()
+            : `Loaded on Trip ${activeTrip.tripNumber || ""}${bayRemark}`.trim();
+
+        await recordHubInventoryMovement(tx, {
+            cnInv,
+            movementType: "loading",
+            action: "trip-load",
+            scanType: cnInv.docType,
+            sourceLocationId: cnInv.branchId || currentBranchId,
+            targetLocationId: branchIds?.loadToBranchId || cnInv.nextLocationId || null,
+            statusBefore,
+            statusAfter: "in-transit",
+            tripId: activeTrip.id || null,
+            expectedPackages,
+            processedPackages,
+            remarks: loadRemark,
+            eventDate: new Date(),
+            createdBy: createdBy || "System",
+            createdById: createdById || "System",
+            createdByRole: createdByRole || "System",
+        });
+    }
+}
+
 async function handleDepartHubInventory(tx, { segment, trip, cnNumbers, clientId, companyId, createdBy, createdById, createdByRole }) {
     if (!Array.isArray(cnNumbers) || cnNumbers.length === 0) return;
 
@@ -3792,43 +4322,13 @@ async function handleDepartHubInventory(tx, { segment, trip, cnNumbers, clientId
     if (!currentBranchId) return;
 
     for (const cnNumber of cnNumbers) {
-        let cnInv = await tx.HUB_INV_CN_Header.findFirst({
-            where: {
-                docNumber: cnNumber,
-                branchId: currentBranchId,
-                ...(clientId ? { clientId } : {}),
-            },
-            include: {
-                gc: {
-                    select: {
-                        id: true,
-                        bookingId: true,
-                        clientId: true,
-                        companyId: true,
-                    },
-                },
-                transactions: true,
-            },
+        const cnInv = await findActiveHubCnInvAtBranch(tx, {
+            cnNumber,
+            branchId: currentBranchId,
+            clientId,
+            includeInTransitTripNumber: activeTrip.tripNumber || null,
+            allowFallbackNonTransferred: true,
         });
-
-        if (!cnInv) {
-            const cn = await tx.OM_CN_Header.findFirst({
-                where: { gcNumber: cnNumber, ...(clientId ? { clientId } : {}) },
-                select: { id: true }
-            });
-            if (cn) {
-                cnInv = await tx.HUB_INV_CN_Header.findFirst({
-                    where: {
-                        gcId: cn.id,
-                        branchId: currentBranchId,
-                    },
-                    include: {
-                        gc: { select: { id: true, bookingId: true, clientId: true, companyId: true } },
-                        transactions: true,
-                    },
-                });
-            }
-        }
 
         if (!cnInv) continue;
 
@@ -3848,6 +4348,7 @@ async function handleDepartHubInventory(tx, { segment, trip, cnNumbers, clientId
             where: { hubCNInvId: cnInv.id },
             data: {
                 activityType: "loading",
+                bayNumberId: null,
             },
         });
 
@@ -3872,7 +4373,355 @@ async function handleDepartHubInventory(tx, { segment, trip, cnNumbers, clientId
     }
 }
 
-async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId, companyId, createdBy, createdById, createdByRole }) {
+const findBayByTypeAtBranch = async (tx, { branchId, clientId, bayTypes = [] }) => {
+    if (!branchId || !bayTypes.length) return null;
+    for (const typeName of bayTypes) {
+        const found = await tx.MST_HUB_BayMaster_Header.findFirst({
+            where: {
+                branchId,
+                deleted: false,
+                status: { not: "Inactive" },
+                ...(clientId ? { clientId } : {}),
+                type: {
+                    codeValue: { equals: typeName, mode: "insensitive" },
+                },
+            },
+            orderBy: { createdAt: "asc" },
+            select: {
+                id: true,
+                bayNumber: true,
+                branchId: true,
+                type: { select: { codeValue: true } },
+            },
+        });
+        if (found) return found;
+    }
+    return null;
+};
+
+const normalizeGhuToken = (val) => (val === undefined || val === null ? "" : String(val).trim().toLowerCase());
+
+function resolveUnloadPackageBreakdown(cn, itemConfig, specifiedGhus = []) {
+    const shipmentDetails = Array.isArray(cn?.shipmentDetails) ? cn.shipmentDetails : [];
+    const providedTokens = specifiedGhus.map((g) => String(g).trim()).filter(Boolean);
+    const providedTokenSet = new Set(providedTokens.map((g) => normalizeGhuToken(g)));
+
+    const slots = [];
+    const expectedTokenSet = new Set();
+
+    for (const sd of shipmentDetails) {
+        const pkgKey = String(sd.ghuSrNo || sd.ghuCode || sd.id).trim();
+        const labelSerials = Array.isArray(sd.labelSerials) ? sd.labelSerials : [];
+        const serials = Array.isArray(sd.serials) ? sd.serials : [];
+        const declaredQty = Number(sd.totalPackages ?? sd.quantity ?? 0) || 0;
+        const slotCount = Math.max(declaredQty, labelSerials.length, serials.length, 1);
+
+        const rowTotalWeight = Number(sd.totalWeight ?? sd.weight ?? 0);
+        const rowTotalVolume = Number(sd.totalVolume ?? 0);
+        const unitWeight = Math.round((rowTotalWeight / slotCount) * 1000) / 1000;
+        const unitVolume = Math.round((rowTotalVolume / slotCount) * 1000) / 1000;
+
+        if (pkgKey) expectedTokenSet.add(normalizeGhuToken(pkgKey));
+        if (sd.ghuCode) expectedTokenSet.add(normalizeGhuToken(sd.ghuCode));
+        if (sd.id) expectedTokenSet.add(normalizeGhuToken(sd.id));
+
+        const rowTokens = [sd.ghuSrNo, sd.ghuCode, sd.id].map(normalizeGhuToken).filter(Boolean);
+        const rowMatched = providedTokenSet.size > 0 && rowTokens.some((t) => providedTokenSet.has(t));
+
+        for (let i = 0; i < slotCount; i += 1) {
+            const ls = labelSerials[i]?.serialNo ? String(labelSerials[i].serialNo).trim() : null;
+            const sr = serials[i]?.serialNo ? String(serials[i].serialNo).trim() : null;
+            if (ls) expectedTokenSet.add(normalizeGhuToken(ls));
+            if (sr) expectedTokenSet.add(normalizeGhuToken(sr));
+
+            const slotTokens = [ls, sr].map(normalizeGhuToken).filter(Boolean);
+            const slotMatched = providedTokenSet.size > 0 && slotTokens.some((t) => providedTokenSet.has(t));
+
+            slots.push({
+                detail: sd,
+                pkgKey,
+                labelSerial: ls,
+                serialNo: sr,
+                unitWeight,
+                unitVolume,
+                slotMatched,
+                rowMatched,
+                isUnloaded: false,
+            });
+        }
+    }
+
+    const expectedCount = Number(cn?.totalPackages || 0) > 0
+        ? Number(cn.totalPackages)
+        : slots.length;
+
+    const rawQty = itemConfig?.qty !== null && itemConfig?.qty !== undefined && itemConfig?.qty !== ""
+        ? Number(itemConfig.qty)
+        : null;
+
+    const actualCount = providedTokens.length > 0
+        ? providedTokens.length
+        : (rawQty !== null && !Number.isNaN(rawQty) ? rawQty : expectedCount);
+
+    const isShortage = expectedCount > 0 && actualCount < expectedCount;
+    const isExcess = actualCount > expectedCount;
+    const missingQty = isShortage ? (expectedCount - actualCount) : 0;
+    const excessQty = isExcess ? (actualCount - expectedCount) : 0;
+
+    // Partition expected slots into unloaded vs short
+    const targetUnloadedFromExpected = isShortage ? actualCount : slots.length;
+    let marked = 0;
+
+    for (const slot of slots) {
+        if (marked >= targetUnloadedFromExpected) break;
+        if (slot.slotMatched) {
+            slot.isUnloaded = true;
+            marked += 1;
+        }
+    }
+    for (const slot of slots) {
+        if (marked >= targetUnloadedFromExpected) break;
+        if (!slot.isUnloaded && slot.rowMatched) {
+            slot.isUnloaded = true;
+            marked += 1;
+        }
+    }
+    for (const slot of slots) {
+        if (marked >= targetUnloadedFromExpected) break;
+        if (!slot.isUnloaded) {
+            slot.isUnloaded = true;
+            marked += 1;
+        }
+    }
+
+    const excessPackageNumbers = [];
+    if (isExcess) {
+        for (const token of providedTokens) {
+            if (!expectedTokenSet.has(normalizeGhuToken(token))) {
+                excessPackageNumbers.push(token);
+            }
+        }
+        let idx = 1;
+        while (excessPackageNumbers.length < excessQty) {
+            excessPackageNumbers.push(`${cn.gcNumber}-EXCESS-${idx}`);
+            idx += 1;
+        }
+    }
+
+    return {
+        expectedCount,
+        actualCount,
+        isShortage,
+        isExcess,
+        missingQty,
+        excessQty,
+        slots,
+        excessPackageNumbers,
+    };
+}
+
+async function applyUnloadBayAllocation(tx, {
+    cn,
+    cnInv,
+    targetBranchId,
+    clientId,
+    effectiveBayId,
+    itemConfig,
+    specifiedGhus,
+    activeTrip,
+}) {
+    const breakdown = resolveUnloadPackageBreakdown(cn, itemConfig, specifiedGhus);
+    const {
+        expectedCount,
+        actualCount,
+        isShortage,
+        isExcess,
+        missingQty,
+        excessQty,
+        slots,
+        excessPackageNumbers,
+    } = breakdown;
+
+    const [shortageBay, excessBay] = await Promise.all([
+        isShortage
+            ? findBayByTypeAtBranch(tx, { branchId: targetBranchId, clientId, bayTypes: ["Shortage", "Short"] })
+            : Promise.resolve(null),
+        isExcess
+            ? findBayByTypeAtBranch(tx, { branchId: targetBranchId, clientId, bayTypes: ["Excess"] })
+            : Promise.resolve(null),
+    ]);
+
+    const existingDetails = Array.isArray(cnInv.transactions) ? cnInv.transactions : [];
+    const detailByPkgKey = new Map();
+    for (const d of existingDetails) {
+        const key = String(d.packageNumber || "").trim();
+        if (key && !detailByPkgKey.has(key)) {
+            detailByPkgKey.set(key, d);
+        }
+    }
+
+    // Group slots by pkgKey (matching HUB_INV_CN_Detail.packageNumber)
+    const slotsByPkgKey = new Map();
+    for (const slot of slots) {
+        if (!slotsByPkgKey.has(slot.pkgKey)) {
+            slotsByPkgKey.set(slot.pkgKey, []);
+        }
+        slotsByPkgKey.get(slot.pkgKey).push(slot);
+    }
+
+    for (const [pkgKey, pkgSlots] of slotsByPkgKey.entries()) {
+        const unloadedPkgSlots = pkgSlots.filter((s) => s.isUnloaded);
+        const shortPkgSlots = pkgSlots.filter((s) => !s.isUnloaded);
+        const existingRow = detailByPkgKey.get(pkgKey);
+
+        if (shortPkgSlots.length === 0) {
+            if (existingRow) {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: existingRow.id },
+                    data: {
+                        activityType: "receipt",
+                        ...(effectiveBayId ? { bayNumberId: effectiveBayId } : {}),
+                    },
+                });
+            }
+            continue;
+        }
+
+        if (unloadedPkgSlots.length === 0) {
+            // Entire GHU/package row is short -> assign directly to Shortage bay
+            const shortRemark = shortageBay
+                ? `Shortage (${shortageBay.bayNumber || shortageBay.id}) on Unload from Trip ${activeTrip.tripNumber || ""}`.trim()
+                : `Shortage on Unload from Trip ${activeTrip.tripNumber || ""}`.trim();
+
+            if (existingRow) {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: existingRow.id },
+                    data: {
+                        activityType: "shortage",
+                        scan: false,
+                        bayNumberId: shortageBay?.id || null,
+                        remarks: shortRemark,
+                    },
+                });
+            } else {
+                const sd = shortPkgSlots[0]?.detail;
+                await tx.HUB_INV_CN_Detail.create({
+                    data: {
+                        hubCNInvId: cnInv.id,
+                        packageNumber: pkgKey,
+                        weight: Number(sd?.totalWeight ?? sd?.weight ?? 0),
+                        volume: Number(sd?.totalVolume ?? 0),
+                        scan: false,
+                        activityType: "shortage",
+                        remarks: shortRemark,
+                        bayNumberId: shortageBay?.id || null,
+                    },
+                }).catch(() => null);
+            }
+            continue;
+        }
+
+        // Split multi-package GHU row: unloaded portion stays in unloading bay, short portion moves to Shortage bay
+        const unloadedWeight = Math.round(unloadedPkgSlots.reduce((sum, s) => sum + s.unitWeight, 0) * 1000) / 1000;
+        const unloadedVolume = Math.round(unloadedPkgSlots.reduce((sum, s) => sum + s.unitVolume, 0) * 1000) / 1000;
+
+        if (existingRow) {
+            await tx.HUB_INV_CN_Detail.update({
+                where: { id: existingRow.id },
+                data: {
+                    activityType: "receipt",
+                    weight: unloadedWeight,
+                    volume: unloadedVolume,
+                    ...(effectiveBayId ? { bayNumberId: effectiveBayId } : {}),
+                },
+            });
+        }
+
+        for (let idx = 0; idx < shortPkgSlots.length; idx += 1) {
+            const shortSlot = shortPkgSlots[idx];
+            const shortPkgNo = shortSlot.labelSerial || shortSlot.serialNo || `${pkgKey}-SHORT-${idx + 1}`;
+            const shortRemark = shortageBay
+                ? `Shortage (${shortageBay.bayNumber || shortageBay.id}) on Unload from Trip ${activeTrip.tripNumber || ""}`.trim()
+                : `Shortage on Unload from Trip ${activeTrip.tripNumber || ""}`.trim();
+
+            const existingShortRow = detailByPkgKey.get(shortPkgNo);
+            if (existingShortRow) {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: existingShortRow.id },
+                    data: {
+                        activityType: "shortage",
+                        scan: false,
+                        bayNumberId: shortageBay?.id || null,
+                        remarks: shortRemark,
+                    },
+                });
+            } else {
+                await tx.HUB_INV_CN_Detail.create({
+                    data: {
+                        hubCNInvId: cnInv.id,
+                        packageNumber: shortPkgNo,
+                        weight: shortSlot.unitWeight,
+                        volume: shortSlot.unitVolume,
+                        scan: false,
+                        activityType: "shortage",
+                        remarks: shortRemark,
+                        bayNumberId: shortageBay?.id || null,
+                    },
+                }).catch(() => null);
+            }
+        }
+    }
+
+    // Create / assign Excess bay records for excess unloaded packages
+    if (isExcess && excessPackageNumbers.length > 0) {
+        const targetExcessBayId = excessBay?.id || effectiveBayId || null;
+        const excessRemark = excessBay
+            ? `Excess (${excessBay.bayNumber || excessBay.id}) on Unload from Trip ${activeTrip.tripNumber || ""}`.trim()
+            : `Excess on Unload from Trip ${activeTrip.tripNumber || ""}`.trim();
+
+        for (const excessPkgNo of excessPackageNumbers) {
+            const existingExcessRow = detailByPkgKey.get(excessPkgNo);
+            if (existingExcessRow && existingExcessRow.bayNumberId === targetExcessBayId && existingExcessRow.activityType === "excess") {
+                continue;
+            }
+            if (existingExcessRow && !slotsByPkgKey.has(excessPkgNo)) {
+                await tx.HUB_INV_CN_Detail.update({
+                    where: { id: existingExcessRow.id },
+                    data: {
+                        activityType: "excess",
+                        scan: true,
+                        bayNumberId: targetExcessBayId,
+                        remarks: excessRemark,
+                    },
+                });
+            } else {
+                await tx.HUB_INV_CN_Detail.create({
+                    data: {
+                        hubCNInvId: cnInv.id,
+                        packageNumber: excessPkgNo,
+                        weight: 0,
+                        volume: 0,
+                        scan: true,
+                        activityType: "excess",
+                        remarks: excessRemark,
+                        bayNumberId: targetExcessBayId,
+                    },
+                }).catch(() => null);
+            }
+        }
+    }
+
+    return {
+        expectedCount,
+        actualCount,
+        missingQty,
+        excessQty,
+        shortageBay,
+        excessBay,
+    };
+}
+
+async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, operationItems = [], bayId = null, clientId, companyId, createdBy, createdById, createdByRole }) {
     if (!Array.isArray(cnNumbers) || cnNumbers.length === 0) return;
 
     const activeTrip = trip || segment?.trip || {};
@@ -3881,14 +4730,55 @@ async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId
 
     if (!targetBranchId) return;
 
+    const itemsByCn = new Map();
+    if (Array.isArray(operationItems)) {
+        for (const item of operationItems) {
+            if (item?.cnNumber) {
+                itemsByCn.set(String(item.cnNumber).trim(), item);
+            }
+        }
+    }
+
     for (const cnNumber of cnNumbers) {
+        const itemConfig = itemsByCn.get(String(cnNumber).trim());
+        const effectiveBayId = (itemConfig?.bayId && String(itemConfig.bayId).trim())
+            || (bayId && String(bayId).trim())
+            || null;
+
+        let bayMaster = null;
+        if (effectiveBayId) {
+            bayMaster = await tx.MST_HUB_BayMaster_Header.findFirst({
+                where: {
+                    id: effectiveBayId,
+                    deleted: false,
+                },
+                select: { id: true, bayNumber: true, branchId: true },
+            });
+            if (!bayMaster) {
+                throw AppError.notFound(`Bay not found with ID ${effectiveBayId}`);
+            }
+        }
+
+        const specifiedGhus = Array.isArray(itemConfig?.ghus)
+            ? itemConfig.ghus
+                .map((g) => (typeof g === "string" ? g : (g.labelSerialNo || g.ghu || g.ghuNumber || g.packageNumber || g.serialNo || g.ghuSerialNo || g.ghuCode || g.id)))
+                .filter(Boolean)
+                .map((s) => String(s).trim())
+            : [];
+
         const cn = await tx.OM_CN_Header.findFirst({
             where: {
                 gcNumber: cnNumber,
                 ...(clientId ? { clientId } : {}),
             },
             include: {
-                shipmentDetails: true,
+                shipmentDetails: {
+                    orderBy: { id: "asc" },
+                    include: {
+                        labelSerials: { orderBy: { createdAt: "asc" } },
+                        serials: { orderBy: { createdAt: "asc" } },
+                    },
+                },
                 servingBranch: { select: { branchName: true } },
                 deliveryBranch: { select: { branchName: true } },
             },
@@ -3950,12 +4840,30 @@ async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId
                 },
             });
 
-            await tx.HUB_INV_CN_Detail.updateMany({
-                where: { hubCNInvId: cnInv.id },
-                data: {
-                    activityType: "receipt",
-                },
+            const existingPkgNumbers = new Set((cnInv.transactions || []).map((t) => String(t.packageNumber).trim()));
+            const missingShipmentDetails = (cn.shipmentDetails || []).filter((sd) => {
+                const pkgNum = String(sd.ghuSrNo || sd.ghuCode || sd.id).trim();
+                return !existingPkgNumbers.has(pkgNum);
             });
+
+            for (const sd of missingShipmentDetails) {
+                const pkgNum = String(sd.ghuSrNo || sd.ghuCode || sd.id).trim();
+                const createdDetail = await tx.HUB_INV_CN_Detail.create({
+                    data: {
+                        hubCNInvId: cnInv.id,
+                        packageNumber: pkgNum,
+                        weight: sd.totalWeight ?? sd.weight ?? 0,
+                        volume: sd.totalVolume ?? 0,
+                        scan: false,
+                        activityType: "receipt",
+                        remarks: sd.ghuDescription || null,
+                        bayNumberId: effectiveBayId || null,
+                    },
+                }).catch(() => null);
+                if (createdDetail) {
+                    cnInv.transactions = [...(cnInv.transactions || []), createdDetail];
+                }
+            }
         } else {
             const cnInvData = buildCnInvData(cn, {
                 tripNumber: activeTrip.tripNumber || null,
@@ -3985,6 +4893,22 @@ async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId
             });
         }
 
+        const allocation = await applyUnloadBayAllocation(tx, {
+            cn,
+            cnInv,
+            targetBranchId,
+            clientId: clientId || cn.clientId,
+            effectiveBayId,
+            itemConfig,
+            specifiedGhus,
+            activeTrip,
+        });
+
+        // Reload detail rows so Shortage/Excess splits are included in movement transactions
+        cnInv.transactions = await tx.HUB_INV_CN_Detail.findMany({
+            where: { hubCNInvId: cnInv.id },
+        });
+
         await tx.HUB_INV_CN_Header.updateMany({
             where: {
                 gcId: cn.id,
@@ -3996,6 +4920,26 @@ async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId
             },
         });
 
+        const movementRemarkParts = [
+            effectiveBayId && bayMaster
+                ? `Unloaded to Bay ${bayMaster.bayNumber || effectiveBayId} from Trip ${activeTrip.tripNumber || ""}`.trim()
+                : `Unloaded from Trip ${activeTrip.tripNumber || ""}`.trim(),
+        ];
+        if (allocation.missingQty > 0) {
+            movementRemarkParts.push(
+                allocation.shortageBay
+                    ? `Shortage: ${allocation.missingQty} pkg(s) moved to Shortage Bay ${allocation.shortageBay.bayNumber || allocation.shortageBay.id}`
+                    : `Shortage: ${allocation.missingQty} pkg(s)`
+            );
+        }
+        if (allocation.excessQty > 0) {
+            movementRemarkParts.push(
+                allocation.excessBay
+                    ? `Excess: ${allocation.excessQty} pkg(s) moved to Excess Bay ${allocation.excessBay.bayNumber || allocation.excessBay.id}`
+                    : `Excess: ${allocation.excessQty} pkg(s)`
+            );
+        }
+
         await recordHubInventoryMovement(tx, {
             cnInv,
             movementType: "receipt",
@@ -4004,9 +4948,11 @@ async function handleUnloadHubInventory(tx, { segment, trip, cnNumbers, clientId
             targetLocationId: targetBranchId,
             statusBefore,
             statusAfter: "received",
-            expectedPackages: cn.totalPackages || 0,
-            processedPackages: cn.totalPackages || 0,
-            remarks: `Unloaded from Trip ${activeTrip.tripNumber || ""}`.trim(),
+            expectedPackages: allocation.expectedCount,
+            processedPackages: allocation.actualCount,
+            missingPackages: allocation.missingQty,
+            extraPackages: allocation.excessQty,
+            remarks: movementRemarkParts.join(" | "),
             tripId: activeTrip.id || null,
             createdBy: createdBy || "System",
             createdById: createdById || "System",
@@ -4248,7 +5194,7 @@ async function processBookingJobsForSegmentEvent(tx, { segment, trip, eventType,
                 where: {
                     OR: [
                         ...(gcIds.length ? [{ gcId: { in: gcIds } }] : []),
-                        ...(bookingIds.length ? [{ bookingRequestId: { in: bookingIds } }] : []),
+                        ...(bookingIds.length ? [{ gcId: null, bookingRequestId: { in: bookingIds } }] : []),
                     ],
                     status: { not: "Completed" },
                 },
@@ -4271,11 +5217,14 @@ async function processBookingJobsForSegmentEvent(tx, { segment, trip, eventType,
 
     if (!jobs.length) return;
 
-    // Group jobs by booking/gc to only act on the current active (lowest sequence non-completed) job per booking
+    // Group jobs strictly per GC (falling back to bookingRequestId only when gcId is null)
+    // so main GC job progression never affects independent suffix GC jobs
     const activeJobsMap = new Map();
     for (const job of jobs) {
-        const key = job.bookingRequestId || job.gcId || job.id;
+        const key = job.gcId || job.bookingRequestId || job.id;
         if (!activeJobsMap.has(key)) {
+            activeJobsMap.set(key, job);
+        } else if (tripId && job.tripId === tripId && activeJobsMap.get(key)?.tripId !== tripId) {
             activeJobsMap.set(key, job);
         }
     }
@@ -4342,9 +5291,9 @@ async function processBookingJobsForSegmentEvent(tx, { segment, trip, eventType,
                     companyId,
                 });
 
-                const nextJobFilter = job.bookingRequestId
-                    ? { bookingRequestId: job.bookingRequestId }
-                    : (job.gcId ? { gcId: job.gcId } : null);
+                const nextJobFilter = job.gcId
+                    ? { gcId: job.gcId }
+                    : (job.bookingRequestId ? { bookingRequestId: job.bookingRequestId, gcId: null } : null);
 
                 if (nextJobFilter) {
                     const nextJob = await tx.OPS_BR_Job.findFirst({
@@ -4575,6 +5524,7 @@ const recordRouteSegmentEvent = async ({
     subEventId,
     cnNumbers,
     data,
+    bayId,
     remarks,
     files,
     filesMeta,
@@ -4591,7 +5541,7 @@ const recordRouteSegmentEvent = async ({
         const resolvedCreatedByRole = createdByRole || "System";
 
         const { eventType: normalizedEventType, config } = parseSegmentEventType(eventType);
-        const operationItems = data !== undefined ? extractRouteOperationItems(normalizedEventType, data) : null;
+        const operationItems = data !== undefined ? extractRouteOperationItems(normalizedEventType, data, bayId) : null;
         const eventAt = operationItems ? getMaxDate(operationItems) : (eventDate ? parseDate(eventDate, "eventDate") : new Date());
         const uploadedPodDocumentsByCn = (Array.isArray(files) && files.length > 0)
             ? await uploadPodDocumentsByCn({ files, filesMeta, clientId, createdBy: resolvedCreatedBy, createdById: resolvedCreatedById, createdByRole: resolvedCreatedByRole })
@@ -5027,20 +5977,46 @@ const recordRouteSegmentEvent = async ({
                 companyId: companyId || segment.trip.companyId,
             });
 
+            const suffixCreatedCnSet = new Set();
+            const suffixResultsByCn = new Map();
             if (["LOAD", "LOAD_START", "LOAD_END"].includes(normalizedEventType)) {
                 for (const item of effectiveOperationItems) {
-                    if (item.cnNumber && item.qty !== null && item.qty !== undefined) {
-                        await suffixGcHelper.processPartialLoadSuffixGc(tx, {
+                    const effectiveLoadedQty = (item.qty !== null && item.qty !== undefined)
+                        ? item.qty
+                        : (Array.isArray(item.ghus) && item.ghus.length > 0 ? item.ghus.length : null);
+                    if (item.cnNumber && effectiveLoadedQty !== null && effectiveLoadedQty !== undefined) {
+                        const suffixResult = await suffixGcHelper.processPartialLoadSuffixGc(tx, {
                             gcNumber: item.cnNumber,
-                            loadedQty: item.qty,
+                            loadedQty: effectiveLoadedQty,
+                            ghus: item.ghus,
                             trip: segment.trip,
                             segment: updatedSegment,
                             createdBy,
                             createdById,
                             createdByRole,
                         });
+                        if (suffixResult) {
+                            suffixResultsByCn.set(String(item.cnNumber).trim(), suffixResult);
+                        }
+                        if (suffixResult?.isPartial) {
+                            suffixCreatedCnSet.add(String(item.cnNumber).trim());
+                        }
                     }
                 }
+
+                await handleLoadHubInventory(tx, {
+                    segment: updatedSegment,
+                    trip: segment.trip,
+                    cnNumbers: resolvedCnNumbers,
+                    operationItems: effectiveOperationItems,
+                    bayId,
+                    suffixResultsByCn,
+                    clientId,
+                    companyId: companyId || segment.trip.companyId,
+                    createdBy,
+                    createdById,
+                    createdByRole,
+                });
             }
 
             if (normalizedEventType === "DEPARTURE") {
@@ -5233,29 +6209,20 @@ const recordRouteSegmentEvent = async ({
                 }
             }
 
-            if (["UNLOAD", "UNLOAD_START", "UNLOAD_END", "ARRIVE", "VEHICLE_ARRIVED"].includes(normalizedEventType)) {
-                if (["UNLOAD", "UNLOAD_START", "UNLOAD_END"].includes(normalizedEventType)) {
-                    await handleUnloadHubInventory(tx, {
-                        segment: updatedSegment,
-                        trip: segment.trip,
-                        cnNumbers: resolvedCnNumbers,
-                        clientId,
-                        companyId: companyId || segment.trip.companyId,
-                        createdBy,
-                        createdById,
-                        createdByRole,
-                    });
-                }
+            const isUnloadSegmentEvent = ["UNLOAD", "UNLOAD_START", "UNLOAD_END"].includes(normalizedEventType);
 
-                await suffixGcHelper.mergeSuffixGcsAtLocation(tx, {
-                    gcNumbers: resolvedCnNumbers.length ? resolvedCnNumbers : (updatedSegment.loadCns || []),
-                    locationBranchId: updatedSegment.branchId || segment.trip.branchId,
-                    remarks: resolvedRemarks,
+            if (isUnloadSegmentEvent) {
+                await handleUnloadHubInventory(tx, {
+                    segment: updatedSegment,
+                    trip: segment.trip,
+                    cnNumbers: resolvedCnNumbers,
+                    operationItems: effectiveOperationItems,
+                    bayId,
+                    clientId,
+                    companyId: companyId || segment.trip.companyId,
                     createdBy,
                     createdById,
                     createdByRole,
-                    clientId,
-                    companyId: companyId || segment.trip.companyId,
                 });
             }
 
@@ -5268,13 +6235,33 @@ const recordRouteSegmentEvent = async ({
                 companyId: companyId || segment.trip.companyId,
             }).catch(() => null);
 
-            await depsService.checkAndCreateRouteSegmentDeps(tx, {
-                segment: updatedSegment,
-                eventType: normalizedEventType,
-                operationItems: effectiveOperationItems,
-                tripId: segment.trip.id,
-                user: { clientId, companyId: companyId || segment.trip.companyId, name: createdBy, id: createdById, role: createdByRole }
-            });
+            const depsOperationItems = suffixCreatedCnSet.size > 0
+                ? effectiveOperationItems.filter((item) => !suffixCreatedCnSet.has(String(item?.cnNumber || "").trim()))
+                : effectiveOperationItems;
+
+            if (depsOperationItems.length > 0) {
+                await depsService.checkAndCreateRouteSegmentDeps(tx, {
+                    segment: updatedSegment,
+                    eventType: normalizedEventType,
+                    operationItems: depsOperationItems,
+                    tripId: segment.trip.id,
+                    user: { clientId, companyId: companyId || segment.trip.companyId, name: createdBy, id: createdById, role: createdByRole }
+                });
+            }
+
+            // Merge suffix GC back into main GC AFTER DEPS evaluation so suffix GC's pre-merge package count is validated accurately
+            if (isUnloadSegmentEvent) {
+                await suffixGcHelper.mergeSuffixGcsAtLocation(tx, {
+                    gcNumbers: resolvedCnNumbers,
+                    locationBranchId: updatedSegment.branchId || segment.trip.branchId,
+                    remarks: resolvedRemarks,
+                    createdBy,
+                    createdById,
+                    createdByRole,
+                    clientId,
+                    companyId: companyId || segment.trip.companyId,
+                });
+            }
 
             return {
                 message: "Route segment event recorded successfully",

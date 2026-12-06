@@ -293,23 +293,172 @@ const {
 
 router.all('*', authService.validate);
 
-router.post('/search-HubCNInv', (req, res, next) => {
-    if (req.user.role !== "Super Admin") {
-        req.body.clientId = req.user.clientId;
-        req.body.branchId = req.headers['branch'];
-        req.body.companyId = req.headers['company'];
-    }
-    return requestHandler(fetchAllData)(req, res, next);
-});
+async function attachWeightUomToHubCnInvResult(result) {
+    const records = Array.isArray(result?.data?.data)
+        ? result.data.data
+        : (result?.data?.data && typeof result.data.data === 'object' ? [result.data.data] : []);
 
-router.post('/details-HubCNInv/:id', (req, res, next) => {
+    if (records.length === 0) return result;
+
+    const gcIds = [...new Set(records.map((r) => r?.gcId || r?.gc?.id).filter(Boolean))];
+    if (gcIds.length === 0) return result;
+
+    const gcs = await prisma.OM_CN_Header.findMany({
+        where: { id: { in: gcIds } },
+        select: {
+            id: true,
+            loadWeightUom: true,
+            shipmentDetails: {
+                select: {
+                    id: true,
+                    ghuSrNo: true,
+                    ghuCode: true,
+                    weightUom: true,
+                    labelSerials: { select: { serialNo: true } },
+                    serials: { select: { serialNo: true } },
+                },
+            },
+        },
+    });
+
+    const gcUomMap = new Map();
+    const pkgUomMap = new Map();
+    for (const gc of gcs) {
+        if (gc.loadWeightUom) gcUomMap.set(gc.id, gc.loadWeightUom);
+        for (const sd of (gc.shipmentDetails || [])) {
+            const uom = sd.weightUom || gc.loadWeightUom || null;
+            if (!uom) continue;
+            const keys = [
+                sd.ghuSrNo,
+                sd.ghuCode,
+                sd.id,
+                ...(sd.labelSerials || []).map((ls) => ls.serialNo),
+                ...(sd.serials || []).map((sr) => sr.serialNo),
+            ].filter(Boolean);
+            for (const key of keys) {
+                pkgUomMap.set(`${gc.id}::${String(key).trim()}`, uom);
+            }
+        }
+    }
+
+    for (const rec of records) {
+        const recGcId = rec?.gcId || rec?.gc?.id;
+        if (!rec || !recGcId) continue;
+        const fallbackUom = gcUomMap.get(recGcId) || null;
+        if (!rec.weightUom && fallbackUom) {
+            rec.weightUom = fallbackUom;
+        }
+        if (Array.isArray(rec.transactions)) {
+            rec.transactions = rec.transactions.map((t) => ({
+                ...t,
+                weightUom: t.weightUom || pkgUomMap.get(`${recGcId}::${String(t.packageNumber || '').trim()}`) || fallbackUom,
+            }));
+        }
+    }
+
+    return result;
+}
+
+function applyBayFilterToHubCnInvRequest(body) {
+    if (!body || !body.filters || body.filters.bayId === undefined) {
+        return;
+    }
+
+    const rawBayFilter = body.filters.bayId;
+    delete body.filters.bayId;
+
+    if (rawBayFilter === null || rawBayFilter === '') {
+        return;
+    }
+
+    let bayCondition = null;
+    if (typeof rawBayFilter === 'string') {
+        bayCondition = rawBayFilter.trim();
+    } else if (Array.isArray(rawBayFilter)) {
+        const ids = rawBayFilter.map((v) => String(v || '').trim()).filter(Boolean);
+        if (ids.length) bayCondition = { in: ids };
+    } else if (typeof rawBayFilter === 'object') {
+        if (rawBayFilter.equals !== undefined) {
+            bayCondition = String(rawBayFilter.equals).trim();
+        } else if (Array.isArray(rawBayFilter.in)) {
+            bayCondition = { in: rawBayFilter.in.map((v) => String(v || '').trim()).filter(Boolean) };
+        } else {
+            bayCondition = rawBayFilter;
+        }
+    }
+
+    if (!bayCondition || (typeof bayCondition === 'string' && !bayCondition)) {
+        return;
+    }
+
+    const existingTransactionsFilter = body.filters.transactions;
+    if (existingTransactionsFilter && typeof existingTransactionsFilter === 'object' && existingTransactionsFilter.some) {
+        body.filters.transactions = {
+            ...existingTransactionsFilter,
+            some: {
+                ...existingTransactionsFilter.some,
+                bayNumberId: bayCondition,
+            },
+        };
+    } else {
+        body.filters.transactions = {
+            some: {
+                bayNumberId: bayCondition,
+            },
+        };
+    }
+
+    if (body.select?.transactions) {
+        if (body.select.transactions === true) {
+            body.select.transactions = { where: { bayNumberId: bayCondition } };
+        } else if (typeof body.select.transactions === 'object') {
+            body.select.transactions = {
+                ...body.select.transactions,
+                where: {
+                    ...(body.select.transactions.where || {}),
+                    bayNumberId: bayCondition,
+                },
+            };
+        }
+    }
+
+    if (body.include?.transactions) {
+        if (body.include.transactions === true) {
+            body.include.transactions = { where: { bayNumberId: bayCondition } };
+        } else if (typeof body.include.transactions === 'object') {
+            body.include.transactions = {
+                ...body.include.transactions,
+                where: {
+                    ...(body.include.transactions.where || {}),
+                    bayNumberId: bayCondition,
+                },
+            };
+        }
+    }
+}
+
+router.post('/search-HubCNInv', requestHandler(async (req) => {
+    if (req.user.role !== "Super Admin") {
+        req.body.clientId = req.user.clientId;
+        if (!req.body.filters?.branchId && !req.body.filters?.bayId) {
+            req.body.branchId = req.headers['branch'];
+        }
+        req.body.companyId = req.headers['company'];
+    }
+    applyBayFilterToHubCnInvRequest(req.body);
+    const result = await fetchAllData(req);
+    return attachWeightUomToHubCnInvResult(result);
+}));
+
+router.post('/details-HubCNInv/:id', requestHandler(async (req) => {
     if (req.user.role !== "Super Admin") {
         req.body.clientId = req.user.clientId;
         req.body.branchId = req.headers['branch'];
         req.body.companyId = req.headers['company'];
     }
-    return requestHandler(fetchById)(req, res, next);
-});
+    const result = await fetchById(req, req.params.id);
+    return attachWeightUomToHubCnInvResult(result);
+}));
 
 router.post('/scan', requestHandler(async (req) => {
     try {

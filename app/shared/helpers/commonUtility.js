@@ -497,6 +497,8 @@ const DOC_TYPE_MODEL_MAP = {
     TRIPEXPENSEREQUEST: { model: 'FLT_Trip_Expense_Request', field: 'expenseRequestNo' },
     TRIPADVANCEREQUEST: { model: 'FLT_Trip_Advance_Request', field: 'advanceRequestNo' },
     REPAIRORDER: { model: 'MST_Repair_Order', field: 'roNumber' },
+    GATEPASS: { model: 'MST_Gate_Pass', field: 'gpNumber' },
+    GP: { model: 'MST_Gate_Pass', field: 'gpNumber' },
     TYREORDER: { model: 'FLT_Tyre_Order_Transaction', field: 'orderNumber' },
     BAY: { model: 'MST_HUB_BayMaster_Header', field: 'bayNumber' },
 };
@@ -911,14 +913,17 @@ utils.validateAndRecordPrePrintedNumber = async function ({
     bookNatureValues = ['Pre-Printed', 'PrePrinted', 'Pre Printed', 'Series'],
     customerId,
     branchId,
+    servingBranchId,
     clientId,
     companyId,
     docNumber,
     docType = 'CN',
+    allowedUsedDocs = [],
     user,
     userName,
     tx
 } = {}) {
+    const effectiveBranchId = servingBranchId || branchId;
     const prismaClient = tx || prisma;
     const now = new Date();
     const str = String(number || '').trim();
@@ -974,9 +979,9 @@ utils.validateAndRecordPrePrintedNumber = async function ({
     }
 
     // 2. Branch level (customerId null)
-    if (!matchResult && branchId) {
+    if (!matchResult && effectiveBranchId) {
         const branchBooks = await findBooks({
-            branchId,
+            branchId: effectiveBranchId,
             customerId: null,
             bookType: { codeValue: { in: bookTypeValues, mode: 'insensitive' } }
         });
@@ -1038,11 +1043,12 @@ utils.validateAndRecordPrePrintedNumber = async function ({
     });
 
     const usedStatus = await resolveUsedLeafStatus(prismaClient, clientId);
+    const isLabelBook = bookTypeValues.some((v) => /label/i.test(v));
 
     if (existingLeaf) {
         const statusCode = String(existingLeaf.status?.codeValue || '').toLowerCase();
         if (statusCode === 'used') {
-            if (docType === 'CN') {
+            if (docType === 'CN' && !isLabelBook) {
                 const existingCn = await prismaClient.OM_CN_Header.findFirst({
                     where: {
                         gcNumber: { equals: str, mode: 'insensitive' },
@@ -1052,7 +1058,7 @@ utils.validateAndRecordPrePrintedNumber = async function ({
                     select: { id: true, gcNumber: true }
                 });
                 if (existingCn) {
-                    const docLabel = bookTypeValues.some((v) => /label/i.test(v)) ? 'Label serial' : 'CN number';
+                    const docLabel = isLabelBook ? 'Label serial' : 'CN number';
                     const leafLabel = existingLeaf.leafNumber !== str ? ` (Leaf ${existingLeaf.leafNumber})` : '';
                     throw AppError.badRequest(
                         `${docLabel} '${str}'${leafLabel} has already been used in CN (${existingCn.gcNumber}).`
@@ -1066,7 +1072,33 @@ utils.validateAndRecordPrePrintedNumber = async function ({
             ) {
                 return str;
             }
-            const docLabel = bookTypeValues.some((v) => /label/i.test(v)) ? 'Label serial' : 'CN number';
+            const normalizedAllowedDocs = Array.isArray(allowedUsedDocs)
+                ? allowedUsedDocs.filter((ref) => ref && ref.docNumber)
+                : [];
+            const matchesAllowedUsedDoc = normalizedAllowedDocs.some((ref) =>
+                String(existingLeaf.usedInDocNumber || '').trim().toLowerCase() === String(ref.docNumber).trim().toLowerCase()
+                && (!ref.docType || String(existingLeaf.usedInDocType || '').trim().toLowerCase() === String(ref.docType).trim().toLowerCase())
+            );
+            if (matchesAllowedUsedDoc) {
+                const existingDocTypeLower = String(existingLeaf.usedInDocType || '').trim().toLowerCase();
+                const shouldUpdateOwnership =
+                    docType === 'CN' &&
+                    docNumber &&
+                    (existingDocTypeLower !== 'cn' || existingLeaf.usedInDocNumber !== docNumber);
+                if (shouldUpdateOwnership) {
+                    await prismaClient.MST_OPS_Stationary_Leaf.update({
+                        where: { id: existingLeaf.id },
+                        data: {
+                            usedInDocType: docType,
+                            usedInDocNumber: docNumber,
+                            usedAt: new Date(),
+                            usedBy: userIdentifier
+                        }
+                    });
+                }
+                return str;
+            }
+            const docLabel = isLabelBook ? 'Label serial' : 'CN number';
             const leafLabel = existingLeaf.leafNumber !== str ? ` (Leaf ${existingLeaf.leafNumber})` : '';
             throw AppError.badRequest(
                 `${docLabel} '${str}'${leafLabel} has already been used in ${existingLeaf.usedInDocType || 'another document'}${existingLeaf.usedInDocNumber ? ` (${existingLeaf.usedInDocNumber})` : ''}.`
@@ -1161,6 +1193,7 @@ utils.generateCnNumber = async function ({
     cnNumber,
     customerId,
     branchId,
+    servingBranchId,
     clientId,
     companyId,
     docType = 'CN',
@@ -1168,6 +1201,7 @@ utils.generateCnNumber = async function ({
     userName,
     tx
 } = {}) {
+    const effectiveBranchId = servingBranchId || branchId;
     const inputNumber = gcNumber || cnNumber;
     // If inputNumber is provided -> Pre-Printed verification & leaf creation!
     if (inputNumber && String(inputNumber).trim()) {
@@ -1179,7 +1213,8 @@ utils.generateCnNumber = async function ({
             number: trimmed,
             bookTypeValues: ['CN', 'GR', 'ConsignmentNote'],
             customerId,
-            branchId,
+            branchId: effectiveBranchId,
+            servingBranchId: effectiveBranchId,
             clientId,
             companyId,
             docNumber: trimmed,
@@ -1215,7 +1250,7 @@ utils.generateCnNumber = async function ({
             include: {
                 nature: { select: { codeValue: true } }
             },
-            orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }]
+            orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }]
         });
         if (activeBook?.nature?.codeValue) return String(activeBook.nature.codeValue).trim();
 
@@ -1224,7 +1259,7 @@ utils.generateCnNumber = async function ({
             include: {
                 nature: { select: { codeValue: true } }
             },
-            orderBy: [{ createdAt: 'asc' }]
+            orderBy: [{ createdAt: 'desc' }]
         });
         return fallbackBook?.nature?.codeValue ? String(fallbackBook.nature.codeValue).trim() : null;
     };
@@ -1238,9 +1273,9 @@ utils.generateCnNumber = async function ({
             bookType: { codeValue: { in: bookTypeFilter, mode: 'insensitive' } }
         });
     }
-    if (!applicableNature && branchId) {
+    if (!applicableNature && effectiveBranchId) {
         applicableNature = await findBookNature({
-            branchId,
+            branchId: effectiveBranchId,
             customerId: null,
             bookType: { codeValue: { in: bookTypeFilter, mode: 'insensitive' } }
         });
@@ -1377,9 +1412,9 @@ utils.generateCnNumber = async function ({
     }
 
     // 2. Branch level: check with branch and Book type 'CN' / 'GR' (customer null)
-    if (branchId) {
+    if (effectiveBranchId) {
         const branchBooks = await findAvailableBooks({
-            branchId,
+            branchId: effectiveBranchId,
             customerId: null,
             bookType: { codeValue: { in: ['CN', 'GR', 'ConsignmentNote'], mode: 'insensitive' } }
         });
@@ -1405,6 +1440,7 @@ utils.generateCnNumber = async function ({
 utils.generateLabelSerials = async function ({
     customerId,
     branchId,
+    servingBranchId,
     quantity,
     docNumber,
     docType = 'GHULabel',
@@ -1414,6 +1450,7 @@ utils.generateLabelSerials = async function ({
     companyId,
     tx
 } = {}) {
+    const effectiveBranchId = servingBranchId || branchId;
     const prismaClient = tx || prisma;
     const now = new Date();
     const qtyNeeded = Math.max(Number(quantity) || 0, 0);
@@ -1549,9 +1586,9 @@ utils.generateLabelSerials = async function ({
     }
 
     // 2. Branch level: check with branch and Book type 'GHULabel' (customer null)
-    if (allocatedSerials.length < qtyNeeded && branchId) {
+    if (allocatedSerials.length < qtyNeeded && effectiveBranchId) {
         const branchBooks = await findAvailableBooks({
-            branchId,
+            branchId: effectiveBranchId,
             customerId: null,
             bookType: { codeValue: { in: ['GHULabel', 'CNLabel', 'Label'], mode: 'insensitive' } }
         });
@@ -1587,7 +1624,7 @@ utils.generateLabelSerials = async function ({
                 while (allocatedSerials.length < qtyNeeded) {
                     const generatedNo = await utils.generatePrefixNumber({
                         typeId: prefixType.id,
-                        branchId,
+                        branchId: effectiveBranchId,
                         clientId,
                         companyId,
                         tx: prismaClient
@@ -1628,14 +1665,17 @@ utils.autoGenerateShipmentLabelSerials = async function ({
     shipmentDetails,
     customerId,
     branchId,
+    servingBranchId,
     docNumber,
     docType = 'GHULabel',
+    allowedUsedDocs = [],
     user,
     userName,
     clientId,
     companyId,
     tx
 } = {}) {
+    const effectiveBranchId = servingBranchId || branchId;
     if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) return;
 
     for (const item of shipmentDetails) {
@@ -1651,11 +1691,13 @@ utils.autoGenerateShipmentLabelSerials = async function ({
                 number: serial,
                 bookTypeValues: ['GHULabel', 'CNLabel', 'Label'],
                 customerId,
-                branchId,
+                branchId: effectiveBranchId,
+                servingBranchId: effectiveBranchId,
                 clientId,
                 companyId,
                 docNumber,
                 docType,
+                allowedUsedDocs,
                 user,
                 userName,
                 tx
@@ -1667,7 +1709,8 @@ utils.autoGenerateShipmentLabelSerials = async function ({
             const neededQty = qty - existingSerials.length;
             const newSerials = await utils.generateLabelSerials({
                 customerId,
-                branchId,
+                branchId: effectiveBranchId,
+                servingBranchId: effectiveBranchId,
                 quantity: neededQty,
                 docNumber,
                 docType,
@@ -1691,10 +1734,12 @@ utils.ensureExistingGoodsLabelSerials = async function ({
     userName,
     customerId,
     branchId,
+    servingBranchId,
     clientId,
     companyId,
     tx
 } = {}) {
+    const effectiveBranchId = servingBranchId || branchId;
     const prismaClient = tx || prisma;
     const goodsList = await prismaClient.OM_BR_Goods.findMany({
         where: { [foreignKey]: headerId },
@@ -1708,7 +1753,8 @@ utils.ensureExistingGoodsLabelSerials = async function ({
             const neededQty = qty - currentCount;
             const newSerials = await utils.generateLabelSerials({
                 customerId,
-                branchId,
+                branchId: effectiveBranchId,
+                servingBranchId: effectiveBranchId,
                 quantity: neededQty,
                 docNumber,
                 docType,

@@ -161,6 +161,8 @@ model MST_ADM_Company {
   buyContractCompany             CNB_Contract_Header[]                    @relation("buyCompany")
   carrier                        MST_OPS_Carrier[]
   standardApiTemp                STD_API_Temp[]
+  tripDeals                      FLT_Trip_Deal_Header[]
+  tripDealPayments               FLT_Trip_Deal_Payment[]
 
   @@unique([clientId, name])
   @@unique([code, clientId])

@@ -11,8 +11,7 @@ const { printJobSheet } = require('./jobSheet.print');
 
 const {
     fetchAllData,
-    fetchById,
-    softDeleteData
+    fetchById
 } = require("../../../../shared/helpers/masterCreator")({ table: 'FLT_JobSheet_Header' });
 
 

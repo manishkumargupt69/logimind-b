@@ -85,13 +85,13 @@ const validateHandlerConfig = (assignment, payload = {}) => {
         }
     }
 
-    if (handlerKey === 'fleet.jobOrder.inventory.sync') {
+    if (handlerKey === 'fleet.jobOrder.inventory.sync' || handlerKey === 'fleet.jobOrder.insert.sync') {
         const url = baseUrlOverride || secretConfig.url || null;
         const username = secretConfig.username || null;
         const password = secretConfig.password || null;
 
         if ((username && !password) || (!username && password)) {
-            throw AppError.badRequest('Both username and password are required for Fleet Inventory sync');
+            throw AppError.badRequest(`Both username and password are required for ${handlerKey}`);
         }
     }
 

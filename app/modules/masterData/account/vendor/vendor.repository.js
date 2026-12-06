@@ -96,6 +96,12 @@ function findVendorForActiveStatus(tx, id, clientId, isSuperAdmin = false) {
             code: true,
             name: true,
             deleted: true,
+            deletedBy: true,
+            deletedAt: true,
+            blockReason: true,
+            unblockBy: true,
+            unblockAt: true,
+            unblockReason: true,
             statusId: true,
             clientId: true,
             companyId: true,
@@ -125,6 +131,19 @@ async function createActiveInactiveHistory(tx, data) {
     }
 }
 
+function findActiveInactiveHistory(tx, vendorId, skip = 0, take = 50) {
+    return tx.MST_ACT_Vendor_ActiveInactive_History.findMany({
+        where: { vendorId },
+        orderBy: { createdAt: "desc" },
+        skip,
+        take,
+    });
+}
+
+function countActiveInactiveHistory(tx, vendorId) {
+    return tx.MST_ACT_Vendor_ActiveInactive_History.count({ where: { vendorId } });
+}
+
 module.exports = {
     findVendorByName,
     findStatus,
@@ -139,4 +158,6 @@ module.exports = {
     findVendorForActiveStatus,
     updateVendorActiveStatus,
     createActiveInactiveHistory,
+    findActiveInactiveHistory,
+    countActiveInactiveHistory,
 };

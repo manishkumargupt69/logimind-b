@@ -107,9 +107,34 @@ const swaggerUiOptions = {
     swaggerOptions: {
         defaultModelsExpandDepth: -1,
         url: '/swagger.json',
+        tagsSorter: 'alpha',
+        operationsSorter: 'alpha',
     },
 };
 
-const getSwaggerDocs = (req) => swaggerJsDoc(buildSwaggerOptions(req));
+const sortObjectKeysAlphabetically = (obj = {}) =>
+    Object.fromEntries(
+        Object.keys(obj)
+            .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+            .map((key) => [key, obj[key]])
+    );
+
+const getSwaggerDocs = (req) => {
+    const spec = swaggerJsDoc(buildSwaggerOptions(req));
+
+    if (Array.isArray(spec.tags)) {
+        spec.tags.sort((a, b) => (a?.name || '').localeCompare(b?.name || '', undefined, { sensitivity: 'base' }));
+    }
+
+    if (spec.paths) {
+        spec.paths = sortObjectKeysAlphabetically(spec.paths);
+    }
+
+    if (spec.components?.schemas) {
+        spec.components.schemas = sortObjectKeysAlphabetically(spec.components.schemas);
+    }
+
+    return spec;
+};
 
 module.exports = { getSwaggerDocs, swaggerUi, swaggerUiOptions };

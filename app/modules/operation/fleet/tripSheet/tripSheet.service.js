@@ -104,6 +104,41 @@ tripSheetService.checkOverlap = async ({ vehicleId, driverId, fromDate, toDate, 
     return !!overlap;
 };
 
+function mapTripSheetHelpers(helpers = [], isUpdate = false) {
+    if (helpers === undefined) return undefined;
+    if (helpers === null) {
+        return isUpdate ? { deleteMany: {} } : undefined;
+    }
+    if (!Array.isArray(helpers)) {
+        throw AppError.badRequest("helpers must be an array");
+    }
+
+    const uniqueHelpers = new Map();
+    for (const item of helpers) {
+        const driverId = String(item?.driverId || item?.id || "").trim();
+        const driverName = String(item?.driverName || item?.name || "").trim();
+        if (!driverId) {
+            throw AppError.badRequest("Each helper must include a valid driverId");
+        }
+        if (!driverName) {
+            throw AppError.badRequest("Each helper must include a valid driverName");
+        }
+        if (!uniqueHelpers.has(driverId)) {
+            uniqueHelpers.set(driverId, { driverId, driverName });
+        }
+    }
+
+    const mappedHelpers = Array.from(uniqueHelpers.values());
+    if (isUpdate) {
+        return {
+            deleteMany: {},
+            ...(mappedHelpers.length > 0 ? { create: mappedHelpers } : {}),
+        };
+    }
+
+    return mappedHelpers.length > 0 ? { create: mappedHelpers } : undefined;
+}
+
 tripSheetService.addTripSheet = async (body) => {
     try {
         return await prisma.$transaction(async (tx) => {
@@ -159,6 +194,13 @@ tripSheetService.addTripSheet = async (body) => {
             delete body.tripIds;
 
             await validateTripsForTripSheet(tx, tripIds);
+
+            const mappedHelpers = mapTripSheetHelpers(body.helpers, false);
+            if (mappedHelpers) {
+                body.helpers = mappedHelpers;
+            } else {
+                delete body.helpers;
+            }
 
             const created = await tripSheetRepository.createTripSheet(tx, body);
 
@@ -261,6 +303,10 @@ tripSheetService.updateTripSheet = async (body, id) => {
         const tripIds = body.tripIds || [];
         delete body.tripIds;
         delete body.shipPointId;
+
+        if (body.helpers !== undefined) {
+            body.helpers = mapTripSheetHelpers(body.helpers, true);
+        }
 
         const updated = await tripSheetRepository.updateTripSheet(tx, id, body);
 

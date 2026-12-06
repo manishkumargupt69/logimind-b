@@ -4,24 +4,6 @@ const AppError = require('../../../../shared/errors/AppError');
 
 const ACTIVE_MECHANIC_STATUSES = ['Pending', 'Started', 'OnHold', 'Resumed'];
 
-/**
- * Extract mechanics assigned to work items strictly from preventive items:
- * Each item in preventiveMaintenances / preventiveMaintenanceItems contains a `mechanics` key
- * with an array of mechanic objects:
- * pm.mechanics: [
- *   {
- *     mechanicId: "...",
- *     name: "...",
- *     mechanicType: "...",
- *     ...
- *   }
- * ]
- *
- * Root-level separate mechanics keys are NOT processed.
- *
- * @param {Object} body
- * @returns {Array<Object>} List of raw mechanic descriptors with workItemId, workSubGroupId, preventiveMaintenaceId
- */
 function extractMechanicsFromPayload(body = {}) {
     if (!body || typeof body !== 'object') return [];
 
@@ -70,22 +52,6 @@ function extractMechanicsFromPayload(body = {}) {
     return extracted;
 }
 
-/**
- * Common helper to assign mechanics to work items on a JobSheet.
- * Can be called during JobSheet Add, JobSheet Edit, or standalone API flows.
- *
- * Logic:
- * - Links each mechanic to its corresponding PM work item on the JobSheet.
- * - Auto-fills name, mechanicType, email, phone from MST_FLT_Mechanic_Master if not provided.
- * - If a mechanic is already actively assigned to that work item, keeps it active (does NOT remove or duplicate).
- * - Creates new Pending assignments & work logs for newly assigned mechanics.
- *
- * @param {Object} tx Prisma transaction client
- * @param {string} jobSheetId
- * @param {Array<Object>} mechanicsList
- * @param {Object} options
- * @returns {Promise<{ assignedCount: number, createdAssignments: Array<Object> }>}
- */
 async function syncMechanicsForJobSheet(tx, jobSheetId, mechanicsList = [], options = {}) {
     if (!jobSheetId) return { assignedCount: 0, createdAssignments: [] };
 
@@ -330,14 +296,6 @@ async function syncMechanicsForJobSheet(tx, jobSheetId, mechanicsList = [], opti
     };
 }
 
-/**
- * High-level wrapper that extracts mechanics from request payload and assigns them
- *
- * @param {Object} tx Prisma transaction
- * @param {string} jobSheetId
- * @param {Object} body Raw request body
- * @param {Object} options
- */
 async function assignMechanicsFromPayload(tx, jobSheetId, body, options = {}) {
     const extractedMechanics = extractMechanicsFromPayload(body);
     if (!extractedMechanics.length && !options.isUpdate) {
@@ -346,12 +304,6 @@ async function assignMechanicsFromPayload(tx, jobSheetId, body, options = {}) {
     return syncMechanicsForJobSheet(tx, jobSheetId, extractedMechanics, { ...options, rawBody: body });
 }
 
-/**
- * Validation Rule 2: Agar workitem status Pending nhi h mtlb start ho gya kaam to m usko remove nhi kr skta
- *
- * @param {Object} assignment
- * @param {Object} pm
- */
 function assertCanRemoveMechanic(assignment, pm) {
     const pmStatus = pm?.workStatus || 'Pending';
     const mechStatus = assignment?.status?.codeValue || assignment?.status || 'Pending';
@@ -371,8 +323,6 @@ function assertCanRemoveMechanic(assignment, pm) {
 
 module.exports = {
     ACTIVE_MECHANIC_STATUSES,
-    extractMechanicsFromPayload,
-    syncMechanicsForJobSheet,
     assignMechanicsFromPayload,
     assertCanRemoveMechanic,
 };

@@ -544,6 +544,8 @@ const recordHubInventoryMovement = async (tx, {
     }
 
     for (const item of packageRows) {
+        const isShortageItem = item.activityType === 'shortage';
+        const isExcessItem = item.activityType === 'excess';
         await createHubInventoryTransaction(tx, {
             hubCNInvId: cnInv.id,
             hubCNInvDetailId: item.id,
@@ -562,10 +564,10 @@ const recordHubInventoryMovement = async (tx, {
             targetLocationId: targetLocationId ?? cnInv.nextLocationId ?? null,
             statusBefore,
             statusAfter,
-            expectedPackages: 1,
-            processedPackages: 1,
-            missingPackages: 0,
-            extraPackages: 0,
+            expectedPackages: isExcessItem ? 0 : 1,
+            processedPackages: isShortageItem ? 0 : 1,
+            missingPackages: isShortageItem ? 1 : 0,
+            extraPackages: isExcessItem ? 1 : 0,
             damaged: Boolean(damaged || (includeItemDamageInPackageRows && item.damage)),
             remarks,
             eventDate,

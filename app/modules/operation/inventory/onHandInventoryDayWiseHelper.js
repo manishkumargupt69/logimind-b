@@ -75,8 +75,8 @@ async function fillMissingDayWiseRecords(tx, params) {
         // Create records for all missing days
         const missingRecords = missingDates.map(date => ({
             itemId,
-            itemGroupId,
-            itemSubGroupId,
+            itemGroupId: itemGroupId || lastRecord.itemGroupId,
+            itemSubGroupId: itemSubGroupId || lastRecord.itemSubGroupId,
             locationId,
             storeId,
             inventoryStatusId,

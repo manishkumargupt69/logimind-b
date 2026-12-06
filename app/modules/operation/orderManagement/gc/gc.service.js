@@ -95,7 +95,7 @@ async function resolveCnTypeFromTransportService(tx, body) {
 }
 
 async function syncGCToBooking(tx, gc, options = {}) {
-    const { updatePrimaryGcLink = true } = options;
+    const { updatePrimaryGcLink = true, syncPickupByConsignee = false, updatedBy = null } = options;
     const data = {
         customerId: gc.customerId,
         billingPartyId: gc.billingPartyId,
@@ -124,7 +124,9 @@ async function syncGCToBooking(tx, gc, options = {}) {
         transportServiceTypeId: gc.transportServiceTypeId,
         vehicleTypeId: gc.vehicleTypeId,
         customerContractId: gc.customerContractId,
+        ...(syncPickupByConsignee ? { pickupByConsignee: Boolean(gc.pickupByConsignee) } : {}),
         isGCGenerated: true,
+        updateBy: updatedBy || gc.updateBy || gc.createdBy || null,
         updateAt: new Date(),
     };
 
@@ -588,6 +590,59 @@ async function checkDuplicateSerials(shipmentDetails, excludeGcId = null) {
     }
 }
 
+async function checkDuplicateLabelSerials(tx, shipmentDetails, excludeGcId = null) {
+    if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) return;
+
+    const incomingSerials = shipmentDetails.flatMap((item) => {
+        const raw = item.labelSerialNo || item.labelSerial || item.labelSerials;
+        if (Array.isArray(raw)) {
+            return raw.map((s) => String(s || "").trim()).filter(Boolean);
+        }
+        return typeof raw === "string" && raw.trim() ? [raw.trim()] : [];
+    });
+
+    if (incomingSerials.length === 0) return;
+
+    const existing = await tx.OM_CN_Goods_Label_Serial.findMany({
+        where: {
+            serialNo: { in: incomingSerials },
+            shipmentDetail: {
+                gcId: { not: null },
+                ...(excludeGcId ? { NOT: { gcId: excludeGcId } } : {}),
+            },
+        },
+        select: { serialNo: true },
+    });
+
+    if (existing.length > 0) {
+        const dupes = [...new Set(existing.map((e) => e.serialNo))].join(", ");
+        throw AppError.badRequest(
+            `Label serial(s) already used in another CN: ${dupes}`
+        );
+    }
+}
+
+async function resolveAllowedLabelSerialDocs(tx, { bookingId = null, existingBooking = null, existingGcNumber = null } = {}) {
+    const allowedUsedDocs = [];
+    if (existingGcNumber) {
+        allowedUsedDocs.push({ docType: 'CN', docNumber: existingGcNumber });
+    }
+    if (bookingId) {
+        let bookingNo = existingBooking?.id === bookingId ? existingBooking?.bookingNo : null;
+        if (!bookingNo) {
+            const linkedBooking = await tx.OM_BR_Header.findUnique({
+                where: { id: bookingId },
+                select: { bookingNo: true },
+            });
+            bookingNo = linkedBooking?.bookingNo || null;
+        }
+        if (bookingNo) {
+            allowedUsedDocs.push({ docType: 'Booking', docNumber: bookingNo });
+        }
+    }
+    return allowedUsedDocs;
+}
+
 gcService.addGC = async (body, documentsMeta = [], files = []) => {
     try {
         return await prisma.$transaction(async (tx) => {
@@ -597,7 +652,8 @@ gcService.addGC = async (body, documentsMeta = [], files = []) => {
             body.gcNumber = await commonUtility.generateCnNumber({
                 gcNumber: body.gcNumber,
                 customerId: body.customerId,
-                branchId: body.bookingBranchId,
+                branchId: body.servingBranchId || body.bookingBranchId,
+                servingBranchId: body.servingBranchId,
                 clientId: body.clientId,
                 companyId: body.companyId,
                 user: body.createdBy,
@@ -621,12 +677,18 @@ gcService.addGC = async (body, documentsMeta = [], files = []) => {
                 body.gcStatusId = status.id;
 
                 if (Array.isArray(body.shipmentDetails)) {
+                    await checkDuplicateLabelSerials(tx, body.shipmentDetails);
+                    const allowedUsedDocs = await resolveAllowedLabelSerialDocs(tx, {
+                        bookingId: body.bookingId,
+                    });
                     await commonUtility.autoGenerateShipmentLabelSerials({
                         shipmentDetails: body.shipmentDetails,
                         customerId: body.customerId,
-                        branchId: body.bookingBranchId,
+                        branchId: body.servingBranchId || body.bookingBranchId,
+                        servingBranchId: body.servingBranchId,
                         docNumber: body.gcNumber,
                         docType: 'CN',
+                        allowedUsedDocs,
                         user: body.createdBy,
                         userName: body.createdBy,
                         clientId: body.clientId,
@@ -715,12 +777,15 @@ gcService.addGC = async (body, documentsMeta = [], files = []) => {
                 body.totalVolume = totals.totalVolume;
             }
 
+            const hasPickupByConsignee = Object.prototype.hasOwnProperty.call(body, "pickupByConsignee");
             const nestedData = await commonService.prepareNestedData(body);
             const gc = await gcRepository.createGc(tx, { ...body, ...nestedData, ...documentData });
 
             if (gc.bookingId) {
                 await syncGCToBooking(tx, gc, {
                     updatePrimaryGcLink: selectedBookingPolicy.shouldUpdatePrimaryGcLink,
+                    syncPickupByConsignee: hasPickupByConsignee,
+                    updatedBy: body.createdBy || gc.createdBy || null,
                 });
                 await linkPrimaryBookingJobsToGc(tx, gc, selectedBookingPolicy.shouldUpdatePrimaryGcLink);
 
@@ -767,7 +832,9 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                 gcStatus: true,
                 booking: {
                     select: {
+                        id: true,
                         gcId: true,
+                        bookingNo: true,
                     },
                 },
             });
@@ -788,13 +855,15 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                 body.gcStatusId = status.id;
 
                 const targetCustomerId = body.customerId || existing.customerId;
-                const targetBranchId = body.bookingBranchId || existing.bookingBranchId;
+                const targetBranchId = body.servingBranchId || existing.servingBranchId || body.bookingBranchId || existing.bookingBranchId;
+                const targetServingBranchId = body.servingBranchId || existing.servingBranchId;
 
                 if (body.gcNumber && body.gcNumber !== existing.gcNumber) {
                     body.gcNumber = await commonUtility.generateCnNumber({
                         gcNumber: body.gcNumber,
                         customerId: targetCustomerId,
                         branchId: targetBranchId,
+                        servingBranchId: targetServingBranchId,
                         clientId: body.clientId || existing.clientId,
                         companyId: body.companyId || existing.companyId,
                         user: body.updateBy || body.createdBy,
@@ -806,6 +875,7 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                     body.gcNumber = await commonUtility.generateCnNumber({
                         customerId: targetCustomerId,
                         branchId: targetBranchId,
+                        servingBranchId: targetServingBranchId,
                         clientId: body.clientId || existing.clientId,
                         companyId: body.companyId || existing.companyId,
                         user: body.updateBy || body.createdBy,
@@ -816,12 +886,20 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                 }
 
                 if (Array.isArray(body.shipmentDetails)) {
+                    await checkDuplicateLabelSerials(tx, body.shipmentDetails, id);
+                    const allowedUsedDocs = await resolveAllowedLabelSerialDocs(tx, {
+                        bookingId: body.bookingId || existing.bookingId,
+                        existingBooking: existing.booking,
+                        existingGcNumber: existing.gcNumber,
+                    });
                     await commonUtility.autoGenerateShipmentLabelSerials({
                         shipmentDetails: body.shipmentDetails,
                         customerId: targetCustomerId,
                         branchId: targetBranchId,
+                        servingBranchId: targetServingBranchId,
                         docNumber: body.gcNumber || existing.gcNumber,
                         docType: 'CN',
+                        allowedUsedDocs,
                         user: body.updateBy || body.createdBy,
                         userName: body.updateBy || body.createdBy,
                         clientId: body.clientId || existing.clientId,
@@ -899,6 +977,7 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                 body.totalVolume = totals.totalVolume;
             }
 
+            const hasPickupByConsignee = Object.prototype.hasOwnProperty.call(body, "pickupByConsignee");
             const nestedData = await commonService.prepareNestedUpdateData(body, existing, true, false);
             const documentData = await commonUtility.uploadDocuments(documentsMeta, files, existing, "CN");
             if (documentData) {
@@ -929,6 +1008,8 @@ gcService.updateGC = async (body, id, documentsMeta = [], files = []) => {
                 const shouldUpdatePrimaryGcLink = !existing.booking?.gcId || existing.booking.gcId === existing.id;
                 await syncGCToBooking(tx, updated, {
                     updatePrimaryGcLink: shouldUpdatePrimaryGcLink,
+                    syncPickupByConsignee: hasPickupByConsignee,
+                    updatedBy: body.updateBy || updated.updateBy || existing.createdBy || null,
                 });
                 await linkPrimaryBookingJobsToGc(tx, updated, shouldUpdatePrimaryGcLink);
                 await linkGcChildTablesToBooking(tx, updated, bookingMergeReplacementKeys, replaceDocuments);
@@ -1021,7 +1102,8 @@ gcService.confirmGC = async (data, id) => {
                 number: trimmedNumber,
                 bookTypeValues: ['CN', 'GR', 'ConsignmentNote'],
                 customerId: existing.customerId,
-                branchId: existing.booking?.bookingBranchId || existing.servingBranchId,
+                branchId: existing.servingBranchId || existing.booking?.servingBranchId || existing.booking?.bookingBranchId,
+                servingBranchId: existing.servingBranchId || existing.booking?.servingBranchId,
                 clientId: existing.clientId,
                 companyId: existing.companyId,
                 docNumber: trimmedNumber,
@@ -1039,7 +1121,11 @@ gcService.confirmGC = async (data, id) => {
             if (existing.bookingId) {
                 await prisma.OM_BR_Header.update({
                     where: { id: existing.bookingId },
-                    data: { gcNumber: verifiedNumber },
+                    data: {
+                        gcNumber: verifiedNumber,
+                        ...(data.confirmBy ? { updateBy: data.confirmBy } : {}),
+                        updateAt: new Date(),
+                    },
                 });
             }
 
@@ -1106,6 +1192,8 @@ gcService.confirmGC = async (data, id) => {
                         confirmById: data.confirmById || existing.createdById,
                         confirmBy: data.confirmBy,
                         confirmAt: data.confirmAt || new Date(),
+                        updateBy: data.confirmBy || existing.booking?.createdBy || null,
+                        updateAt: new Date(),
                     });
                     await commonUtility.orderTracking({
                         bookingId: existing.bookingId,
@@ -1403,10 +1491,12 @@ gcService.checkCustomerPrePrinted = async ({
     customerId,
     date,
     branchId,
+    servingBranchId,
     clientId,
     companyId,
     tx,
 } = {}) => {
+    const effectiveBranchId = servingBranchId || branchId;
     if (!customerId || !String(customerId).trim()) {
         throw AppError.badRequest("customerId is required");
     }
@@ -1452,6 +1542,23 @@ gcService.checkCustomerPrePrinted = async ({
         };
 
         const findBookNature = async (filter) => {
+            const prePrintedBook = await prismaClient.MST_OPS_Stationary.findFirst({
+                where: {
+                    ...baseWhere,
+                    ...filter,
+                    nature: {
+                        codeValue: { in: ['Pre-Printed', 'PrePrinted', 'Pre Printed'], mode: 'insensitive' }
+                    }
+                },
+                include: {
+                    nature: { select: { codeValue: true } }
+                },
+                orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }]
+            });
+            if (prePrintedBook?.nature?.codeValue) {
+                return String(prePrintedBook.nature.codeValue).trim();
+            }
+
             const book = await prismaClient.MST_OPS_Stationary.findFirst({
                 where: {
                     ...baseWhere,
@@ -1460,7 +1567,7 @@ gcService.checkCustomerPrePrinted = async ({
                 include: {
                     nature: { select: { codeValue: true } }
                 },
-                orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }]
+                orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }]
             });
             return book?.nature?.codeValue ? String(book.nature.codeValue).trim() : null;
         };
@@ -1472,8 +1579,8 @@ gcService.checkCustomerPrePrinted = async ({
         }
 
         // 2. Branch level check (customerId is null)
-        if (branchId) {
-            const branchNature = await findBookNature({ branchId, customerId: null });
+        if (effectiveBranchId) {
+            const branchNature = await findBookNature({ branchId: effectiveBranchId, customerId: null });
             if (branchNature) {
                 return /pre-?printed/i.test(branchNature);
             }

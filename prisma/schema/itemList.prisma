@@ -49,6 +49,8 @@ model MST_INV_Item {
   depreciationMethod                   MST_GBL_GeneralCode?                          @relation("depreciation_Method", fields: [depreciationMethodId], references: [id])
   expectedLife                         Int?
   fsnCategoryId                        String?
+  abcCategoryId                        String?
+  fsn_abc                              String?
   metalTypeId                          String?
   metalType                            MST_GBL_GeneralCode?                          @relation("metal_Type", fields: [metalTypeId], references: [id])
   barCodePrint                         String? // SINGLE / MULTIPLE
@@ -84,6 +86,7 @@ model MST_INV_Item {
   volumeUom                            String?
   assetType                            MST_GBL_GeneralCode?                          @relation("asset_type", fields: [assetTypeId], references: [id])
   fsnCategory                          MST_GBL_GeneralCode?                          @relation("fsn_Category", fields: [fsnCategoryId], references: [id])
+  abcCategory                          MST_GBL_GeneralCode?                          @relation("abc_Category", fields: [abcCategoryId], references: [id])
   goodsService                         MST_GBL_GeneralCode                           @relation("goods_Service", fields: [goodsServiceId], references: [id])
   invTrackingMethod                    MST_GBL_GeneralCode?                          @relation("invTracking_Method", fields: [invTrackingMethodId], references: [id])
   itemType                             MST_GBL_GeneralCode                           @relation("item_Type", fields: [itemTypeId], references: [id])
@@ -162,6 +165,7 @@ model MST_INV_Item {
   vehicleTools                         FLT_Vehicle_Tool[]
   jobSheetTools                        FLT_Jobsheet_Tool[]
   toolVerificationHistories            FLT_Tool_Verification_History[]
+  tripDealCharges                      FLT_Trip_Deal_Charge[]
 
   @@unique([clientId, itemCode, itemName, itemId, companyId, deleted])
   @@schema("public")

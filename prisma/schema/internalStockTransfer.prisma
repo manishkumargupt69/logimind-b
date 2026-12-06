@@ -27,6 +27,9 @@ model INV_STN_Header {
   pickedBy             String?
   pickedById           String?
   pickedAt             DateTime?
+  packedBy             String?
+  packedById           String?
+  packedAt             DateTime?
   dispatchBy           String?
   dispatchById         String?
   dispatchAt           DateTime?

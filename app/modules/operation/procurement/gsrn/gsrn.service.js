@@ -1465,6 +1465,21 @@ gsrnService.finalSubmitGsrn = async (gsrnId, user, tx, finalStatusCode = "Submit
             const onHandSerialBatch = [];
             const dayWiseMovements = [];
 
+            if (!gsrn.storeId) {
+                const defaultStore = await transaction.MST_INV_Store.findFirst({
+                    where: { locationId: gsrn.branchId, deleted: false, ...(gsrn.companyId ? { companyId: gsrn.companyId } : {}) },
+                    orderBy: { createdAt: "asc" },
+                    select: { id: true },
+                });
+                if (defaultStore) {
+                    gsrn.storeId = defaultStore.id;
+                    await transaction.PRC_GSRN_Header.update({
+                        where: { id: gsrn.id },
+                        data: { storeId: gsrn.storeId },
+                    });
+                }
+            }
+
             for (const [index, detail] of gsrn.gsrnDetails.entries()) {
                 const srNo = detail.srNo || (index + 1);
                 const lotNo = `LOT-${gsrn.gsrnNumber}-${srNo}`;

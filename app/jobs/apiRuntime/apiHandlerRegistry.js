@@ -79,6 +79,11 @@ const handlers = {
         supportsManualTrigger: false,
         execute: null,
     },
+    'fleet.jobOrder.insert.sync': {
+        supportsSchedule: false,
+        supportsManualTrigger: false,
+        execute: null,
+    },
 };
 
 module.exports.getApiHandler = (handlerKey) => handlers[handlerKey]?.execute || null;

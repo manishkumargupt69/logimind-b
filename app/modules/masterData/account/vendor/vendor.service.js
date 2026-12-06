@@ -6,6 +6,7 @@ const AppError = require('../../../../shared/errors/AppError');
 const prisma = require("../../../../shared/prisma/prisma");
 const vendorRepository = require("./vendor.repository");
 const statusHandlerService = require("../../configuration/statusHandler/statusHandler.service");
+const { parseTdsPercentage } = require("./vendor.validator");
 const { shouldAutoCreateUser, createLinkedUser, syncLinkedUser } = require("../../../../shared/helpers/autoUserHelper");
 const {
     generateApiKey,
@@ -127,7 +128,7 @@ async function resolveAutoUserCompanyRole(tx, body) {
         return {
             userCompany: [],
             defaultCompanyId: body.companyId || body.contextUser?.companyId || null,
-            defaultBranchId: body.contextUser?.defaultBranchId || body.contextUser?.branchId || null,
+            defaultBranchId: body.contextUser?.defaultBranchId || body.contextUser?.branchId || body.branchId || null,
             defaultRoleId: null,
         };
     }
@@ -154,7 +155,7 @@ async function resolveAutoUserCompanyRole(tx, body) {
             defaultBranchId: comp.defaultBranchId || null,
         }));
     } else {
-        const defaultBranchId = contextUser.defaultBranchId || contextUser.branchId || null;
+        const defaultBranchId = contextUser.defaultBranchId || contextUser.branchId || body.branchId || null;
         userCompany = [
             {
                 companyId: companyId,
@@ -169,7 +170,7 @@ async function resolveAutoUserCompanyRole(tx, body) {
     return {
         userCompany,
         defaultCompanyId: contextUser.defaultCompanyId || companyId,
-        defaultBranchId: contextUser.defaultBranchId || contextUser.branchId || null,
+        defaultBranchId: contextUser.defaultBranchId || contextUser.branchId || body.branchId || null,
         defaultRoleId: targetRole.id,
     };
 }
@@ -198,8 +199,15 @@ async function applyUploadedDocuments(body, documentsMeta = [], files = [], cont
     }
 }
 
+function normalizeVendorTdsFields(body) {
+    if (Object.prototype.hasOwnProperty.call(body, "tdsPercentage")) {
+        body.tdsPercentage = parseTdsPercentage(body.tdsPercentage);
+    }
+}
+
 vendorService.addVendor = async (body, documentsMeta = [], files = []) => {
     try {
+        normalizeVendorTdsFields(body);
         await applyUploadedDocuments(body, documentsMeta, files);
 
         if (body.autoCodeGenerated === false) {
@@ -258,7 +266,7 @@ vendorService.addVendor = async (body, documentsMeta = [], files = []) => {
 
             await normalizeAssociatedBranchPayload(tx, body, false);
 
-            const { contextUser, ...cleanBody } = body;
+            const { contextUser, directApprove, isBulkUpload, ...cleanBody } = body;
 
             const autoCreateUser = await shouldAutoCreateVendorUser(body.clientId, body.companyId);
             const created = await vendorRepository.createVendor(tx, cleanBody);
@@ -316,6 +324,7 @@ vendorService.addVendor = async (body, documentsMeta = [], files = []) => {
 vendorService.updateVendor = async (body, id, documentsMeta = [], files = []) => {
     try {
         return prisma.$transaction(async (tx) => {
+            normalizeVendorTdsFields(body);
             const vendorData = await vendorRepository.findVendorById(tx, id);
             if (!vendorData) {
                 throw AppError.notFound("Vendor not found");
@@ -386,6 +395,8 @@ vendorService.updateVendor = async (body, id, documentsMeta = [], files = []) =>
 
             const {
                 contextUser,
+                directApprove,
+                isBulkUpload,
                 clientId,
                 companyId,
                 code,
@@ -476,6 +487,10 @@ vendorService.setVendorActiveStatus = async (id, isActive, actor, { reason = nul
                     deleted: false,
                     deletedBy: null,
                     deletedAt: null,
+                    blockReason: null,
+                    unblockBy: actor?.name || actor?.id,
+                    unblockAt: new Date(),
+                    unblockReason: reason || null,
                     statusId: targetStatusId,
                     updateBy: actor?.name || actor?.id,
                     updateAt: new Date(),
@@ -484,6 +499,10 @@ vendorService.setVendorActiveStatus = async (id, isActive, actor, { reason = nul
                     deleted: true,
                     deletedBy: actor?.name || actor?.id,
                     deletedAt: new Date(),
+                    blockReason: reason || null,
+                    unblockBy: null,
+                    unblockAt: null,
+                    unblockReason: null,
                     statusId: targetStatusId,
                     updateBy: actor?.name || actor?.id,
                     updateAt: new Date(),
@@ -583,6 +602,42 @@ vendorService.setVendorActiveStatus = async (id, isActive, actor, { reason = nul
         });
     } catch (err) {
         throw commonErrorHandler(err, "Vendor", "setVendorActiveStatus");
+    }
+};
+
+vendorService.getVendorActiveInactiveHistory = async (id, { page = 1, limit = 50 } = {}, actor = {}) => {
+    try {
+        const isSuperAdmin = actor?.role === "Super Admin" || actor?.isSuperAdmin === true;
+
+        const existingVendor = await vendorRepository.findVendorForActiveStatus(
+            prisma,
+            id,
+            actor?.clientId,
+            isSuperAdmin
+        );
+        if (!existingVendor) {
+            throw AppError.notFound("Vendor not found");
+        }
+
+        const safePage = Number(page) > 0 ? Number(page) : 1;
+        const safeLimit = Number(limit) > 0 ? Number(limit) : 50;
+
+        const [data, totalRecords] = await Promise.all([
+            vendorRepository.findActiveInactiveHistory(prisma, id, (safePage - 1) * safeLimit, safeLimit),
+            vendorRepository.countActiveInactiveHistory(prisma, id),
+        ]);
+
+        return {
+            message: "Vendor active/inactive history loaded successfully",
+            data: {
+                data,
+                totalRecords,
+                totalPages: Math.ceil(totalRecords / safeLimit),
+                currentPage: safePage,
+            },
+        };
+    } catch (err) {
+        throw commonErrorHandler(err, "Vendor", "getVendorActiveInactiveHistory");
     }
 };
 

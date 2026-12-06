@@ -15,6 +15,7 @@ const driverService = require("../modules/masterData/fleet/driver/driver.service
 const tripService = require("../modules/operation/fleet/trip/trip.service");
 const customerService = require("../modules/masterData/creditControl/customer/customer.service");
 const vendorService = require("../modules/masterData/account/vendor/vendor.service");
+const { parseTdsPercentage } = require("../modules/masterData/account/vendor/vendor.validator");
 const gsrnService = require("../modules/operation/procurement/gsrn/gsrn.service");
 const internalStockTransferService = require("../modules/operation/procurement/internalStockTransfer/internalStockTransfer.service");
 
@@ -30,6 +31,7 @@ const {
     resolveCountry,
     resolveBranch,
     resolveCustomer,
+    resolveBillingParty,
     resolveShipPoint,
     resolveVehicleType,
     resolveFleetTraffic,
@@ -576,7 +578,8 @@ standardService.addGC = async (body, documentsMeta = [], files = []) => {
             body.gcNumber = await commonUtility.generateCnNumber({
                 gcNumber: body.gcNumber,
                 customerId: body.customerId,
-                branchId: bookingBranch.id,
+                branchId: servingBranch?.id || bookingBranch.id,
+                servingBranchId: servingBranch?.id,
                 clientId: body.clientId,
                 companyId: body.companyId,
                 user: body.createdBy,
@@ -595,7 +598,8 @@ standardService.addGC = async (body, documentsMeta = [], files = []) => {
                     await commonUtility.autoGenerateShipmentLabelSerials({
                         shipmentDetails: body.shipmentDetails,
                         customerId: body.customerId,
-                        branchId: bookingBranch.id,
+                        branchId: servingBranch?.id || bookingBranch.id,
+                        servingBranchId: servingBranch?.id,
                         docNumber: body.gcNumber,
                         docType: 'CN',
                         user: body.createdBy,
@@ -1051,13 +1055,18 @@ standardService.addShipPoint = async (body) => {
             // 1. Resolve independent master & geo records in parallel (Phase 2)
             const branchLookup = (body.branchId ? null : (body.branchName || body.branch)) || null;
 
-            const [typeRecord, stateRecord, postalCodeRecord, customerRecord, branch] = await Promise.all([
+            const [typeRecord, stateRecord, postalCodeRecord, billingPartyRecord, branch] = await Promise.all([
                 resolveGeneralCode(tx, "ShipPointType", "Consignor-Consignee", "ShipPoint type 'Consignor-Consignee' not found in General Code."),
                 resolveState(tx, stateName, `State '${stateName}' not found.`),
                 resolvePostalCode(tx, postalCodeVal, `Postal code '${postalCodeVal}' not found.`),
-                resolveCustomer(tx, customerLookup, clientWhere, companyId, `Customer '${customerLookup}' not found.`),
+                resolveBillingParty(tx, customerLookup, clientWhere, companyId, `Billing Party '${customerLookup}' not found.`),
                 branchLookup ? resolveBranch(tx, branchLookup, clientId, companyId) : null,
             ]);
+
+            const customerRecord = billingPartyRecord.customer;
+            if (!customerRecord || customerRecord.deleted) {
+                throw AppError.notFound(`Customer linked to Billing Party '${customerLookup}' not found.`);
+            }
 
             const typeId = typeRecord.id;
             const stateId = stateRecord.id;
@@ -1879,10 +1888,10 @@ standardService.addCustomer = async (body) => {
 
         // 5. Parallel Duplicate Check & Master Lookups (Phase 2)
         const [
-            existingCustomer,
+            existingBP,
             companyTypeRecord,
             categoryRecord,
-            groupRecord,
+            groupRecordInit,
             lobRecord,
             salesPersonRecord,
             accountManagerRecord,
@@ -1890,27 +1899,14 @@ standardService.addCustomer = async (body) => {
             stateRecord,
             pincodeRecord,
         ] = await Promise.all([
-            // Check if Customer exists by code ONLY (UPSERT)
+            // Check if Billing Party exists by code (UPSERT)
             customerCode
-                ? prisma.MST_CC_Customer.findFirst({
+                ? prisma.MST_CC_BillingParty.findFirst({
                     where: {
                         code: { equals: customerCode, mode: "insensitive" },
                         ...clientWhere,
                         ...(companyId ? { companyId } : {}),
                         deleted: false,
-                    },
-                    select: {
-                        id: true,
-                        name: true,
-                        code: true,
-                        customerGroupId: true,
-                        panNo: true,
-                        cin: true,
-                        countryId: true,
-                        mobile: true,
-                        email: true,
-                        address1: true,
-                        address2: true,
                     },
                 })
                 : Promise.resolve(null),
@@ -2040,39 +2036,71 @@ standardService.addCustomer = async (body) => {
             if (!body.stateId && city.stateId) body.stateId = city.stateId;
         }
 
-        // 7. Check Customer Existence (UPSERT logic: match condition is customer code ONLY)
-        let targetCustomer = existingCustomer;
+        let groupRecord = groupRecordInit;
+        const bpCode = customerCode;
+        const bpName = name;
 
-        // CASE 2: Customer with matching code already exists -> Update Customer and Billing Party (UPSERT)
-        if (targetCustomer) {
-            const customerUpdateData = {};
+        // 7. Find Customer (via customerGroupId / customerGroupLookup / customerGroupName / existingBP.customerId)
+        let targetCustomer = null;
 
-            // If name changed, verify it does not collide with another customer
-            if (name && name.toLowerCase() !== targetCustomer.name.toLowerCase()) {
-                const nameConflict = await prisma.MST_CC_Customer.findFirst({
-                    where: {
-                        id: { not: targetCustomer.id },
-                        name: { equals: name, mode: "insensitive" },
-                        ...clientWhere,
-                        ...(companyId ? { companyId } : {}),
-                        deleted: false,
-                    },
-                    select: { id: true, code: true, name: true },
-                });
-                if (nameConflict) {
-                    throw AppError.badRequest(`Customer with name '${name}' already exists (${nameConflict.code}).`);
-                }
-                customerUpdateData.name = name;
-                customerUpdateData.nameCode = `${name} (${targetCustomer.code})`;
-            }
+        // A. If Customer Group was found, search Customer linked to this group
+        if (groupRecord) {
+            targetCustomer = await prisma.MST_CC_Customer.findFirst({
+                where: {
+                    customerGroupId: groupRecord.id,
+                    ...clientWhere,
+                    ...(companyId ? { companyId } : {}),
+                    deleted: false,
+                },
+            });
+        }
 
-            // Link or create Customer Group if provided
-            if (groupRecord && targetCustomer.customerGroupId !== groupRecord.id) {
-                customerUpdateData.customerGroupId = groupRecord.id;
-            } else if (customerGroupLookup && !groupRecord) {
+        // B. Search Customer by code = customerGroupLookup
+        if (!targetCustomer && customerGroupLookup) {
+            targetCustomer = await prisma.MST_CC_Customer.findFirst({
+                where: {
+                    code: { equals: customerGroupLookup, mode: "insensitive" },
+                    ...clientWhere,
+                    ...(companyId ? { companyId } : {}),
+                    deleted: false,
+                },
+            });
+        }
+
+        // C. Search Customer by name = customerGroupName or customerGroupLookup
+        const customerNameSearch = String(body.customerGroupName || body.customerGroup || "").trim();
+        if (!targetCustomer && customerNameSearch) {
+            targetCustomer = await prisma.MST_CC_Customer.findFirst({
+                where: {
+                    name: { equals: customerNameSearch, mode: "insensitive" },
+                    ...clientWhere,
+                    ...(companyId ? { companyId } : {}),
+                    deleted: false,
+                },
+            });
+        }
+
+        // D. Fallback: If existing Billing Party already has customerId, link to that Customer
+        if (!targetCustomer && existingBP?.customerId) {
+            targetCustomer = await prisma.MST_CC_Customer.findFirst({
+                where: {
+                    id: existingBP.customerId,
+                    ...clientWhere,
+                    ...(companyId ? { companyId } : {}),
+                    deleted: false,
+                },
+            });
+        }
+
+        let isNewCustomer = false;
+
+        // 8. If Customer not found, Create New Customer
+        if (!targetCustomer) {
+            // Ensure Customer Group exists
+            if (customerGroupLookup && !groupRecord) {
                 const groupCode = String(body.customerGroupCode || body.customerGroup || "").trim();
                 const groupName = String(body.customerGroupName || body.customerGroup || body.customerGroupCode || "").trim();
-                const newGroup = await prisma.MST_CC_Customer_Group.create({
+                groupRecord = await prisma.MST_CC_Customer_Group.create({
                     data: {
                         customerGroup: groupName || customerGroupLookup,
                         code: groupCode || customerGroupLookup,
@@ -2083,47 +2111,91 @@ standardService.addCustomer = async (body) => {
                         createdByRole: body.createdByRole || "Admin",
                     },
                 });
-                groupRecord = newGroup;
-                customerUpdateData.customerGroupId = newGroup.id;
             }
 
-            // Update Customer master fields if provided (UPSERT)
-            if (body.address1 && body.address1 !== targetCustomer.address1) customerUpdateData.address1 = body.address1;
-            if (body.address2 !== undefined) customerUpdateData.address2 = body.address2;
-            if (body.cityId) customerUpdateData.cityId = body.cityId;
-            if (body.stateId) customerUpdateData.stateId = body.stateId;
-            if (body.postalCodeId) customerUpdateData.postalCodeId = body.postalCodeId;
-            if (body.countryId) customerUpdateData.countryId = body.countryId;
-            if (body.mobile) customerUpdateData.mobile = body.mobile;
-            if (body.email) customerUpdateData.email = body.email;
-            if (body.website) customerUpdateData.website = body.website;
-            if (body.panNo) customerUpdateData.panNo = body.panNo;
-            if (body.tanNo) customerUpdateData.tanNo = body.tanNo;
-            if (body.cin) customerUpdateData.cin = body.cin;
+            const customerName = customerNameSearch || name;
+            const customerPayload = { ...body };
+            customerPayload.name = customerName;
+            customerPayload.autoCodeGenerated = true;
+            delete customerPayload.code;
+            delete customerPayload.customerCode;
+            if (groupRecord) {
+                customerPayload.customerGroupId = groupRecord.id;
+            }
+
+            // Normalize numbers & booleans for Customer
+            if (customerPayload.creditLimit !== undefined && customerPayload.creditLimit !== null && customerPayload.creditLimit !== "") {
+                customerPayload.creditLimit = parseFloat(customerPayload.creditLimit);
+            }
+            if (customerPayload.clientVendorRating !== undefined && customerPayload.clientVendorRating !== null && customerPayload.clientVendorRating !== "") {
+                customerPayload.clientVendorRating = parseInt(customerPayload.clientVendorRating, 10);
+            }
+            if (customerPayload.grRequired !== undefined) customerPayload.grRequired = Boolean(customerPayload.grRequired);
+            if (customerPayload.rateOnFirstGr !== undefined) customerPayload.rateOnFirstGr = Boolean(customerPayload.rateOnFirstGr);
+            if (customerPayload.billingDateManual !== undefined) customerPayload.billingDateManual = Boolean(customerPayload.billingDateManual);
+            if (customerPayload.blacklisted !== undefined) customerPayload.blacklisted = Boolean(customerPayload.blacklisted);
+            if (customerPayload.supplementaryBillWithoutMainBill !== undefined) customerPayload.supplementaryBillWithoutMainBill = Boolean(customerPayload.supplementaryBillWithoutMainBill);
+            if (customerPayload.isRateChartLocked !== undefined) customerPayload.isRateChartLocked = Boolean(customerPayload.isRateChartLocked);
+            if (customerPayload.isCNSAddAllowed !== undefined) customerPayload.isCNSAddAllowed = Boolean(customerPayload.isCNSAddAllowed);
+            if (customerPayload.orderBreakAllowed !== undefined) customerPayload.orderBreakAllowed = Boolean(customerPayload.orderBreakAllowed);
+            if (customerPayload.multiCNAllowed !== undefined) customerPayload.multiCNAllowed = Boolean(customerPayload.multiCNAllowed);
+            if (customerPayload.CNBreakAllowed !== undefined) customerPayload.CNBreakAllowed = Boolean(customerPayload.CNBreakAllowed);
+
+            // Delete transient lookup fields
+            delete customerPayload.companyType;
+            delete customerPayload.companyTypeName;
+            delete customerPayload.category;
+            delete customerPayload.categoryName;
+            delete customerPayload.payCategory;
+            delete customerPayload.customerGroup;
+            delete customerPayload.customerGroupName;
+            delete customerPayload.customerGroupCode;
+            delete customerPayload.LOB;
+            delete customerPayload.lob;
+            delete customerPayload.LOBName;
+            delete customerPayload.lobName;
+            delete customerPayload.salesPerson;
+            delete customerPayload.salesPersonName;
+            delete customerPayload.salesPersonCode;
+            delete customerPayload.accountManager;
+            delete customerPayload.accountManagerName;
+            delete customerPayload.accountManagerCode;
+            delete customerPayload.country;
+            delete customerPayload.countryName;
+            delete customerPayload.countryCode;
+            delete customerPayload.state;
+            delete customerPayload.stateName;
+            delete customerPayload.stateCode;
+            delete customerPayload.city;
+            delete customerPayload.cityName;
+            delete customerPayload.postalCode;
+            delete customerPayload.pincode;
+            delete customerPayload.categories;
+
+            const customerRes = await customerService.addCustomer(customerPayload);
+            targetCustomer = customerRes?.data || customerRes;
+            isNewCustomer = true;
+        } else {
+            // Existing customer: update common fields if provided
+            const customerUpdateData = {};
+            if (groupRecord && targetCustomer.customerGroupId !== groupRecord.id) {
+                customerUpdateData.customerGroupId = groupRecord.id;
+            }
+            if (body.panNo && body.panNo !== targetCustomer.panNo) customerUpdateData.panNo = body.panNo;
+            if (body.tanNo && body.tanNo !== targetCustomer.tanNo) customerUpdateData.tanNo = body.tanNo;
+            if (body.cin && body.cin !== targetCustomer.cin) customerUpdateData.cin = body.cin;
             if (body.creditLimit !== undefined && body.creditLimit !== null && body.creditLimit !== "") {
                 customerUpdateData.creditLimit = parseFloat(body.creditLimit);
             }
-            if (body.salesPersonId) customerUpdateData.salesPersonId = body.salesPersonId;
-            if (body.accountManagerId) customerUpdateData.accountManagerId = body.accountManagerId;
-            if (categoryLookup && body.categoryId) {
-                customerUpdateData.categoryId = body.categoryId;
-            } else if (!targetCustomer.categoryId && body.categoryId) {
-                customerUpdateData.categoryId = body.categoryId;
-            }
-            if (companyTypeLookup && body.companyTypeId) {
-                customerUpdateData.companyTypeId = body.companyTypeId;
-            } else if (!targetCustomer.companyTypeId && body.companyTypeId) {
-                customerUpdateData.companyTypeId = body.companyTypeId;
-            }
-            if (lobLookup && body.LOBId) {
-                customerUpdateData.LOBId = body.LOBId;
-            } else if (!targetCustomer.LOBId && body.LOBId) {
-                customerUpdateData.LOBId = body.LOBId;
-            }
+            if (body.salesPersonId && body.salesPersonId !== targetCustomer.salesPersonId) customerUpdateData.salesPersonId = body.salesPersonId;
+            if (body.accountManagerId && body.accountManagerId !== targetCustomer.accountManagerId) customerUpdateData.accountManagerId = body.accountManagerId;
+            if (body.categoryId && body.categoryId !== targetCustomer.categoryId) customerUpdateData.categoryId = body.categoryId;
+            if (body.companyTypeId && body.companyTypeId !== targetCustomer.companyTypeId) customerUpdateData.companyTypeId = body.companyTypeId;
+            if (body.LOBId && body.LOBId !== targetCustomer.LOBId) customerUpdateData.LOBId = body.LOBId;
             if (body.grRequired !== undefined) customerUpdateData.grRequired = Boolean(body.grRequired);
             if (body.rateOnFirstGr !== undefined) customerUpdateData.rateOnFirstGr = Boolean(body.rateOnFirstGr);
             if (body.billingDateManual !== undefined) customerUpdateData.billingDateManual = Boolean(body.billingDateManual);
-            if (body.clientVendorCode) customerUpdateData.clientVendorCode = body.clientVendorCode;
+            if (body.clientVendorCode && body.clientVendorCode !== targetCustomer.clientVendorCode) customerUpdateData.clientVendorCode = body.clientVendorCode;
             if (body.clientVendorRating !== undefined && body.clientVendorRating !== null && body.clientVendorRating !== "") {
                 customerUpdateData.clientVendorRating = parseInt(body.clientVendorRating, 10);
             }
@@ -2205,109 +2277,68 @@ standardService.addCustomer = async (body) => {
                     data: customerUpdateData,
                 });
             }
-
-            const billingPartyCode = targetCustomer.code || customerCode;
-
-            // Check if Billing Party exists for this customer (UPSERT)
-            const existingBP = await prisma.MST_CC_BillingParty.findFirst({
-                where: {
-                    clientId,
-                    companyId,
-                    deleted: false,
-                    OR: [
-                        { customerId: targetCustomer.id },
-                        { code: billingPartyCode },
-                        { customerCode: targetCustomer.code },
-                    ],
-                },
-            });
-
-            const primaryGst = rawGstDetail[0];
-            const gstNo = primaryGst?.gstNo || body.gstNo || null;
-            const gstRegistered = Boolean(gstNo);
-
-            let billingParty;
-            let isBpUpdated = false;
-
-            if (existingBP) {
-                billingParty = await prisma.MST_CC_BillingParty.update({
-                    where: { id: existingBP.id },
-                    data: {
-                        name: body.name || existingBP.name,
-                        nameCode: `${body.name || existingBP.name} (${existingBP.code})`,
-                        customerCategory: categoryRecord?.codeValue || categoryLookup || existingBP.customerCategory || "Paid",
-                        cin: body.cin || targetCustomer.cin || existingBP.cin,
-                        address1: body.address1 || existingBP.address1,
-                        address2: body.address2 !== undefined ? body.address2 : existingBP.address2,
-                        cityId: body.cityId || existingBP.cityId,
-                        stateId: body.stateId || existingBP.stateId,
-                        postalCodeId: body.postalCodeId || existingBP.postalCodeId,
-                        countryId: body.countryId || existingBP.countryId || targetCustomer.countryId,
-                        contactPerson: rawContacts[0]?.name || body.name || existingBP.contactPerson,
-                        role: rawContacts[0]?.role || existingBP.role,
-                        contactEmail: rawContacts[0]?.email || body.email || existingBP.contactEmail,
-                        contactPhone: rawContacts[0]?.phone || body.mobile || existingBP.contactPhone,
-                        ...(gstNo ? { gstRegistered, gstNo } : {}),
-                        panNo: body.panNo || targetCustomer.panNo || existingBP.panNo,
-                        updateAt: new Date(),
-                        updateBy: body.updateBy || body.createdBy || "Standard API",
-                    },
-                });
-                isBpUpdated = true;
-            } else {
-                billingParty = await prisma.MST_CC_BillingParty.create({
-                    data: {
-                        code: billingPartyCode,
-                        customerCode: targetCustomer.code,
-                        name: body.name,
-                        nameCode: `${body.name} (${billingPartyCode})`,
-                        customerCategory: categoryRecord?.codeValue || categoryLookup || "Paid",
-                        customerId: targetCustomer.id,
-                        cin: body.cin || targetCustomer.cin || null,
-                        address1: body.address1 || null,
-                        address2: body.address2 || null,
-                        cityId: body.cityId || null,
-                        stateId: body.stateId || null,
-                        postalCodeId: body.postalCodeId || null,
-                        countryId: body.countryId || targetCustomer.countryId,
-                        billingBranchId: null,
-                        contactPerson: rawContacts[0]?.name || body.name,
-                        role: rawContacts[0]?.role || null,
-                        contactEmail: rawContacts[0]?.email || body.email || null,
-                        contactPhone: rawContacts[0]?.phone || body.mobile || null,
-                        gstRegistered,
-                        gstNo,
-                        panNo: body.panNo || targetCustomer.panNo || null,
-                        clientId,
-                        companyId,
-                        createdBy: body.createdBy || "Standard API",
-                        createdById: body.createdById || "SYSTEM",
-                        createdByRole: body.createdByRole || "Admin",
-                    },
-                });
-            }
-
-            return {
-                message: isBpUpdated
-                    ? `Customer '${targetCustomer.name}' (${targetCustomer.code}) and Billing Party updated successfully.`
-                    : `Customer '${targetCustomer.name}' (${targetCustomer.code}) updated successfully.`,
-                isNewCustomer: false,
-                isUpdated: true,
-                data: {
-                    customer: targetCustomer,
-                    billingParty,
-                },
-            };
         }
 
-        // CASE 1: Customer does not exist -> Create Customer Group (if provided), Customer, and Billing Party
-        if (customerGroupLookup && !groupRecord) {
-            const groupCode = String(body.customerGroupCode || body.customerGroup || "").trim();
-            const groupName = String(body.customerGroupName || body.customerGroup || body.customerGroupCode || "").trim();
-            const newGroup = await prisma.MST_CC_Customer_Group.create({
+        // 9. Create or Update Billing Party linked to targetCustomer
+        const billingPartyCode = bpCode || targetCustomer.code;
+        const primaryGst = rawGstDetail[0];
+        const gstNo = primaryGst?.gstNo || body.gstNo || null;
+        const gstRegistered = Boolean(gstNo);
+
+        let billingParty;
+        let isBpUpdated = false;
+
+        if (existingBP) {
+            billingParty = await prisma.MST_CC_BillingParty.update({
+                where: { id: existingBP.id },
                 data: {
-                    customerGroup: groupName || customerGroupLookup,
-                    code: groupCode || customerGroupLookup,
+                    name: bpName || existingBP.name,
+                    nameCode: `${bpName || existingBP.name} (${existingBP.code})`,
+                    customerCategory: categoryRecord?.codeValue || categoryLookup || existingBP.customerCategory || "Paid",
+                    customerId: targetCustomer.id,
+                    customerCode: targetCustomer.code,
+                    cin: body.cin || targetCustomer.cin || existingBP.cin,
+                    address1: body.address1 || existingBP.address1,
+                    address2: body.address2 !== undefined ? body.address2 : existingBP.address2,
+                    cityId: body.cityId || existingBP.cityId,
+                    stateId: body.stateId || existingBP.stateId,
+                    postalCodeId: body.postalCodeId || existingBP.postalCodeId,
+                    countryId: body.countryId || existingBP.countryId || targetCustomer.countryId,
+                    contactPerson: rawContacts[0]?.name || bpName || existingBP.contactPerson,
+                    role: rawContacts[0]?.role || existingBP.role,
+                    contactEmail: rawContacts[0]?.email || body.email || existingBP.contactEmail,
+                    contactPhone: rawContacts[0]?.phone || body.mobile || existingBP.contactPhone,
+                    ...(gstNo ? { gstRegistered, gstNo } : {}),
+                    panNo: body.panNo || targetCustomer.panNo || existingBP.panNo,
+                    updateAt: new Date(),
+                    updateBy: body.updateBy || body.createdBy || "Standard API",
+                },
+            });
+            isBpUpdated = true;
+        } else {
+            billingParty = await prisma.MST_CC_BillingParty.create({
+                data: {
+                    code: billingPartyCode,
+                    customerCode: targetCustomer.code,
+                    name: bpName,
+                    nameCode: `${bpName} (${billingPartyCode})`,
+                    customerCategory: categoryRecord?.codeValue || categoryLookup || "Paid",
+                    customerId: targetCustomer.id,
+                    cin: body.cin || targetCustomer.cin || null,
+                    address1: body.address1 || null,
+                    address2: body.address2 || null,
+                    cityId: body.cityId || null,
+                    stateId: body.stateId || null,
+                    postalCodeId: body.postalCodeId || null,
+                    countryId: body.countryId || targetCustomer.countryId,
+                    billingBranchId: null,
+                    contactPerson: rawContacts[0]?.name || bpName,
+                    role: rawContacts[0]?.role || null,
+                    contactEmail: rawContacts[0]?.email || body.email || null,
+                    contactPhone: rawContacts[0]?.phone || body.mobile || null,
+                    gstRegistered,
+                    gstNo,
+                    panNo: body.panNo || targetCustomer.panNo || null,
                     clientId,
                     companyId,
                     createdBy: body.createdBy || "Standard API",
@@ -2315,130 +2346,16 @@ standardService.addCustomer = async (body) => {
                     createdByRole: body.createdByRole || "Admin",
                 },
             });
-            body.customerGroupId = newGroup.id;
-        } else if (groupRecord) {
-            body.customerGroupId = groupRecord.id;
         }
-
-
-        // Pre-validate billing party code if manual code passed
-        if (body.code && String(body.code).trim()) {
-            const bpCode = String(body.code).trim();
-            const existingBP = await prisma.MST_CC_BillingParty.findFirst({
-                where: {
-                    clientId,
-                    code: bpCode,
-                    companyId,
-                    deleted: false,
-                },
-            });
-            if (existingBP) {
-                throw AppError.badRequest(`Billing Party with code '${bpCode}' already exists.`);
-            }
-        }
-        // 12. Normalize Numbers & Booleans
-        if (body.creditLimit !== undefined && body.creditLimit !== null && body.creditLimit !== "") {
-            body.creditLimit = parseFloat(body.creditLimit);
-        }
-        if (body.clientVendorRating !== undefined && body.clientVendorRating !== null && body.clientVendorRating !== "") {
-            body.clientVendorRating = parseInt(body.clientVendorRating, 10);
-        }
-        if (body.grRequired !== undefined) body.grRequired = Boolean(body.grRequired);
-        if (body.rateOnFirstGr !== undefined) body.rateOnFirstGr = Boolean(body.rateOnFirstGr);
-        if (body.billingDateManual !== undefined) body.billingDateManual = Boolean(body.billingDateManual);
-        if (body.blacklisted !== undefined) body.blacklisted = Boolean(body.blacklisted);
-        if (body.supplementaryBillWithoutMainBill !== undefined) body.supplementaryBillWithoutMainBill = Boolean(body.supplementaryBillWithoutMainBill);
-        if (body.isRateChartLocked !== undefined) body.isRateChartLocked = Boolean(body.isRateChartLocked);
-        if (body.isCNSAddAllowed !== undefined) body.isCNSAddAllowed = Boolean(body.isCNSAddAllowed);
-        if (body.orderBreakAllowed !== undefined) body.orderBreakAllowed = Boolean(body.orderBreakAllowed);
-        if (body.multiCNAllowed !== undefined) body.multiCNAllowed = Boolean(body.multiCNAllowed);
-        if (body.CNBreakAllowed !== undefined) body.CNBreakAllowed = Boolean(body.CNBreakAllowed);
-        if (body.code && String(body.code).trim()) {
-            body.code = String(body.code).trim();
-            if (body.autoCodeGenerated === undefined) {
-                body.autoCodeGenerated = false;
-            }
-        }
-        if (body.autoCodeGenerated !== undefined) body.autoCodeGenerated = Boolean(body.autoCodeGenerated);
-
-        // 13. Delete Transient Lookup Fields
-        delete body.companyType;
-        delete body.companyTypeName;
-        delete body.category;
-        delete body.categoryName;
-        delete body.payCategory;
-        delete body.customerGroup;
-        delete body.customerGroupName;
-        delete body.customerGroupCode;
-        delete body.LOB;
-        delete body.lob;
-        delete body.LOBName;
-        delete body.lobName;
-        delete body.salesPerson;
-        delete body.salesPersonName;
-        delete body.salesPersonCode;
-        delete body.accountManager;
-        delete body.accountManagerName;
-        delete body.accountManagerCode;
-        delete body.country;
-        delete body.countryName;
-        delete body.countryCode;
-        delete body.state;
-        delete body.stateName;
-        delete body.stateCode;
-        delete body.city;
-        delete body.cityName;
-        delete body.postalCode;
-        delete body.pincode;
-        delete body.customerCode;
-        delete body.categories;
-
-        // 14. Delegate to customerService.addCustomer for transactional creation & linked user
-        const customerRes = await customerService.addCustomer(body);
-        const createdCustomer = customerRes?.data || customerRes;
-
-        // 15. Create linked Billing Party for the new Customer
-        const billingPartyCode = createdCustomer.code || body.code;
-        const primaryGst = rawGstDetail[0];
-        const gstNo = primaryGst?.gstNo || body.gstNo || null;
-        const gstRegistered = Boolean(gstNo);
-
-        const billingParty = await prisma.MST_CC_BillingParty.create({
-            data: {
-                code: billingPartyCode,
-                customerCode: createdCustomer.code,
-                name: createdCustomer.name,
-                nameCode: `${createdCustomer.name} (${billingPartyCode})`,
-                customerCategory: categoryRecord?.codeValue || categoryLookup || "Paid",
-                customerId: createdCustomer.id,
-                cin: body.cin || null,
-                address1: body.address1 || null,
-                address2: body.address2 || null,
-                cityId: body.cityId || null,
-                stateId: body.stateId || null,
-                postalCodeId: body.postalCodeId || null,
-                countryId: body.countryId || createdCustomer.countryId,
-                billingBranchId: null,
-                contactPerson: rawContacts[0]?.name || createdCustomer.name,
-                role: rawContacts[0]?.role || null,
-                contactEmail: rawContacts[0]?.email || createdCustomer.email || null,
-                contactPhone: rawContacts[0]?.phone || createdCustomer.mobile || null,
-                gstRegistered,
-                gstNo,
-                panNo: body.panNo || createdCustomer.panNo || null,
-                clientId,
-                companyId,
-                createdBy: body.createdBy || "Standard API",
-                createdById: body.createdById || "SYSTEM",
-                createdByRole: body.createdByRole || "Admin",
-            },
-        });
 
         return {
-            message: "Customer and Billing Party created successfully",
-            isNewCustomer: true,
+            message: isBpUpdated
+                ? `Customer '${targetCustomer.name}' (${targetCustomer.code}) and Billing Party '${billingParty.name}' (${billingParty.code}) updated successfully.`
+                : `Customer '${targetCustomer.name}' (${targetCustomer.code}) and Billing Party '${billingParty.name}' (${billingParty.code}) created successfully.`,
+            isNewCustomer,
+            isUpdated: isBpUpdated,
             data: {
-                customer: createdCustomer,
+                customer: targetCustomer,
                 billingParty,
             },
         };
@@ -4170,6 +4087,9 @@ standardService.addVendor = async (body, documentsMeta = [], files = []) => {
         }
         if (body.tdsRate !== undefined && body.tdsRate !== null && body.tdsRate !== "") {
             body.tdsRate = parseFloat(body.tdsRate);
+        }
+        if (body.tdsPercentage !== undefined) {
+            body.tdsPercentage = parseTdsPercentage(body.tdsPercentage);
         }
 
         // Direct Vendor Status: resolve to "Approved"

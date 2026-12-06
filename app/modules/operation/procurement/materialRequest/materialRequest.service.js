@@ -450,6 +450,8 @@ mrService.issueMaterial = async (body) => {
                     throw AppError.badRequest("No stock available in lots");
                 }
 
+                const issueTimeStockQty = lots.reduce((sum, lot) => sum + Number(lot.qty || 0), 0);
+
                 const isSerialized = lots.some(lot => lot.onHandInventorySerials?.length > 0);
 
                 let allocations = [];
@@ -875,6 +877,7 @@ mrService.issueMaterial = async (body) => {
                         await tx.FLT_Material_Against_Jobsheet.update({
                             where: { id: jsMat.id },
                             data: {
+                                stockQty: issueTimeStockQty,
                                 issuedQty: currentIssued,
                                 balanceQty: balanceQty,
                                 toBeReturnedQty: toBeReturned,

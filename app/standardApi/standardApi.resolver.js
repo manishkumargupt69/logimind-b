@@ -136,6 +136,28 @@ const resolveCustomer = async (db, customerLookup, clientWhere = {}, companyId =
     return record;
 };
 
+const resolveBillingParty = async (db, billingPartyLookup, clientWhere = {}, companyId = null, errorMsg) => {
+    if (!billingPartyLookup) return null;
+    const lookup = String(billingPartyLookup).trim();
+    const record = await db.MST_CC_BillingParty.findFirst({
+        where: {
+            deleted: false,
+            OR: [
+                { code: { equals: lookup, mode: 'insensitive' } },
+                { nameCode: { equals: lookup, mode: 'insensitive' } },
+                { name: { equals: lookup, mode: 'insensitive' } },
+            ],
+            ...clientWhere,
+            ...(companyId ? { companyId } : {}),
+        },
+        include: {
+            customer: true,
+        },
+    });
+    if (!record && errorMsg) throw AppError.notFound(errorMsg);
+    return record;
+};
+
 const resolveShipPoint = async (db, shipPointLookup, clientWhere = {}, companyId = null, errorMsg) => {
     if (!shipPointLookup) return null;
     const lookup = String(shipPointLookup).trim();
@@ -326,6 +348,7 @@ module.exports = {
     resolveCountry,
     resolveBranch,
     resolveCustomer,
+    resolveBillingParty,
     resolveShipPoint,
     resolveVehicleType,
     resolveFleetTraffic,

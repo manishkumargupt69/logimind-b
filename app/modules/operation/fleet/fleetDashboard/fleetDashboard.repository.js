@@ -391,4 +391,292 @@ fleetDashboardRepository.fetchDriverTripsForDateRange = async ({
     });
 };
 
+/**
+ * Fetch JobSheets for Jobsheet Dashboard Summary
+ */
+fleetDashboardRepository.fetchJobSheetsForSummary = async ({
+    clientId,
+    companyId = null,
+    locationId = null,
+    vehicleId = null,
+    startDate = null,
+    endDate = null,
+}) => {
+    const where = {
+        clientId,
+        ...(companyId ? { companyId } : {}),
+        ...(locationId ? { locationId } : {}),
+        ...(vehicleId ? { vehicleId } : {}),
+        status: {
+            codeValue: { not: "Cancelled" },
+        },
+        ...(startDate && endDate ? {
+            OR: [
+                { vehicleInDate: { gte: startDate, lte: endDate } },
+                { createdAt: { gte: startDate, lte: endDate } },
+            ],
+        } : {}),
+    };
+
+    return prisma.FLT_JobSheet_Header.findMany({
+        where,
+        select: {
+            id: true,
+            jobSheetNumber: true,
+            vehicleId: true,
+            vehicleNumber: true,
+            locationId: true,
+            locationName: true,
+            workshopType: true,
+            vehicleInDate: true,
+            vehicleOutDate: true,
+            expectedCompletionDate: true,
+            actualCompletionDate: true,
+            kmReading: true,
+            createdAt: true,
+            status: {
+                select: { id: true, codeValue: true, description: true },
+            },
+            type: {
+                select: { id: true, codeValue: true, description: true },
+            },
+            location: {
+                select: { id: true, branchName: true, branchCode: true },
+            },
+        },
+        orderBy: { vehicleInDate: "desc" },
+    });
+};
+
+/**
+ * Fetch materials consumed/issued for JobSheets
+ */
+fleetDashboardRepository.fetchMaterialConsumptionForJobSheets = async ({
+    clientId,
+    companyId = null,
+    locationId = null,
+    vehicleId = null,
+    startDate = null,
+    endDate = null,
+}) => {
+    const where = {
+        clientId,
+        ...(companyId ? { companyId } : {}),
+        jobSheet: {
+            status: {
+                codeValue: { not: "Cancelled" },
+            },
+            ...(locationId ? { locationId } : {}),
+            ...(vehicleId ? { vehicleId } : {}),
+            ...(startDate && endDate ? {
+                OR: [
+                    { vehicleInDate: { gte: startDate, lte: endDate } },
+                    { createdAt: { gte: startDate, lte: endDate } },
+                ],
+            } : {}),
+        },
+        OR: [
+            { consumedQty: { gt: 0 } },
+            { issuedQty: { gt: 0 } },
+        ],
+    };
+
+    return prisma.FLT_Material_Against_Jobsheet.findMany({
+        where,
+        select: {
+            id: true,
+            jobSheetId: true,
+            itemId: true,
+            requiredQty: true,
+            issuedQty: true,
+            consumedQty: true,
+            totalAmount: true,
+            item: {
+                select: {
+                    id: true,
+                    itemCode: true,
+                    itemName: true,
+                    uom: true,
+                },
+            },
+            itemGroup: {
+                select: { id: true, itemGroupName: true },
+            },
+            jobSheet: {
+                select: {
+                    id: true,
+                    jobSheetNumber: true,
+                    vehicleNumber: true,
+                },
+            },
+        },
+    });
+};
+
+/**
+ * Fetch work items assigned to JobSheets
+ */
+fleetDashboardRepository.fetchWorkItemsForJobSheets = async ({
+    clientId,
+    companyId = null,
+    locationId = null,
+    vehicleId = null,
+    startDate = null,
+    endDate = null,
+}) => {
+    const where = {
+        jobSheet: {
+            clientId,
+            ...(companyId ? { companyId } : {}),
+            status: {
+                codeValue: { not: "Cancelled" },
+            },
+            ...(locationId ? { locationId } : {}),
+            ...(vehicleId ? { vehicleId } : {}),
+            ...(startDate && endDate ? {
+                OR: [
+                    { vehicleInDate: { gte: startDate, lte: endDate } },
+                    { createdAt: { gte: startDate, lte: endDate } },
+                ],
+            } : {}),
+        },
+        isRemoved: false,
+    };
+
+    return prisma.FLT_Jobsheet_Preventive_Maintenance.findMany({
+        where,
+        select: {
+            id: true,
+            jobSheetId: true,
+            workItemId: true,
+            workGroupId: true,
+            workStatus: true,
+            dueDate: true,
+            dueKm: true,
+            workItem: {
+                select: {
+                    id: true,
+                    itemCode: true,
+                    itemName: true,
+                },
+            },
+            workGroup: {
+                select: {
+                    id: true,
+                    itemSubGroupName: true,
+                },
+            },
+            jobSheet: {
+                select: {
+                    id: true,
+                    jobSheetNumber: true,
+                    vehicleNumber: true,
+                },
+            },
+        },
+    });
+};
+
+/**
+ * Fetch vehicles, active PM schedules, open jobsheets, and last completed work items for PM overdue calculation
+ */
+fleetDashboardRepository.fetchVehiclesAndPMSchedules = async ({
+    clientId,
+    companyId = null,
+    locationId = null,
+    vehicleId = null,
+}) => {
+    // 1. Fetch targeted vehicles
+    const vehicles = await prisma.MST_FLT_Vehicle.findMany({
+        where: {
+            clientId,
+            ...(companyId ? { companyId } : {}),
+            ...(locationId ? { fleetTraffic: { branchId: locationId } } : {}),
+            ...(vehicleId ? { id: vehicleId } : {}),
+        },
+        select: {
+            id: true,
+            vehicleNumber: true,
+            makeId: true,
+            modelId: true,
+            initialKm: true,
+            initialKmDate: true,
+            totalKilometer: true,
+            totalKilometerDate: true,
+            registrationDate: true,
+            model: {
+                select: { id: true, modelName: true },
+            },
+            make: {
+                select: { id: true, name: true },
+            },
+            vehicleStatus: {
+                select: { id: true, codeValue: true },
+            },
+        },
+    });
+
+    if (!vehicles.length) {
+        return { vehicles: [], pmSchedules: [], openJobSheets: [], lastCompletedWorks: [] };
+    }
+
+    const vehicleIds = vehicles.map((v) => v.id);
+    const makeIds = Array.from(new Set(vehicles.map((v) => v.makeId).filter(Boolean)));
+
+    // 2. Fetch PM schedules, open jobsheets, and distinct last completed works only for targeted vehicles
+    const [pmSchedules, openJobSheets, lastCompletedWorks] = await Promise.all([
+        prisma.MST_FLT_PM_Schedule_Header.findMany({
+            where: {
+                clientId,
+                deleted: false,
+                ...(companyId ? { companyId } : {}),
+                ...(makeIds.length ? { makeId: { in: makeIds } } : {}),
+            },
+            include: {
+                details: {
+                    include: {
+                        workItem: {
+                            select: { id: true, itemCode: true, itemName: true },
+                        },
+                        workGroup: {
+                            select: { id: true, itemSubGroupName: true },
+                        },
+                    },
+                },
+            },
+        }),
+        prisma.FLT_JobSheet_Header.findMany({
+            where: {
+                clientId,
+                vehicleId: { in: vehicleIds },
+                ...(companyId ? { companyId } : {}),
+                status: {
+                    codeValue: { notIn: ["Operationally Closed", "Cancelled"] },
+                },
+            },
+            select: {
+                id: true,
+                jobSheetNumber: true,
+                vehicleId: true,
+                status: { select: { codeValue: true } },
+            },
+        }),
+        prisma.FLT_WorkItem_Against_Jobsheet.findMany({
+            where: {
+                vehicleId: { in: vehicleIds },
+            },
+            distinct: ["vehicleId", "workItemId"],
+            orderBy: { currentDate: "desc" },
+            select: {
+                vehicleId: true,
+                workItemId: true,
+                currentDate: true,
+                kmReading: true,
+            },
+        }),
+    ]);
+
+    return { vehicles, pmSchedules, openJobSheets, lastCompletedWorks };
+};
+
 module.exports = fleetDashboardRepository;

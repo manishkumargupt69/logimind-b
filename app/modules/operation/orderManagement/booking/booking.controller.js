@@ -545,8 +545,8 @@ const enrichContractRateFiltersWithBookingTotals = async (filters, user, company
  *
  * /booking/confirm/{id}:
  *   put:
- *     summary: Confirm booking by ID
- *     description: Confirms the booking and writes tracking events. When the service network is not pickup-and-delivery, consignor drop is enabled, and CN is not yet generated, this flow may also auto-create a CN and hub inventory rows.
+ *     summary: Confirm booking by ID or multiple bookings
+ *     description: "Confirms single booking by path ID or multiple bookings when providing `{ ids: [...] }` in the request body. Writes tracking events, and when applicable generates CN and hub inventory rows."
  *     tags: [BookingRequest]
  *     security:
  *       - TokenAuth: []
@@ -556,18 +556,25 @@ const enrichContractRateFiltersWithBookingTotals = async (filters, user, company
  *     parameters:
  *       - in: path
  *         name: id
- *         required: true
- *         description: Booking Request ID
+ *         required: false
+ *         description: Booking Request ID (optional when providing ids array in body)
  *         schema:
  *           type: string
  *           format: uuid
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               ids:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: uuid
  *     responses:
  *       200:
- *         description: Booking confirmed successfully
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/BookingRequest'
+ *         description: Booking(s) confirmed successfully
  *
  */
 
@@ -644,6 +651,45 @@ const enrichContractRateFiltersWithBookingTotals = async (filters, user, company
 
 router.all("*", authService.validate);
 
+async function enrichBookingJobsWithCnNumber(bookingRecord) {
+  if (!bookingRecord || !Array.isArray(bookingRecord.bookingJobs) || bookingRecord.bookingJobs.length === 0) {
+    return;
+  }
+
+  const gcNumberMap = new Map();
+  if (bookingRecord.gc?.id && bookingRecord.gc?.gcNumber) {
+    gcNumberMap.set(bookingRecord.gc.id, bookingRecord.gc.gcNumber);
+  }
+  if (Array.isArray(bookingRecord.gcs)) {
+    for (const g of bookingRecord.gcs) {
+      if (g?.id && g?.gcNumber) {
+        gcNumberMap.set(g.id, g.gcNumber);
+      }
+    }
+  }
+
+  const missingGcIds = [...new Set(
+    bookingRecord.bookingJobs
+      .map((job) => job.gcId)
+      .filter((gcId) => gcId && !gcNumberMap.has(gcId))
+  )];
+
+  if (missingGcIds.length > 0) {
+    const gcRows = await prisma.OM_CN_Header.findMany({
+      where: { id: { in: missingGcIds } },
+      select: { id: true, gcNumber: true },
+    });
+    for (const row of gcRows) {
+      gcNumberMap.set(row.id, row.gcNumber);
+    }
+  }
+
+  bookingRecord.bookingJobs = bookingRecord.bookingJobs.map((job) => ({
+    ...job,
+    cnNumber: job.gcId ? (gcNumberMap.get(job.gcId) || null) : null,
+  }));
+}
+
 router.post("/details-booking/:id", (req, res, next) => {
     if (req.body.print === true) return requestHandler(printBooking)(req, res, next);
     return requestHandler(async (req, res) => {
@@ -717,6 +763,7 @@ router.post("/details-booking/:id", (req, res, next) => {
           if (gcA !== gcB) return gcA.localeCompare(gcB);
           return (a.sequence ?? 0) - (b.sequence ?? 0);
         });
+        await enrichBookingJobsWithCnNumber(Booking.data.data);
       }
 
       if (
@@ -879,20 +926,24 @@ router.put("/update-booking/:id", uploadDocument.any(), requestHandler(async (re
     );
     const files = req.files || [];
     body.updateAt = new Date();
-    body.updateBy = req.user.id;
+    body.updateBy = req.user.name;
     body.clientId = req.user.clientId;
     body.companyId = req.headers["company"];
     return bookingService.updateBooking(body, id, documents, files);
   }));
 
-router.put("/confirm/:id", requestHandler(async (req) => {
+const confirmBookingHandler = requestHandler(async (req) => {
     const { id } = req.params;
-    validateConfirmBookingPayload(req.body);
-    req.body.confirmById = req.user.id;
-    req.body.confirmBy = req.user.name;
+    validateConfirmBookingPayload(req.body, id);
+    req.body.confirmById = req.user?.id;
+    req.body.confirmBy = req.user?.name;
     req.body.confirmAt = new Date();
     return bookingService.confirmBooking(req.body, id);
-  }));
+});
+
+router.route("/confirm/:id?")
+    .put(confirmBookingHandler)
+    .post(confirmBookingHandler);
 
 router.post("/contract-rate", requestHandler(async (req) => {
     let filters = { ...req.body };

@@ -129,6 +129,8 @@ model MST_ADM_Branch {
   ormParts                      FLT_ORM_Part[]
   standardApiTemp               STD_API_Temp[]
   workItemsAgainstJobSheet      FLT_WorkItem_Against_Jobsheet[]
+  tripDeals                     FLT_Trip_Deal_Header[]
+  tripDealPayments              FLT_Trip_Deal_Payment[]
 
   @@unique([clientId, branchCode, companyId, branchName])
   @@schema("public")

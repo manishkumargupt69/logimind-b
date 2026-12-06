@@ -1952,23 +1952,23 @@ Creates or updates driver master records (`MST_FLT_Driver`) using **UPSERT** log
 **Access Key:** `standardApi.addCustomer`  
 **Prisma Master Tables:** `MST_CC_Customer`, `MST_CC_Customer_Group`, `MST_CC_BillingParty`
 
-**Description & Dual-Mode Execution Logic:**  
-An intelligent **UPSERT** customer onboarding endpoint:
-1. **Existing Customer Match (`isNewCustomer: false`)**:
-   - The UPSERT match condition is customer **`code` ONLY** (`code` or `customerCode`).
-   - If an existing customer matches via `code`, the system updates the existing customer profile with all new master parameters (name, address, credit limit, PAN, contacts, GST details, customer addresses, etc.).
-   - If the customer `name` is changed during update, the system verifies that the new name does not collide with another existing customer.
-   - For **Billing Party**: Updates the existing linked Billing Party under this customer (or creates one if missing).
-   - Returns `{ message: "Customer '...' (...) updated successfully.", isNewCustomer: false, isUpdated: true, data: { customer, billingParty } }`.
-2. **New Customer Creation (`isNewCustomer: true`)**:
-   - If no customer matches the provided `code` (or if `code` is omitted):
-     - Automatically creates `MST_CC_Customer_Group` if `customerGroup` / `customerGroupCode` is provided and does not exist.
-     - Creates the master customer profile in `MST_CC_Customer`, initializes portal user credentials, and saves billing rules.
-     - Automatically creates the corresponding primary **Billing Party** (`MST_CC_BillingParty`) linked to the new customer.
-     - Returns `{ message: "Customer and Billing Party created successfully", isNewCustomer: true, data: { customer, billingParty } }`.
+**Description & Execution Logic:**  
+An intelligent onboarding endpoint that manages both parent **Customer** and linked **Billing Party**:
+1. **Billing Party Matching (by `code` / `customerCode`)**:
+   - Matches `MST_CC_BillingParty` by incoming `code`.
+   - If found: updates the Billing Party attributes (name, address, contacts, GST, etc.).
+   - If not found: creates a new Billing Party with the incoming code.
+2. **Customer Matching & Auto-Creation (by `customerGroupCode` / `customerGroupName`)**:
+   - Searches `MST_CC_Customer` via linked `customerGroupId`, `code = customerGroupCode`, `name = customerGroupName`, or existing Billing Party's linked `customerId`.
+   - **If Customer exists**: Updates common master parameters (credit limit, PAN, TAN, LOB, category, etc.).
+   - **If Customer does not exist**: Automatically creates a new Customer with an auto-generated code (`autoCodeGenerated: true`) and name derived from `customerGroupName` (or `customerGroup` / `name`), and links it to `MST_CC_Customer_Group`.
+3. **Billing Party Linkage**:
+   - Links Billing Party to the resolved Customer (`customerId = targetCustomer.id`, `customerCode = targetCustomer.code`).
+   - Returns `{ message: "...", isNewCustomer, isUpdated, data: { customer, billingParty } }`.
 
 **Key Validations & System Rules:**
-- **UPSERT Match Condition:** Strictly matches existing customer by **`code` only** under `(clientId, companyId)`.
+- **Billing Party Code:** Incoming `code` (or `customerCode`) represents the Billing Party code.
+- **Parent Customer Identification:** Customer is resolved via `customerGroupCode` / `customerGroupName` / `customerGroup`. If missing, auto-generated Customer profile is initialized.
 - **Category Multi-Value Handling:** If `category` (or `payCategory`, `categoryName`) arrives as an array (e.g. `["Paid", "Topay"]`), an array of objects, or a comma-separated string (e.g. `"Paid, Topay"`), the system automatically picks the **first** category value and resolves it against `CustPayCategory`.
 - `name` is mandatory.
 - `address1` is mandatory.
@@ -2162,6 +2162,7 @@ Creates or updates master inventory records (`MST_INV_Item`) using **UPSERT** lo
   "make": "Tata",
   "model": "Prima 5530",
   "account": "Packing Material Expense",
+  "uom": "Each",
   "hsnSacCode": "48191010",
   "invTrackingMethod": "FIFO",
   "preferredVendor": "Shiv Shakti Logistics",

@@ -825,14 +825,14 @@ async function prepareBookingBusinessPayload(data, context, prisma, options = {}
             const err = "Prefix type 'BR' (Booking Request) not found in DocumentType master.";
             if (options.throwOnError !== false) throw AppError.notFound(err);
             result.errors.push(err);
-        } else if (!result.payload.bookingBranchId) {
+        } else if (!result.payload.servingBranchId && !result.payload.bookingBranchId) {
             const err = 'Booking Branch is required to generate Booking Number.';
             if (options.throwOnError !== false) throw AppError.badRequest(err);
             result.errors.push(err);
         } else {
             result.payload.bookingNo = await commonUtility.generatePrefixNumber({
                 typeId: cache.brPrefixType.id,
-                branchId: result.payload.bookingBranchId,
+                branchId: result.payload.servingBranchId || result.payload.bookingBranchId,
                 clientId: context.clientId,
                 companyId: context.companyId,
                 tx: prisma
@@ -844,7 +844,8 @@ async function prepareBookingBusinessPayload(data, context, prisma, options = {}
     if (!result.errors.length && result.payload.dropByConsignor && !result.payload.gcNumber) {
         result.payload.gcNumber = await commonUtility.generateCnNumber({
             customerId: result.payload.customerId,
-            branchId: result.payload.bookingBranchId,
+            branchId: result.payload.servingBranchId || result.payload.bookingBranchId,
+            servingBranchId: result.payload.servingBranchId,
             clientId: context.clientId,
             companyId: context.companyId,
             user: context.user?.name || result.payload.createdBy,
@@ -915,13 +916,13 @@ async function validateBookingBusinessRows(rows, context, prisma, options = {}) 
         if (errors.length === 0 && !payload.bookingNo) {
             if (!cache.brPrefixType) {
                 errors.push("Prefix type 'BR' (Booking Request) not found in DocumentType master.");
-            } else if (!payload.bookingBranchId) {
+            } else if (!payload.servingBranchId && !payload.bookingBranchId) {
                 errors.push('Booking Branch is required to generate Booking Number.');
             } else {
                 try {
                     payload.bookingNo = await commonUtility.generatePrefixNumber({
                         typeId: cache.brPrefixType.id,
-                        branchId: payload.bookingBranchId,
+                        branchId: payload.servingBranchId || payload.bookingBranchId,
                         clientId: context.clientId,
                         companyId: context.companyId,
                         tx: prisma
@@ -937,7 +938,8 @@ async function validateBookingBusinessRows(rows, context, prisma, options = {}) 
             try {
                 payload.gcNumber = await commonUtility.generateCnNumber({
                     customerId: payload.customerId,
-                    branchId: payload.bookingBranchId,
+                    branchId: payload.servingBranchId || payload.bookingBranchId,
+                    servingBranchId: payload.servingBranchId,
                     clientId: context.clientId,
                     companyId: context.companyId,
                     user: context.user?.name || payload.createdBy,

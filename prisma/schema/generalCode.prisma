@@ -29,6 +29,7 @@ model MST_GBL_GeneralCode {
   CompanyType                   MST_CC_Customer[]                        @relation("CompanyType")
   assetType                     MST_INV_Item[]                           @relation("asset_type")
   fsnCategory                   MST_INV_Item[]                           @relation("fsn_Category")
+  abcCategory                   MST_INV_Item[]                           @relation("abc_Category")
   goodsService                  MST_INV_Item[]                           @relation("goods_Service")
   invTrackingMethod             MST_INV_Item[]                           @relation("invTracking_Method")
   itemType                      MST_INV_Item[]                           @relation("item_Type")
@@ -201,6 +202,7 @@ model MST_GBL_GeneralCode {
   vehicleType                   MST_FLT_Vehicle_Type[]                   @relation("transportMode")
   bayMasterRestriction          MST_HUB_BayMaster_Header[]               @relation("restriction")
   bayMasterTempRange            MST_HUB_BayMaster_Header[]               @relation("tempRange")
+  tripDealStatuses              FLT_Trip_Deal_Header[]                   @relation("TripDealStatus")
   
   @@unique([codeType, codeValue, clientId, companyId, deleted])
   @@schema("public")

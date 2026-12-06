@@ -457,8 +457,10 @@ apiModuleService.getApiModuleById = async (id, user) => {
     return {
         message: 'API module fetched successfully',
         data: {
-            ...data,
-            permissions: mapModulePermissions(data, user),
+            data: {
+                ...data,
+                permissions: mapModulePermissions(data, user),
+            },
         },
     };
 };

@@ -19,6 +19,7 @@ model MST_CFG_SLA_Master {
   deletedAt      DateTime?
   deletedBy      String?
   deleted        Boolean             @default(false)
+  tripDealDeductions FLT_Trip_Deal_Deduction[]
 
   @@unique([slaCategoryId, serviceLevelId, KPIId, clientId, companyId, deleted], name: "unique_sla_master")
   @@schema("public")

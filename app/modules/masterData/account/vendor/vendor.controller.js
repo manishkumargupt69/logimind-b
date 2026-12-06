@@ -149,6 +149,8 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *           type: string
  *         tdsRate:
  *           type: number
+ *         tdsPercentage:
+ *           type: number
  *         createdAt:
  *           type: string
  *           format: date-time
@@ -194,6 +196,7 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *         tdsExempted: false
  *         tdsCategory: "Transport"
  *         tdsRate: 1.0
+ *         tdsPercentage: 1.0
  *     VendorMasterCreate:
  *       type: object
  *       required:
@@ -274,6 +277,7 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *         tdsStatus: true
  *         aadharPanLinked: true
  *         tdsExempted: false
+ *         tdsPercentage: 2.0
  *         vendorTypes: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890" , "b1c2d3e4-f5g6-8901-abcd-ef1234567890"]
  *         vendorBranches:
  *                 - branchName: "Bengaluru Branch"
@@ -330,6 +334,7 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *         tdsStatus: true
  *         aadharPanLinked: true
  *         tdsExempted: false
+ *         tdsPercentage: 2.0
  *         vendorTypes: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890" , "b1c2d3e4-f5g6-8901-abcd-ef1234567890"]
  *         vendorBranches:
  *                 - branchName: "Bengaluru Branch"
@@ -362,6 +367,18 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *         isActive: false
  *         reason: "Contract expired"
  *         remark: "Deactivated by admin"
+ *
+ *     VendorActiveInactiveHistorySearch:
+ *       type: object
+ *       properties:
+ *         page:
+ *           type: integer
+ *           default: 1
+ *           example: 1
+ *         limit:
+ *           type: integer
+ *           default: 50
+ *           example: 50
  */
 
 /**
@@ -632,6 +649,32 @@ const {fetchAllData,fetchById,deleteData} = require("../../../../shared/helpers/
  *           description: Bad request
  *         404:
  *           description: Vendor not found
+ *
+ *   /vendor/active-inactive-history/{id}:
+ *     post:
+ *       summary: Get vendor active/inactive history
+ *       tags: [VendorMaster]
+ *       security:
+ *         - TokenAuth: []
+ *         - CompanyHeader: []
+ *         - RoleHeader: []
+ *         - BranchHeader: []
+ *       parameters:
+ *         - name: id
+ *           in: path
+ *           required: true
+ *           schema:
+ *             type: string
+ *       requestBody:
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/VendorActiveInactiveHistorySearch'
+ *       responses:
+ *         200:
+ *           description: Vendor active/inactive history loaded successfully
+ *         404:
+ *           description: Vendor not found
  */
 
 router.all('*', authService.validate);
@@ -751,6 +794,10 @@ router.put('/active-inactive-vendor/:id', requestHandler(async (req) => {
         message: `Vendor ${body.isActive ? 'activated' : 'deactivated'} successfully`,
         data: updatedVendor,
     };
+}));
+
+router.post('/active-inactive-history/:id', requestHandler(async (req) => {
+    return vendorMasterService.getVendorActiveInactiveHistory(req.params.id, req.body || {}, req.user);
 }));
 
 module.exports = router;

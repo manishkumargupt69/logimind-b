@@ -54,6 +54,8 @@ model MA_WF_Approval {
   orderTyre                 FLT_Tyre_Order_Transaction?       @relation(fields: [orderTyreId], references: [id])
   materialRequestId         String?
   materialRequest           INV_Material_Request? @relation(fields: [materialRequestId], references: [id])
+  tripDealId                String?
+  tripDeal                  FLT_Trip_Deal_Header? @relation(fields: [tripDealId], references: [id])
   remarks                   String?
 
   @@index([clientId, status, branchId, createdAt])

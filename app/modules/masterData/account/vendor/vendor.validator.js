@@ -85,6 +85,33 @@ function validateBankDetails(bankDetails) {
     });
 }
 
+function parseTdsPercentage(value) {
+    if (value === null) {
+        return null;
+    }
+
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) {
+            return null;
+        }
+        value = trimmed;
+    } else if (typeof value !== "number") {
+        throw AppError.badRequest("tdsPercentage must be a valid number");
+    }
+
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+        throw AppError.badRequest("tdsPercentage must be a valid number");
+    }
+
+    if (parsed < 0 || parsed > 100) {
+        throw AppError.badRequest("tdsPercentage must be between 0 and 100");
+    }
+
+    return parsed;
+}
+
 function validateAddVendorPayload(body) {
     ensureObject(body, "request body");
     ensureNonEmptyString(body.name, "name");
@@ -96,6 +123,9 @@ function validateAddVendorPayload(body) {
     ensureAssociatedBranchArray(body.associatedBranches, "associatedBranches");
     validateBranchItems(body.vendorBranches);
     validateBankDetails(body.bankDetails);
+    if (body.tdsPercentage !== undefined) {
+        parseTdsPercentage(body.tdsPercentage);
+    }
 }
 
 function validateUpdateVendorPayload(body) {
@@ -111,6 +141,9 @@ function validateUpdateVendorPayload(body) {
     ensureAssociatedBranchArray(body.associatedBranches, "associatedBranches");
     validateBranchItems(body.vendorBranches);
     validateBankDetails(body.bankDetails);
+    if (body.tdsPercentage !== undefined) {
+        parseTdsPercentage(body.tdsPercentage);
+    }
 }
 
 function validateVendorActiveStatusPayload(body) {
@@ -130,6 +163,7 @@ function validateVendorActiveStatusPayload(body) {
 }
 
 module.exports = {
+    parseTdsPercentage,
     validateAddVendorPayload,
     validateUpdateVendorPayload,
     validateVendorActiveStatusPayload,

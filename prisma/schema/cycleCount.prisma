@@ -1,0 +1,61 @@
+model INV_Cycle_Count_Header {
+  id               String                   @id @default(uuid())
+  countNumber      String
+  countDate        DateTime                 @default(now())
+  locationId       String
+  locationName     String?
+  storeId          String?
+  storeName        String?
+  countType        String?
+  status           String                   @default("Submitted")
+  totalItems       Int                      @default(0)
+  matchedItems     Int                      @default(0)
+  discrepantItems  Int                      @default(0)
+  totalVarianceQty Float                    @default(0)
+  remarks          String?
+  clientId         Int
+  companyId        String
+  createdBy        String?
+  createdById      String?
+  createdByRole    String?
+  createdAt        DateTime                 @default(now())
+  updateBy         String?
+  updateAt         DateTime?
+  deleted          Boolean                  @default(false)
+  details          INV_Cycle_Count_Detail[]
+
+  @@unique([clientId, companyId, countNumber])
+  @@index([locationId])
+  @@index([storeId])
+  @@index([status])
+  @@schema("public")
+}
+
+model INV_Cycle_Count_Detail {
+  id                String                 @id @default(uuid())
+  cycleCountId      String
+  cycleCount        INV_Cycle_Count_Header @relation(fields: [cycleCountId], references: [id], onDelete: Cascade)
+  lineNo            Int
+  itemId            String
+  itemCode          String?
+  itemName          String?
+  itemGroupId       String?
+  itemGroupName     String?
+  itemSubGroupId    String?
+  itemSubGroupName  String?
+  uom               String?
+  abcCategory       String?
+  fsnCategory       String?
+  fsn_abc           String?
+  inventoryStatusId String?
+  stockStatusId     String?
+  systemQty         Float                  @default(0)
+  countedQty        Float                  @default(0)
+  varianceQty       Float                  @default(0)
+  discrepancyType   String?                @default("Matched")
+  remarks           String?
+
+  @@index([cycleCountId])
+  @@index([itemId])
+  @@schema("public")
+}

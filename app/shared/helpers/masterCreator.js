@@ -1,4 +1,5 @@
 const prisma = require('../prisma/prisma');
+const moment = require('moment-timezone');
 const { getModelFieldsWithTypes, getModelFieldNames, getRelationType, getRelatedModelName, getEnumValues } = require('./dmmfHelper');
 const { getLabel, resolveLang, Label } = require('../../../labels/label');
 const commonUtil = require("./commonUtil");
@@ -798,7 +799,55 @@ const resolveFieldRef = (targetModelName, val) => {
     return val;
 };
 
-const constructFilter = async (body, modelName) => {
+const resolveRequestTimezone = (req) => {
+    const raw =
+        req?.headers?.timezone ||
+        req?.headers?.Timezone ||
+        req?.body?.timezone ||
+        req?.userTimezone ||
+        'Asia/Kolkata';
+    const candidate = String(raw || '').trim();
+    return candidate && moment.tz.zone(candidate) ? candidate : 'Asia/Kolkata';
+};
+
+const buildDateDayRange = (value, timezone = 'Asia/Kolkata') => {
+    if (typeof value !== 'string' && !(value instanceof Date)) return null;
+
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+            const start = moment.tz(trimmed, 'YYYY-MM-DD', true, timezone);
+            if (!start.isValid()) return null;
+            return {
+                gte: start.toDate(),
+                lt: start.clone().add(1, 'day').toDate(),
+            };
+        }
+    }
+
+    const parsed = value instanceof Date ? value : new Date(value);
+    if (isNaN(parsed.getTime())) return null;
+
+    const m = moment.tz(parsed, timezone);
+    if (
+        m.isValid() &&
+        m.hours() === 0 &&
+        m.minutes() === 0 &&
+        m.seconds() === 0 &&
+        m.milliseconds() === 0
+    ) {
+        return {
+            gte: m.toDate(),
+            lt: m.clone().add(1, 'day').toDate(),
+        };
+    }
+
+    return null;
+};
+
+const constructFilter = async (body, modelName, options = {}) => {
+    const timezone = options.timezone || 'Asia/Kolkata';
     const {
         page = 1,
         limit = DEFAULT_SEARCH_LIMIT,
@@ -1047,6 +1096,12 @@ const constructFilter = async (body, modelName) => {
             if (['Int', 'Float', 'BigInt', 'Decimal', 'DateTime'].includes(fieldMeta?.type) && typeof cond === "string") {
                 const ref = resolveFieldRef(currentModelName, cond);
                 if (ref !== cond) return { [key]: ref };
+                if (fieldMeta?.type === 'DateTime') {
+                    const dayRange = buildDateDayRange(cond, timezone);
+                    if (dayRange) return { [key]: dayRange };
+                    const parsed = new Date(cond);
+                    if (!isNaN(parsed.getTime())) return { [key]: parsed };
+                }
             }
             return { [key]: cond };
         }
@@ -1121,6 +1176,23 @@ const constructFilter = async (body, modelName) => {
                 }
                 return v;
             };
+            const hasRangeBounds =
+                cond.gt !== undefined || cond.greaterThan !== undefined ||
+                cond.gte !== undefined || cond.greaterThanOrEqual !== undefined ||
+                cond.lt !== undefined || cond.lessThan !== undefined ||
+                cond.lte !== undefined || cond.lessThanOrEqual !== undefined;
+
+            if (cond.equals !== undefined && !hasRangeBounds) {
+                const dayRange = buildDateDayRange(cond.equals, timezone);
+                if (dayRange) return { [key]: dayRange };
+            }
+
+            const notVal = cond.not ?? cond.notEquals ?? cond.not_equals ?? cond.ne;
+            if (notVal !== undefined && !hasRangeBounds) {
+                const dayRange = buildDateDayRange(notVal, timezone);
+                if (dayRange) return { NOT: { [key]: dayRange } };
+            }
+
             const dtCond = {};
             const dtAliases = {
                 greaterThan: 'gt', gt: 'gt',
@@ -1128,6 +1200,7 @@ const constructFilter = async (body, modelName) => {
                 lessThan: 'lt', lt: 'lt',
                 lessThanOrEqual: 'lte', lte: 'lte',
                 equals: 'equals', not: 'not',
+                notEquals: 'not', not_equals: 'not', ne: 'not',
             };
             let hasDt = false;
             for (const [alias, prismaOp] of Object.entries(dtAliases)) {
@@ -1175,7 +1248,7 @@ const constructFilter = async (body, modelName) => {
     const mergeBuiltCondition = (target, built) => {
         if (!built || Object.keys(built).length === 0) return;
 
-        const { AND, OR, ...rest } = built;
+        const { AND, OR, NOT, ...rest } = built;
 
         if (Array.isArray(AND) && AND.length) {
             target.AND = [...(target.AND || []), ...AND];
@@ -1183,6 +1256,10 @@ const constructFilter = async (body, modelName) => {
 
         if (Array.isArray(OR) && OR.length) {
             target.AND = [...(target.AND || []), { OR }];
+        }
+
+        if (NOT !== undefined) {
+            target.AND = [...(target.AND || []), { NOT }];
         }
 
         Object.assign(target, rest);
@@ -1506,6 +1583,34 @@ const fetchById = ({ table }) => {
     };
 };
 
+const NATURAL_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+const compareNaturalGeneralCodeValues = (aVal, bVal, sortOrder) => {
+    const isDesc = Array.isArray(sortOrder)
+        ? String(sortOrder[0] || '').toLowerCase() === 'desc'
+        : String(sortOrder || '').toLowerCase() === 'desc';
+    const dir = isDesc ? -1 : 1;
+
+    const strA = String(aVal ?? '').trim();
+    const strB = String(bVal ?? '').trim();
+    const isNumA = /^[+-]?\d+(?:\.\d+)?$/.test(strA);
+    const isNumB = /^[+-]?\d+(?:\.\d+)?$/.test(strB);
+
+    let cmp;
+    if (isNumA && isNumB) {
+        cmp = Number(strA) - Number(strB);
+        if (cmp === 0) {
+            cmp = NATURAL_COLLATOR.compare(strA, strB);
+        }
+    } else if (isNumA !== isNumB) {
+        cmp = isNumA ? -1 : 1;
+    } else {
+        cmp = NATURAL_COLLATOR.compare(strA, strB);
+    }
+
+    return cmp * dir;
+};
+
 const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'currency'] }) => {
     return async (req) => {
         try {
@@ -1533,7 +1638,9 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
             req.body.limit = limit;
 
             // Construct filters
-            const filterOptions = await constructFilter(req.body || {}, table);
+            const filterOptions = await constructFilter(req.body || {}, table, {
+                timezone: resolveRequestTimezone(req),
+            });
             let { where, orderBy, include, select, distinct } = filterOptions;
 
             const modelFields = new Set(await getModelFieldNames(table));
@@ -1738,6 +1845,14 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
             //console.log("  Skip:", skip, "Take:", Number(limit));
 
             // If distinct query is needed
+            const isGeneralCodeValueSort =
+                table === 'MST_GBL_GeneralCode' &&
+                !distinct &&
+                (
+                    req.body.sortBy === 'codeValue' ||
+                    (Array.isArray(req.body.sortBy) && req.body.sortBy.length === 1 && req.body.sortBy[0] === 'codeValue')
+                );
+
             if (distinct) {
                 const distinctFields = Array.isArray(distinct) ? distinct : [distinct];
                 data = await prisma[table].findMany({
@@ -1749,6 +1864,43 @@ const fetchAllData = ({ table, fieldsToTranslate = ['name', 'continent', 'curren
                 });
 
                 totalRecords = data.length;
+            } else if (isGeneralCodeValueSort) {
+                const keyRows = await prisma[table].findMany({
+                    where,
+                    select: { id: true, codeValue: true },
+                });
+
+                keyRows.sort((a, b) => {
+                    const cmp = compareNaturalGeneralCodeValues(a.codeValue, b.codeValue, req.body.sortOrder);
+                    return cmp !== 0 ? cmp : String(a.id).localeCompare(String(b.id));
+                });
+
+                totalRecords = keyRows.length;
+                const pageIds = keyRows.slice(skip, skip + Number(limit)).map(row => row.id);
+
+                if (pageIds.length === 0) {
+                    data = [];
+                } else {
+                    const hadSelectId = Boolean(select && select.id);
+                    const effectiveSelect = select ? (hadSelectId ? select : { ...select, id: true }) : undefined;
+                    const fetchedRows = await prisma[table].findMany({
+                        where: { id: { in: pageIds } },
+                        include,
+                        select: effectiveSelect,
+                    });
+                    const rowById = new Map(fetchedRows.map(row => [row.id, row]));
+                    data = pageIds
+                        .map(id => {
+                            const row = rowById.get(id);
+                            if (!row) return null;
+                            if (select && !hadSelectId) {
+                                const { id: _omitted, ...rest } = row;
+                                return rest;
+                            }
+                            return row;
+                        })
+                        .filter(Boolean);
+                }
             } else {
                 // ✅ Ensure orderBy is not undefined
                 if (!orderBy || Object.keys(orderBy).length === 0) {

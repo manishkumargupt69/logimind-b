@@ -117,6 +117,19 @@ const {
  *           items:
  *             type: string
  *           description: Array of trip IDs to link to this trip sheet
+ *         helpers:
+ *           type: array
+ *           description: Array of helper drivers from UI (multi-select)
+ *           items:
+ *             type: object
+ *             required:
+ *               - driverId
+ *             properties:
+ *               driverId:
+ *                 type: string
+ *               driverName:
+ *                 type: string
+ *                 nullable: true
  *       example:
  *         vehicleId: "06053f4a-b5e7-4e03-a233-3a9999fe475c"
  *         driverId: "06053f4a-b5e7-4e03-a233-3a9999fe475c"
@@ -125,6 +138,9 @@ const {
  *         statusId: "06053f4a-b5e7-4e03-a233-3a9999fe475c"
  *         branchId: "06053f4a-b5e7-4e03-a233-3a9999fe475c"
  *         tripIds: ["trip-uuid-1", "trip-uuid-2"]
+ *         helpers:
+ *           - driverId: "driver-uuid-1"
+ *             driverName: "Ramesh Kumar"
  *
  *     TripSheetUpdate:
  *       allOf:

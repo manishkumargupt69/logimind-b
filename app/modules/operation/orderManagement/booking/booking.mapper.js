@@ -5,6 +5,7 @@ function buildGcCreateData(booking, gcNumber, gcTypeId, gcStatusId) {
         gcStatusId,
         bookingId: booking.id,
         dropByConsignor: booking.dropByConsignor ?? false,
+        pickupByConsignee: booking.pickupByConsignee ?? false,
         source: booking.source ? String(booking.source).trim().toUpperCase() : null,
         transportServiceTypeId: booking.transportServiceTypeId,
         customerId: booking.customerId,

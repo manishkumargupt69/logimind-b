@@ -152,6 +152,37 @@ const shipPointLocationSelect = {
     postalCode: { select: { code: true, name: true } },
 };
 
+const tripVendorDetailInclude = {
+    select: {
+        id: true,
+        code: true,
+        name: true,
+        nameCode: true,
+        panNo: true,
+        documents: true,
+        tdsPercentage: true,
+        bankDetails: {
+            include: {
+                bankName: {
+                    select: {
+                        codeValue: true,
+                    },
+                },
+            },
+        },
+    },
+};
+
+const bidSupplierDefaultInclude = {
+    include: {
+        vendor: { select: { id: true, name: true, code: true, nameCode: true } },
+        status: { select: { id: true, codeValue: true } },
+        bidSupplierResponses: {
+            orderBy: { responseDate: "desc" },
+        },
+    },
+};
+
 const TRIP_DETAILS_DEFAULT_INCLUDE = {
     status: { select: { id: true, codeValue: true } },
     vehicleType: { select: { id: true, vehicleType: true } },
@@ -177,22 +208,12 @@ const TRIP_DETAILS_DEFAULT_INCLUDE = {
     },
     tripSheet: { select: { id: true, tripSheetNumber: true } },
     company: { select: { id: true, name: true, code: true, nameCode: true } },
-    vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-    selectedBidSupplier: {
-        include: {
-            vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-            status: { select: { id: true, codeValue: true } },
-        },
-    },
+    vendor: tripVendorDetailInclude,
+    selectedBidSupplier: bidSupplierDefaultInclude,
     bid: {
         include: {
             status: { select: { id: true, codeValue: true } },
-            bidSuppliers: {
-                include: {
-                    vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                    status: { select: { id: true, codeValue: true } },
-                },
-            },
+            bidSuppliers: bidSupplierDefaultInclude,
         },
     },
     bookingJobs: {
@@ -244,23 +265,13 @@ const TRIP_DETAILS_DEFAULT_INCLUDE = {
             details: {
                 include: {
                     role: { select: { id: true, roleName: true, code: true } },
-                    selectedBidSupplier: {
-                        include: {
-                            vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                            status: { select: { id: true, codeValue: true } },
-                        },
-                    },
+                    selectedBidSupplier: bidSupplierDefaultInclude,
                 },
             },
             bid: {
                 include: {
                     status: { select: { id: true, codeValue: true } },
-                    bidSuppliers: {
-                        include: {
-                            vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                            status: { select: { id: true, codeValue: true } },
-                        },
-                    },
+                    bidSuppliers: bidSupplierDefaultInclude,
                 },
             },
         },
@@ -271,35 +282,20 @@ const TRIP_DETAILS_DEFAULT_INCLUDE = {
             details: {
                 include: {
                     equipment: { select: { id: true, itemName: true, itemCode: true, nameCode: true } },
-                    selectedBidSupplier: {
-                        include: {
-                            vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                            status: { select: { id: true, codeValue: true } },
-                        },
-                    },
+                    selectedBidSupplier: bidSupplierDefaultInclude,
                 },
             },
             bid: {
                 include: {
                     status: { select: { id: true, codeValue: true } },
-                    bidSuppliers: {
-                        include: {
-                            vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                            status: { select: { id: true, codeValue: true } },
-                        },
-                    },
+                    bidSuppliers: bidSupplierDefaultInclude,
                 },
             },
         },
     },
     vehicleInfos: {
         include: {
-            bidSupplier: {
-                include: {
-                    vendor: { select: { id: true, name: true, code: true, nameCode: true } },
-                    status: { select: { id: true, codeValue: true } },
-                },
-            },
+            bidSupplier: bidSupplierDefaultInclude,
         },
     },
     routeSegment: {
@@ -344,11 +340,65 @@ const TRIP_DETAILS_DEFAULT_INCLUDE = {
         },
         orderBy: { createdAt: "asc" },
     },
-    bid: { select: { id: true, bidNumber: true, statusId: true } },
     depsIncidents: {
         include: {
             depsIncidentStatus: { select: { id: true, codeValue: true } },
             depsReason: { select: { id: true, codeValue: true } },
+        },
+    },
+    tripDeals: {
+        where: { deleted: false },
+        orderBy: { createdAt: "desc" },
+        include: {
+            status: { select: { id: true, codeValue: true, description: true } },
+            charges: {
+                include: {
+                    item: { select: { id: true, itemCode: true, itemName: true, nameCode: true } },
+                },
+            },
+            deductions: {
+                include: {
+                    slaMaster: {
+                        include: {
+                            slaCategory: { select: { id: true, codeValue: true } },
+                            serviceLevel: { select: { id: true, codeValue: true } },
+                            KPI: { select: { id: true, codeValue: true } },
+                        },
+                    },
+                },
+            },
+            bankAccount: {
+                include: {
+                    bankName: { select: { id: true, codeValue: true } },
+                },
+            },
+            payments: {
+                where: { deleted: false },
+                orderBy: { createdAt: "desc" },
+                include: {
+                    payments: {
+                        include: {
+                            bankAccount: {
+                                include: {
+                                    bankName: { select: { id: true, codeValue: true } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            approvals: {
+                orderBy: { level: "asc" },
+                include: {
+                    role: {
+                        select: {
+                            id: true,
+                            roleId: true,
+                            role: { select: { id: true, roleName: true, code: true } },
+                        },
+                    },
+                },
+            },
         },
     },
 };
@@ -660,6 +710,17 @@ const TRIP_DETAILS_DEFAULT_INCLUDE = {
  *                       type: object
  *                   remarks:
  *                     type: string
+ *                   bayId:
+ *                     type: string
+ *                     description: Optional bay ID for this CN unload
+ *                   ghus:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *                     description: Optional list of GHU serial numbers for this CN
+ *         bayId:
+ *           type: string
+ *           description: Optional root bay ID for UNLOAD events
  *         eventDate:
  *           type: string
  *           format: date-time
@@ -1580,6 +1641,7 @@ router.put("/route-segment/:segmentId", uploadImage.any(), requestHandler(async 
         subEventId: payload.subEventId || payload.sbEventId,
         cnNumbers: payload.cnNumbers,
         data: payload.data,
+        bayId: payload.bayId,
         remarks: payload.remarks,
         files,
         filesMeta,
@@ -1615,6 +1677,7 @@ router.post("/route-segment", uploadImage.any(), requestHandler(async (req) => {
         subEventId: payload.subEventId || payload.sbEventId,
         cnNumbers: payload.cnNumbers,
         data: payload.data,
+        bayId: payload.bayId,
         remarks: payload.remarks,
         files,
         filesMeta,

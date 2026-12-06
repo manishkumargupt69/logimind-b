@@ -32,6 +32,7 @@ model MST_ACT_Vendor {
   numberOfVehicles        Int?
   tdsCategory             String?
   tdsRate                 Float?
+  tdsPercentage           Float?
   tdsStatus               Boolean?                                 @default(false)
   tdsExempted             Boolean?                                 @default(false)
   teamPassword            String?
@@ -47,6 +48,10 @@ model MST_ACT_Vendor {
   updateAt                DateTime?
   deletedBy               String?
   deletedAt               DateTime?
+  blockReason             String?
+  unblockBy               String?
+  unblockAt               DateTime?
+  unblockReason           String?
   deleted                 Boolean                                  @default(false)
   vendorTypes             MST_ACT_Vendor_Type[]
   associatedBranches      MST_ACT_Vendor_Associated_Branch[]
@@ -116,7 +121,9 @@ model MST_ACT_Vendor_Bank {
   accountNumber String
   ifscCode      String
   branchName    String
-  vendor        MST_ACT_Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  vendor        MST_ACT_Vendor            @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  tripDeals              FLT_Trip_Deal_Header[]
+  tripDealPaymentDetails FLT_Trip_Deal_Payment_Detail[]
 
   @@schema("public")
 }

@@ -183,7 +183,7 @@ router.post('/search-apiModule', requestHandler(async (req) => {
 router.post('/details-apiModule/:id', requestHandler(async (req) => {
     const response = await apiModuleService.getApiModuleById(req.params.id, req.user);
 
-    if ((req.user?.role === 'Super Admin' || req.user?.isSuperAdmin === true) && response?.data?.createdById !== req.user.id) {
+    if ((req.user?.role === 'Super Admin' || req.user?.isSuperAdmin === true) && response?.data?.data?.createdById !== req.user.id) {
         throw AppError.forbidden('Access denied.');
     }
 

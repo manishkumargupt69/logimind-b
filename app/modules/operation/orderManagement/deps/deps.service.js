@@ -297,8 +297,8 @@ async function upsertDepsIncidents(tx, depsHeader, incidentItems, { clientId, co
     });
 
     // Update depsCount on CN Header and OM_CN_Goods_Label_Serial (GHU label serials)
-    if (depsHeader.cnId && (newlyCreatedIncidents.length > 0 || replaceIncidents)) {
-        await updateDepsCountsOnCnAndLabelSerials(tx, depsHeader.cnId, newlyCreatedIncidents.length > 0 ? newlyCreatedIncidents : incidentItems);
+    if (depsHeader.cnId && (processedIncidents.length > 0 || replaceIncidents)) {
+        await updateDepsCountsOnCnAndLabelSerials(tx, depsHeader.cnId, newlyCreatedIncidents.length > 0 ? newlyCreatedIncidents : processedIncidents);
     }
 
     return {
@@ -316,32 +316,36 @@ async function updateDepsCountsOnCnAndLabelSerials(tx, cnId, incidents = []) {
     const db = tx || prisma;
 
     try {
-        // 1. Fetch goods and all label serials under this CN
-        let labelSerials = await db.OM_CN_Goods_Label_Serial.findMany({
-            where: {
-                shipmentDetail: {
-                    gcId: cnId
-                }
-            },
+        // 1. Fetch goods with labelSerials and item serials under this CN for canonical GHU linking
+        const goodsList = await db.OM_BR_Goods.findMany({
+            where: { gcId: cnId },
+            orderBy: { id: 'asc' },
             select: {
                 id: true,
-                serialNo: true,
                 ghuid: true,
-                shipmentDetailId: true,
-                depsCount: true,
+                ghuCode: true,
+                labelSerials: {
+                    orderBy: { createdAt: 'asc' },
+                    select: { id: true, serialNo: true, ghuid: true, shipmentDetailId: true, depsCount: true }
+                },
+                serials: {
+                    orderBy: { createdAt: 'asc' },
+                    select: { id: true, serialNo: true, ghuid: true, shipmentDetailId: true }
+                }
             }
         });
 
-        if (!labelSerials || labelSerials.length === 0) {
-            const goodsList = await db.OM_BR_Goods.findMany({
-                where: { gcId: cnId },
-                select: {
-                    id: true,
-                    ghuid: true,
-                    labelSerials: { select: { id: true, serialNo: true, ghuid: true, shipmentDetailId: true, depsCount: true } }
+        const labelSerials = (goodsList || []).flatMap(g => g.labelSerials || []);
+        const itemSerialToLabelSerialMap = new Map();
+        for (const g of (goodsList || [])) {
+            const lsArr = g.labelSerials || [];
+            const srArr = g.serials || [];
+            srArr.forEach((sr, idx) => {
+                const srKey = String(sr?.serialNo || '').trim().toLowerCase();
+                if (srKey && lsArr[idx]?.id) {
+                    itemSerialToLabelSerialMap.set(srKey, lsArr[idx].id);
                 }
             });
-            labelSerials = (goodsList || []).flatMap(g => g.labelSerials || []);
         }
 
         // 2. Fetch all incidents under this CN from DB to ensure 100% accurate count
@@ -422,7 +426,7 @@ async function updateDepsCountsOnCnAndLabelSerials(tx, cnId, incidents = []) {
                     }
                 }
 
-                // Match by serialNo
+                // Match by labelSerial.serialNo or mapped item serialNo
                 if (rawPkgNos.length > 0) {
                     for (const ls of labelSerials) {
                         const lsSerial = String(ls.serialNo || '').trim().toLowerCase();
@@ -430,6 +434,12 @@ async function updateDepsCountsOnCnAndLabelSerials(tx, cnId, incidents = []) {
                             if (!matchedLabelSerialIds.includes(ls.id)) {
                                 matchedLabelSerialIds.push(ls.id);
                             }
+                        }
+                    }
+                    for (const token of rawPkgNos) {
+                        const pairedLabelId = itemSerialToLabelSerialMap.get(token);
+                        if (pairedLabelId && !matchedLabelSerialIds.includes(pairedLabelId)) {
+                            matchedLabelSerialIds.push(pairedLabelId);
                         }
                     }
                 }
@@ -628,10 +638,16 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                 bookingId: true,
                 totalPackages: true,
                 shipmentDetails: {
+                    orderBy: { id: 'asc' },
                     select: {
                         id: true,
+                        ghuid: true,
+                        ghuCode: true,
+                        ghuSrNo: true,
+                        quantity: true,
                         totalPackages: true,
                         serials: {
+                            orderBy: { createdAt: 'asc' },
                             select: {
                                 id: true,
                                 ghuid: true,
@@ -640,6 +656,7 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                             }
                         },
                         labelSerials: {
+                            orderBy: { createdAt: 'asc' },
                             select: {
                                 id: true,
                                 ghuid: true,
@@ -656,31 +673,62 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
             throw AppError.notFound(`CN record not found for CN number '${item.cnNumber}'`);
         }
 
-        const expectedSerialsMap = new Map();
-        let expectedPackageCount = Number(cn.totalPackages || 0);
+        const providedGhus = Array.isArray(item.ghus) ? item.ghus : [];
+        const providedGhuNumbers = providedGhus
+            .map((g) => {
+                if (typeof g === 'string' || typeof g === 'number') return String(g);
+                if (g && typeof g === 'object') {
+                    return String(g.labelSerialNo || g.serialNo || g.packageNumber || g.ghuNumber || g.ghu || g.ghuSerialNo || g.ghuCode || g.ghuId || g.ghuid || g.id || '');
+                }
+                return '';
+            })
+            .map(s => s.trim())
+            .filter(Boolean);
+
+        const providedTokenSet = new Set(providedGhuNumbers.map(s => s.toLowerCase()));
+        const expectedTokenSet = new Set();
+        const packageSlots = [];
+        let goodsPkgSum = 0;
 
         if (Array.isArray(cn.shipmentDetails) && cn.shipmentDetails.length > 0) {
-            let goodsPkgSum = 0;
             for (const detail of cn.shipmentDetails) {
-                goodsPkgSum += Number(detail.totalPackages || 0);
-                if (Array.isArray(detail.serials)) {
-                    for (const s of detail.serials) {
-                        const serialKey = String(s.serialNo || s.ghu?.code || s.ghuid || s.id).trim();
-                        if (serialKey) expectedSerialsMap.set(serialKey, s);
-                    }
+                const labelSerialsList = Array.isArray(detail.labelSerials) ? detail.labelSerials : [];
+                const serialsList = Array.isArray(detail.serials) ? detail.serials : [];
+                const declaredQty = Number(detail.totalPackages ?? detail.quantity ?? 0) || 0;
+                const slotCount = Math.max(declaredQty, labelSerialsList.length, serialsList.length, 1);
+                goodsPkgSum += declaredQty > 0 ? declaredQty : slotCount;
+
+                const rowTokens = [detail.ghuSrNo, detail.ghuCode, detail.ghuid, detail.id]
+                    .filter(Boolean)
+                    .map(v => String(v).trim().toLowerCase());
+                rowTokens.forEach(t => expectedTokenSet.add(t));
+                const rowMatched = providedTokenSet.size > 0 && rowTokens.some(t => providedTokenSet.has(t));
+
+                for (let idx = 0; idx < slotCount; idx += 1) {
+                    const ls = labelSerialsList[idx] || null;
+                    const sr = serialsList[idx] || null;
+                    const labelNo = ls?.serialNo ? String(ls.serialNo).trim() : null;
+                    const itemNo = sr?.serialNo ? String(sr.serialNo).trim() : null;
+                    const canonicalKey = labelNo || itemNo || String(detail.ghuSrNo || detail.ghuCode || detail.id).trim();
+
+                    const slotTokens = [labelNo, ls?.id, itemNo, sr?.id]
+                        .filter(Boolean)
+                        .map(v => String(v).trim().toLowerCase());
+                    slotTokens.forEach(t => expectedTokenSet.add(t));
+
+                    const slotMatched = providedTokenSet.size > 0 && slotTokens.some(t => providedTokenSet.has(t));
+                    packageSlots.push({
+                        canonicalKey,
+                        labelNo,
+                        itemNo,
+                        isPresent: slotMatched || rowMatched,
+                    });
                 }
-            }
-            if (goodsPkgSum > 0) {
-                expectedPackageCount = goodsPkgSum;
             }
         }
 
-        const expectedCount = expectedSerialsMap.size > 0 ? expectedSerialsMap.size : expectedPackageCount;
-
-        const providedGhus = Array.isArray(item.ghus) ? item.ghus : [];
-        const providedGhuNumbers = providedGhus
-            .map(g => String(g.serialNo || g.ghuNumber || g.ghuId || '').trim())
-            .filter(Boolean);
+        const expectedPackageCount = goodsPkgSum > 0 ? goodsPkgSum : Number(cn.totalPackages || 0);
+        const expectedCount = Number(cn.totalPackages || 0) > 0 ? Number(cn.totalPackages) : (packageSlots.length || expectedPackageCount);
 
         const rawQty = item.qty !== null && item.qty !== undefined
             ? item.qty
@@ -690,15 +738,23 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
             ? providedGhuNumbers.length
             : (rawQty !== null && rawQty !== undefined && rawQty !== '' ? Number(rawQty) : 0);
 
+        const resolveMissingGhus = () => {
+            if (providedGhuNumbers.length === 0 || packageSlots.length === 0) return [];
+            const matchedCount = packageSlots.filter(s => s.isPresent).length;
+            if (matchedCount === 0) return [];
+            return packageSlots.filter(s => !s.isPresent).map(s => s.canonicalKey).filter(Boolean);
+        };
+
+        const resolveExcessGhus = () => {
+            if (providedGhuNumbers.length === 0) return [];
+            return providedGhuNumbers.filter(k => !expectedTokenSet.has(k.toLowerCase()));
+        };
+
         if (isLoad) {
             // LOAD event: check for SHORTAGE or EXCESS
             if (expectedCount > 0 && actualCount < expectedCount) {
                 const missingQty = expectedCount - actualCount;
-                let missingGHUs = [];
-                if (providedGhuNumbers.length > 0 && expectedSerialsMap.size > 0) {
-                    const providedSet = new Set(providedGhuNumbers);
-                    missingGHUs = [...expectedSerialsMap.keys()].filter(k => !providedSet.has(k));
-                }
+                const missingGHUs = resolveMissingGhus();
 
                 await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
@@ -708,17 +764,14 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     tripId,
                     depsType: 'Shortage',
                     incidentPkgQty: missingQty,
-                    packageNumbers: missingGHUs.length ? missingGHUs : (providedGhuNumbers.length ? providedGhuNumbers : null),
+                    packageNumbers: missingGHUs.length ? missingGHUs : null,
                     incidentDescription: `Automatic Shortage detected during Load event (Expected: ${expectedCount}, Loaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.loadDateTime || new Date(),
                     branchId: segment?.branchId || user?.branchId,
                 }, user);
             } else if (actualCount > expectedCount) {
                 const excessQty = actualCount - expectedCount;
-                let excessGHUs = [];
-                if (providedGhuNumbers.length > 0 && expectedSerialsMap.size > 0) {
-                    excessGHUs = providedGhuNumbers.filter(k => !expectedSerialsMap.has(k));
-                }
+                const excessGHUs = resolveExcessGhus();
 
                 await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
@@ -728,7 +781,7 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     tripId,
                     depsType: 'Excess',
                     incidentPkgQty: excessQty,
-                    packageNumbers: excessGHUs.length ? excessGHUs : (providedGhuNumbers.length ? providedGhuNumbers : null),
+                    packageNumbers: excessGHUs.length ? excessGHUs : null,
                     incidentDescription: `Automatic Excess detected during Load event (Expected: ${expectedCount}, Loaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.loadDateTime || new Date(),
                     branchId: segment?.branchId || user?.branchId,
@@ -738,11 +791,7 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
             // UNLOAD event: check for SHORTAGE or EXCESS
             if (expectedCount > 0 && actualCount < expectedCount) {
                 const missingQty = expectedCount - actualCount;
-                let missingGHUs = [];
-                if (providedGhuNumbers.length > 0 && expectedSerialsMap.size > 0) {
-                    const providedSet = new Set(providedGhuNumbers);
-                    missingGHUs = [...expectedSerialsMap.keys()].filter(k => !providedSet.has(k));
-                }
+                const missingGHUs = resolveMissingGhus();
 
                 await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
@@ -752,17 +801,14 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     tripId,
                     depsType: 'Shortage',
                     incidentPkgQty: missingQty,
-                    packageNumbers: missingGHUs.length ? missingGHUs : (providedGhuNumbers.length ? providedGhuNumbers : null),
+                    packageNumbers: missingGHUs.length ? missingGHUs : null,
                     incidentDescription: `Automatic Shortage detected during Unload event (Expected: ${expectedCount}, Unloaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.unloadDateTime || new Date(),
                     branchId: segment?.branchId || user?.branchId,
                 }, user);
             } else if (actualCount > expectedCount) {
                 const excessQty = actualCount - expectedCount;
-                let excessGHUs = [];
-                if (providedGhuNumbers.length > 0 && expectedSerialsMap.size > 0) {
-                    excessGHUs = providedGhuNumbers.filter(k => !expectedSerialsMap.has(k));
-                }
+                const excessGHUs = resolveExcessGhus();
 
                 await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
@@ -772,7 +818,7 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     tripId,
                     depsType: 'Excess',
                     incidentPkgQty: excessQty,
-                    packageNumbers: excessGHUs.length ? excessGHUs : (providedGhuNumbers.length ? providedGhuNumbers : null),
+                    packageNumbers: excessGHUs.length ? excessGHUs : null,
                     incidentDescription: `Automatic Excess detected during Unload event (Expected: ${expectedCount}, Unloaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.unloadDateTime || new Date(),
                     branchId: segment?.branchId || user?.branchId,
@@ -1007,6 +1053,10 @@ depsService.updateDepsIncident = async (db, id, updatePayload, user) => {
                     updateAt: new Date(),
                 }
             });
+        }
+
+        if (packageNumbers !== undefined || depsType !== undefined) {
+            await updateDepsCountsOnCnAndLabelSerials(tx, incident.depsCase.cnId);
         }
 
         return { incident: updatedIncident };

@@ -32,7 +32,7 @@ const fetchStnForPrint = (id, clientId, isSuperAdmin) =>
                 include: {
                     item: { select: { itemName: true, itemCode: true } },
                     itemSubGroup: { select: { itemSubGroupName: true, itemSubGroupCode: true } },
-                    stockStatus: { select: { codeValue: true } },
+                    stockStatus: { select: { status: true, code: true } },
                 },
                 orderBy: { itemId: 'asc' },
             },

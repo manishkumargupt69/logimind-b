@@ -76,11 +76,24 @@ function validatePickIstnPayload(body) {
     validateLineItems(body.lines, "lines");
 }
 
+function validatePackIstnPayload(body) {
+    ensureObject(body, "request body");
+    ensureNonEmptyString(body.ghuId, "ghuId");
+    if (body.packDate !== undefined) {
+        ensureValidDate(body.packDate, "packDate");
+    }
+    if (body.ghuSerialNo !== undefined && body.ghuSerialNo !== null && typeof body.ghuSerialNo !== "string") {
+        throw AppError.badRequest("ghuSerialNo must be a string");
+    }
+    validateLineItems(body.lines, "lines");
+}
+
 module.exports = {
     validateAddIstnPayload,
     validateUpdateIstnPayload,
     validateDispatchIstnPayload,
     validateReceiveIstnPayload,
     validatePickIstnPayload,
+    validatePackIstnPayload,
 };
 

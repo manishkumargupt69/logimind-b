@@ -263,6 +263,10 @@ function validateRouteSegmentEventPayload(body = {}) {
         ensureNonEmptyString(body.subEventId, "subEventId");
     }
 
+    if (body.bayId !== undefined && body.bayId !== null && body.bayId !== "") {
+        ensureNonEmptyString(body.bayId, "bayId");
+    }
+
     const eventType = String(body.eventType).trim().toUpperCase().replace(/[\s-]+/g, "_");
     if (!ROUTE_SEGMENT_EVENT_TYPES.includes(eventType)) {
         throw AppError.badRequest(`eventType must be one of: ${ROUTE_SEGMENT_EVENT_TYPES.join(", ")}`);
@@ -292,6 +296,10 @@ function validateRouteSegmentEventPayload(body = {}) {
 
                     if (item.podDocuments !== undefined && !Array.isArray(item.podDocuments)) {
                         throw AppError.badRequest(`data[${index}].podDocuments must be an array`);
+                    }
+
+                    if (item.bayId !== undefined && item.bayId !== null && item.bayId !== "") {
+                        ensureNonEmptyString(item.bayId, `data[${index}].bayId`);
                     }
                 }
 

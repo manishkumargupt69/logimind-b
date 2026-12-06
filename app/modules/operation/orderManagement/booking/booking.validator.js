@@ -108,8 +108,13 @@ function validateBookingMutationPayload(bookingPayload) {
     ensureOptionalNonEmptyString(bookingPayload.vehicleTypeId, "vehicleTypeId");
 }
 
-function validateConfirmBookingPayload(confirmPayload) {
+function validateConfirmBookingPayload(confirmPayload, pathId) {
     ensureObject(confirmPayload, "request body");
+    if (confirmPayload.ids !== undefined) {
+        ensureNonEmptyStringArray(confirmPayload.ids, "ids");
+    } else if (!pathId && !confirmPayload.id) {
+        throw AppError.badRequest("ids must be a non-empty array");
+    }
 }
 
 function validateContractRatePayload(filters) {

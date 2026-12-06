@@ -457,4 +457,80 @@ router.post(
     })
 );
 
+/**
+ * @swagger
+ * /fleetDashboard/jobsheet-summary:
+ *   post:
+ *     summary: Get JobSheet Dashboard summary (Top items, Top job work, Delay analytics, Overdue PM)
+ *     description: Returns JobSheet operational KPIs including top 5 consumed items, top 5 repair/maintenance work items, delayed jobsheet analytics (expected vs actual/now), and vehicles due for Preventive Maintenance without an open jobsheet.
+ *     tags: [Fleet Dashboard]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               companyId:
+ *                 type: string
+ *                 format: uuid
+ *               locationId:
+ *                 type: string
+ *                 format: uuid
+ *               vehicleId:
+ *                 type: string
+ *                 format: uuid
+ *               period:
+ *                 type: string
+ *                 enum: [today, yesterday, this_week, this_month, qtr, year, all, custom]
+ *                 default: this_month
+ *               startDate:
+ *                 type: string
+ *                 format: date-time
+ *               endDate:
+ *                 type: string
+ *                 format: date-time
+ *               limit:
+ *                 type: integer
+ *                 default: 5
+ *     responses:
+ *       200:
+ *         description: JobSheet dashboard summary fetched successfully
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
+router.post(
+    "/jobsheet-summary",
+    requestHandler(async (req) => {
+        const isSuperAdmin = req.user?.role === "Super Admin" || req.user?.isSuperAdmin === true;
+        const clientId = isSuperAdmin && req.body?.clientId ? Number(req.body.clientId) : Number(req.user.clientId);
+        const companyId = req.body?.companyId || req.headers["company"] || null;
+        const locationId = req.body?.locationId || req.headers["branch"] || null;
+
+        const summaryData = await fleetDashboardService.getJobSheetDashboardSummary({
+            clientId,
+            companyId,
+            locationId,
+            vehicleId: req.body?.vehicleId || null,
+            period: req.body?.period || "this_month",
+            startDate: req.body?.startDate || null,
+            endDate: req.body?.endDate || null,
+            limit: req.body?.limit || 5,
+        });
+
+        return {
+            status: "success",
+            message: "JobSheet dashboard summary fetched successfully",
+            data: summaryData,
+        };
+    })
+);
+
 module.exports = router;

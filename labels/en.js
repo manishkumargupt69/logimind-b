@@ -2559,7 +2559,7 @@ module.exports = {
     [enums.UI_LABEL_BACKEND_TECHNOLOGY]               : "Backend Technology",
     [enums.UI_LABEL_DATABASE_TECHNOLOGY]              : "Database Technology",
     [enums.UI_LABEL_ORGANIZATION_TYPE]                : "Organization Type",
-    [enums.UI_LABEL_USER_TYPE_CAPACITY]               : "User Type",
+    [enums.UI_LABEL_USER_TYPE_CAPACITY]               : "User Type Capacity",
     [enums.UI_LABEL_TRANSACTION]                      : "Transaction",
     [enums.UI_LABEL_TRX_ACTION]                       : "Transaction Action",
     [enums.UI_LABEL_CREDIT_ACCOUNT_NAME]              : "Credit Account Name",

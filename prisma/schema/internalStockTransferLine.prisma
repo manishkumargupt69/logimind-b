@@ -9,6 +9,7 @@ model INV_STN_Detail {
   requestedQty        Float
   pickedQty           Float                     @default(0)
   pickRemarks         String?
+  packedQty           Float                     @default(0)
   dispatchedQty       Float                     @default(0)
   receivedQty         Float                     @default(0)
   availableQty        Float

@@ -1468,6 +1468,7 @@ const vendorMasterConfig = {
     { header: 'Aadhar-PAN Linked', key: 'aadharPanLinked',  width: 20, type: 'boolean', sampleValue: true },
     { header: 'Vendor Rating',     key: 'vendorRating',     width: 20, type: 'string', sampleValue: '2', lov: true },
     { header: 'TDS Applicable',    key: 'tdsApplicable',    width: 20, type: 'boolean', sampleValue: false },
+    { header: 'TDS Percentage',    key: 'tdsPercentage',    width: 20, type: 'float',   sampleValue: 2 },
 
     // //Bank Details
     // { header: 'Bank Name',      key: 'bankName',     width: 20, type: 'string', required: true, sampleValue: 'SBI' },

@@ -78,6 +78,9 @@ const depsController = require('../modules/operation/orderManagement/deps/deps.c
 const vehicleToolController = require('../modules/operation/fleet/vehicleTool/vehicleTool.controller');
 const tyreModelConfigureController = require('../modules/masterData/fleet/tyreModelConfigure/tyreModelConfigure.controller');
 const fleetDashboardController = require('../modules/operation/fleet/fleetDashboard/fleetDashboard.controller');
+const customerDashboardController = require('../modules/operation/customerDashboard/customerDashboard.controller');
+const tripDealController = require('../modules/operation/fleet/tripDeal/tripDeal.controller');
+const cycleCountController = require('../modules/operation/inventory/cycleCount/cycleCount.controller');
 
 module.exports = (app) => {
     app.use('/vendor', vendorController);
@@ -161,4 +164,8 @@ module.exports = (app) => {
     app.use('/vehicleTool', vehicleToolController);
     app.use('/tyreModelConfigure', tyreModelConfigureController);
     app.use('/fleetDashboard', fleetDashboardController);
+    app.use('/customerDashboard', customerDashboardController);
+    app.use('/tripDeal', tripDealController);
+    app.use('/cycleCount', cycleCountController);
+
 };

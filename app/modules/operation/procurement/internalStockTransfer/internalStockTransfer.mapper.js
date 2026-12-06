@@ -40,7 +40,7 @@ function buildIstnSerialRows(transferId, lines, bodyLines = []) {
     return allSerialData;
 }
 
-function buildGcData(istn, user, gcNumber, gcTypeId, customer, consignorShipPoint, consigneeShipPoint) {
+function buildGcData(istn, user, gcNumber, gcTypeId, customer, consignorShipPoint, consigneeShipPoint, extra = {}) {
     return {
         gcNumber,
         gcDate: new Date(),
@@ -72,6 +72,8 @@ function buildGcData(istn, user, gcNumber, gcTypeId, customer, consignorShipPoin
         consigneeAddress: consigneeShipPoint.address1,
         rdd: new Date(),
         pickupDateTime: new Date(),
+        source: istn.source || "WEB",
+        ...(extra.serviceNetworkId ? { serviceNetworkId: extra.serviceNetworkId } : {}),
     };
 }
 

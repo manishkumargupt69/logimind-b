@@ -8,8 +8,18 @@ const fleetDashboardService = {};
  * Resolve start and end dates for supported dashboard periods
  */
 function resolvePeriodRange(period = "today", customStartDate = null, customEndDate = null) {
-    const now = new Date();
     const periodLower = String(period || "today").trim().toLowerCase();
+
+    if (periodLower === "all" || periodLower === "all_time" || periodLower === "lifetime") {
+        return {
+            startDate: null,
+            endDate: null,
+            periodHours: 24 * 365,
+            periodKey: "all",
+        };
+    }
+
+    const now = new Date();
 
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
@@ -1037,6 +1047,445 @@ fleetDashboardService.getDriverDashboardSummary = async (body = {}, context = {}
         };
     } catch (err) {
         throw commonErrorHandler(err, "FleetDashboard", "getDriverDashboardSummary");
+    }
+};
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * SECTION 3.5: JOBSHEET DASHBOARD HELPERS & SUMMARY
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+const round2 = (num) => Math.round((Number(num) || 0) * 100) / 100;
+const toNum = (val, def = 0) => {
+    const parsed = parseFloat(val);
+    return Number.isFinite(parsed) ? parsed : def;
+};
+
+/**
+ * 1. Process JobSheet overview: total, open, closed, status & type breakdowns
+ */
+function computeJobSheetOverview(jobSheets = []) {
+    const totalJobSheets = jobSheets.length;
+    let openJobSheetsCount = 0;
+    let closedJobSheetsCount = 0;
+    const statusMap = new Map();
+    const typeMap = new Map();
+
+    for (const js of jobSheets) {
+        const statusStr = js.status?.codeValue || "Unknown";
+        const typeStr = js.type?.codeValue || "General";
+
+        statusMap.set(statusStr, (statusMap.get(statusStr) || 0) + 1);
+        typeMap.set(typeStr, (typeMap.get(typeStr) || 0) + 1);
+
+        if (statusStr.toLowerCase().includes("closed")) {
+            closedJobSheetsCount++;
+        } else {
+            openJobSheetsCount++;
+        }
+    }
+
+    return {
+        totalJobSheets,
+        openJobSheets: openJobSheetsCount,
+        closedJobSheets: closedJobSheetsCount,
+        statusBreakdown: Array.from(statusMap.entries()).map(([status, count]) => ({ status, count })),
+        typeBreakdown: Array.from(typeMap.entries()).map(([type, count]) => ({ type, count })),
+    };
+}
+
+/**
+ * 2. Process JobSheet turnaround delays: currently overdue vs completed with delay
+ */
+function computeJobSheetDelayAnalytics(jobSheets = [], now = new Date()) {
+    let totalWithDeadline = 0;
+    let currentlyOverdueCount = 0;
+    let completedWithDelayCount = 0;
+    let onTimeCompletedCount = 0;
+    const delayedList = [];
+
+    for (const js of jobSheets) {
+        if (!js.expectedCompletionDate) continue;
+
+        totalWithDeadline++;
+        const expDate = new Date(js.expectedCompletionDate);
+        const statusStr = String(js.status?.codeValue || "").toLowerCase();
+        const isClosed = statusStr.includes("closed");
+
+        if (!isClosed) {
+            // Currently open jobsheet exceeding expected completion deadline
+            if (now.getTime() > expDate.getTime()) {
+                currentlyOverdueCount++;
+                const delayMs = now.getTime() - expDate.getTime();
+                const delayHours = round2(delayMs / (1000 * 60 * 60));
+                const delayDays = round2(delayHours / 24);
+
+                delayedList.push({
+                    jobSheetId: js.id,
+                    jobSheetNumber: js.jobSheetNumber,
+                    vehicleNumber: js.vehicleNumber,
+                    locationName: js.locationName || js.location?.branchName || null,
+                    status: js.status?.codeValue || "In Progress",
+                    vehicleInDate: js.vehicleInDate,
+                    expectedCompletionDate: js.expectedCompletionDate,
+                    actualCompletionDate: null,
+                    delayType: "CURRENTLY_OVERDUE",
+                    delayHours,
+                    delayDays,
+                });
+            }
+        } else {
+            // Closed jobsheet check against actual completion date
+            const actualDate = js.actualCompletionDate
+                ? new Date(js.actualCompletionDate)
+                : (js.vehicleOutDate ? new Date(js.vehicleOutDate) : null);
+
+            if (actualDate && actualDate.getTime() > expDate.getTime()) {
+                completedWithDelayCount++;
+                const delayMs = actualDate.getTime() - expDate.getTime();
+                const delayHours = round2(delayMs / (1000 * 60 * 60));
+                const delayDays = round2(delayHours / 24);
+
+                delayedList.push({
+                    jobSheetId: js.id,
+                    jobSheetNumber: js.jobSheetNumber,
+                    vehicleNumber: js.vehicleNumber,
+                    locationName: js.locationName || js.location?.branchName || null,
+                    status: js.status?.codeValue || "Operationally Closed",
+                    vehicleInDate: js.vehicleInDate,
+                    expectedCompletionDate: js.expectedCompletionDate,
+                    actualCompletionDate: js.actualCompletionDate,
+                    delayType: "CLOSED_WITH_DELAY",
+                    delayHours,
+                    delayDays,
+                });
+            } else if (actualDate && actualDate.getTime() <= expDate.getTime()) {
+                onTimeCompletedCount++;
+            }
+        }
+    }
+
+    const totalDelayed = currentlyOverdueCount + completedWithDelayCount;
+    const delayRatePercent = totalWithDeadline > 0 ? round2((totalDelayed / totalWithDeadline) * 100) : 0;
+
+    // Rank delayed jobsheets by delay severity
+    delayedList.sort((a, b) => b.delayHours - a.delayHours);
+
+    return {
+        totalEvaluatedWithDeadline: totalWithDeadline,
+        totalDelayed,
+        currentlyOverdue: currentlyOverdueCount,
+        completedWithDelay: completedWithDelayCount,
+        onTimeCompleted: onTimeCompletedCount,
+        delayRatePercent,
+        delayedList: delayedList.slice(0, 20),
+    };
+}
+
+/**
+ * 3. Process Top N items consumed in JobSheets
+ */
+function computeTopItemsUsed(materialConsumptions = [], topLimit = 5) {
+    const itemAggMap = new Map();
+
+    for (const mat of materialConsumptions) {
+        const itemId = mat.itemId;
+        if (!itemId) continue;
+
+        let agg = itemAggMap.get(itemId);
+        if (!agg) {
+            agg = {
+                itemId,
+                itemCode: mat.item?.itemCode || "N/A",
+                itemName: mat.item?.itemName || "Unknown Item",
+                uom: mat.item?.uom || null,
+                groupName: mat.itemGroup?.itemGroupName || null,
+                totalConsumedQty: 0,
+                totalIssuedQty: 0,
+                totalAmount: 0,
+                jobSheetIds: new Set(),
+            };
+            itemAggMap.set(itemId, agg);
+        }
+
+        agg.totalConsumedQty += toNum(mat.consumedQty);
+        agg.totalIssuedQty += toNum(mat.issuedQty);
+        agg.totalAmount += toNum(mat.totalAmount);
+        if (mat.jobSheetId) {
+            agg.jobSheetIds.add(mat.jobSheetId);
+        }
+    }
+
+    return Array.from(itemAggMap.values())
+        .sort((a, b) => b.totalConsumedQty - a.totalConsumedQty || b.totalAmount - a.totalAmount)
+        .slice(0, topLimit)
+        .map((item) => ({
+            itemId: item.itemId,
+            itemCode: item.itemCode,
+            itemName: item.itemName,
+            uom: item.uom,
+            itemGroup: item.groupName,
+            totalConsumedQty: round2(item.totalConsumedQty),
+            totalIssuedQty: round2(item.totalIssuedQty),
+            totalAmount: round2(item.totalAmount),
+            jobSheetsCount: item.jobSheetIds.size,
+        }));
+}
+
+/**
+ * 4. Process Top N job work tasks / repairs executed
+ */
+function computeTopJobWork(workItems = [], topLimit = 5) {
+    const workAggMap = new Map();
+
+    for (const wi of workItems) {
+        const workItemId = wi.workItemId;
+        if (!workItemId) continue;
+
+        let agg = workAggMap.get(workItemId);
+        if (!agg) {
+            agg = {
+                workItemId,
+                workItemCode: wi.workItem?.itemCode || "N/A",
+                workItemName: wi.workItem?.itemName || "Unknown Work Item",
+                workGroup: wi.workGroup?.itemSubGroupName || null,
+                assignedCount: 0,
+                completedCount: 0,
+                pendingCount: 0,
+                jobSheetIds: new Set(),
+            };
+            workAggMap.set(workItemId, agg);
+        }
+
+        agg.assignedCount++;
+        const statusStr = String(wi.workStatus || "").toLowerCase();
+        if (statusStr.includes("complete") || statusStr.includes("done")) {
+            agg.completedCount++;
+        } else {
+            agg.pendingCount++;
+        }
+
+        if (wi.jobSheetId) {
+            agg.jobSheetIds.add(wi.jobSheetId);
+        }
+    }
+
+    return Array.from(workAggMap.values())
+        .sort((a, b) => b.assignedCount - a.assignedCount || b.completedCount - a.completedCount)
+        .slice(0, topLimit)
+        .map((work) => ({
+            workItemId: work.workItemId,
+            workItemCode: work.workItemCode,
+            workItemName: work.workItemName,
+            workGroup: work.workGroup,
+            assignedCount: work.assignedCount,
+            completedCount: work.completedCount,
+            pendingCount: work.pendingCount,
+            jobSheetsCount: work.jobSheetIds.size,
+        }));
+}
+
+/**
+ * 5. Process vehicles due for Preventive Maintenance without an open JobSheet
+ */
+function computeOverduePMSchedules(pmData = {}, now = new Date()) {
+    const activeJobSheetVehicleIds = new Set(
+        (pmData.openJobSheets || []).map((js) => js.vehicleId).filter(Boolean)
+    );
+
+    // Map latest completed work item date & KM reading by vehicleId + workItemId
+    const lastCompletedMap = new Map();
+    for (const row of pmData.lastCompletedWorks || []) {
+        const key = `${row.vehicleId}:${row.workItemId}`;
+        if (!lastCompletedMap.has(key)) {
+            lastCompletedMap.set(key, row);
+        }
+    }
+
+    // Group PM schedule headers by makeId
+    const pmScheduleByMakeMap = new Map();
+    for (const sched of pmData.pmSchedules || []) {
+        if (!sched.makeId) continue;
+        const list = pmScheduleByMakeMap.get(sched.makeId) || [];
+        list.push(sched);
+        pmScheduleByMakeMap.set(sched.makeId, list);
+    }
+
+    const vehiclesDueList = [];
+
+    for (const vehicle of pmData.vehicles || []) {
+        // Skip vehicle if it currently has an open JobSheet in progress
+        if (activeJobSheetVehicleIds.has(vehicle.id)) {
+            continue;
+        }
+
+        // Match schedule policy for make and model (exact model match or fallback modelId: null)
+        const schedulesForMake = pmScheduleByMakeMap.get(vehicle.makeId) || [];
+        if (!schedulesForMake.length) continue;
+
+        const exactSchedule = schedulesForMake.find((s) => s.modelId === vehicle.modelId);
+        const fallbackSchedule = schedulesForMake.find((s) => !s.modelId);
+        const schedule = exactSchedule || fallbackSchedule;
+        if (!schedule || !Array.isArray(schedule.details) || !schedule.details.length) {
+            continue;
+        }
+
+        const effectiveCurrentKm = toNum(vehicle.totalKilometer || vehicle.initialKm);
+        const fallbackBaseKm = toNum(vehicle.initialKm);
+        const fallbackBaseDate = vehicle.registrationDate || vehicle.initialKmDate || now;
+
+        const overdueWorkItems = [];
+        let maxOverdueKm = 0;
+        let maxOverdueDays = 0;
+
+        for (const detail of schedule.details) {
+            const workItemId = detail.workItemId;
+            if (!workItemId) continue;
+
+            const lastCompletedWork = lastCompletedMap.get(`${vehicle.id}:${workItemId}`);
+            const lastDoneKm = lastCompletedWork?.kmReading !== null && lastCompletedWork?.kmReading !== undefined
+                ? Number(lastCompletedWork.kmReading)
+                : fallbackBaseKm;
+            const lastDoneDate = lastCompletedWork?.currentDate
+                ? new Date(lastCompletedWork.currentDate)
+                : new Date(fallbackBaseDate);
+
+            const kmSinceLastDone = Math.max(0, effectiveCurrentKm - lastDoneKm);
+            const daysSinceLastDone = Math.max(0, Math.floor((now.getTime() - lastDoneDate.getTime()) / (1000 * 60 * 60 * 24)));
+
+            const dueByRunKm = detail.everyRunKm && detail.everyRunKm > 0 && kmSinceLastDone >= detail.everyRunKm;
+            const dueByDays = detail.periodDays && detail.periodDays > 0 && daysSinceLastDone >= detail.periodDays;
+
+            if (dueByRunKm || dueByDays) {
+                const itemOverdueKm = dueByRunKm ? round2(kmSinceLastDone - detail.everyRunKm) : 0;
+                const itemOverdueDays = dueByDays ? Math.max(0, daysSinceLastDone - detail.periodDays) : 0;
+
+                if (itemOverdueKm > maxOverdueKm) maxOverdueKm = itemOverdueKm;
+                if (itemOverdueDays > maxOverdueDays) maxOverdueDays = itemOverdueDays;
+
+                overdueWorkItems.push({
+                    workItemId,
+                    workItemName: detail.workItem?.itemName || "Scheduled PM Item",
+                    workGroup: detail.workGroup?.itemSubGroupName || null,
+                    dueByRunKm: Boolean(dueByRunKm),
+                    dueByDays: Boolean(dueByDays),
+                    everyRunKm: detail.everyRunKm,
+                    periodDays: detail.periodDays,
+                    kmSinceLastDone: round2(kmSinceLastDone),
+                    daysSinceLastDone,
+                    overdueKm: itemOverdueKm,
+                    overdueDays: itemOverdueDays,
+                });
+            }
+        }
+
+        if (overdueWorkItems.length > 0) {
+            vehiclesDueList.push({
+                vehicleId: vehicle.id,
+                vehicleNumber: vehicle.vehicleNumber,
+                make: vehicle.make?.name || null,
+                model: vehicle.model?.modelName || null,
+                vehicleStatus: vehicle.vehicleStatus?.codeValue || "Available",
+                currentKm: round2(effectiveCurrentKm),
+                overdueWorkItemsCount: overdueWorkItems.length,
+                maxOverdueDays,
+                maxOverdueKm: round2(maxOverdueKm),
+                overdueWorkItems,
+            });
+        }
+    }
+
+    // Sort overdue vehicles by delay severity
+    vehiclesDueList.sort((a, b) => b.maxOverdueDays - a.maxOverdueDays || b.maxOverdueKm - a.maxOverdueKm);
+
+    return {
+        totalVehicles: vehiclesDueList.length,
+        vehicles: vehiclesDueList,
+    };
+}
+
+/**
+ * 3.5 JobSheet Dashboard Summary Service
+ * Aggregates top consumed items, top job work, turnaround delay analytics, and PM overdue compliance.
+ */
+fleetDashboardService.getJobSheetDashboardSummary = async (body = {}, context = {}) => {
+    try {
+        const clientId = Number(body.clientId || context.clientId || 1024);
+        const companyId = body.companyId || context.companyId || null;
+        const locationId = body.locationId || null;
+        const vehicleId = body.vehicleId || null;
+        const topLimit = Math.max(1, Math.min(20, Number(body.limit) || 5));
+
+        // 1. Resolve period window
+        const periodContext = resolvePeriodRange(body.period || "this_month", body.startDate, body.endDate);
+
+        // 2. Fetch all required data concurrently in parallel
+        const [
+            jobSheets,
+            materialConsumptions,
+            workItems,
+            pmData,
+        ] = await Promise.all([
+            fleetDashboardRepository.fetchJobSheetsForSummary({
+                clientId,
+                companyId,
+                locationId,
+                vehicleId,
+                startDate: periodContext.startDate,
+                endDate: periodContext.endDate,
+            }),
+            fleetDashboardRepository.fetchMaterialConsumptionForJobSheets({
+                clientId,
+                companyId,
+                locationId,
+                vehicleId,
+                startDate: periodContext.startDate,
+                endDate: periodContext.endDate,
+            }),
+            fleetDashboardRepository.fetchWorkItemsForJobSheets({
+                clientId,
+                companyId,
+                locationId,
+                vehicleId,
+                startDate: periodContext.startDate,
+                endDate: periodContext.endDate,
+            }),
+            fleetDashboardRepository.fetchVehiclesAndPMSchedules({
+                clientId,
+                companyId,
+                locationId,
+                vehicleId,
+            }),
+        ]);
+
+        const now = new Date();
+
+        // 3. Process each analytics domain via dedicated pure functions
+        const overview = computeJobSheetOverview(jobSheets);
+        const delayAnalytics = computeJobSheetDelayAnalytics(jobSheets, now);
+        const topItemsUsed = computeTopItemsUsed(materialConsumptions, topLimit);
+        const topJobWork = computeTopJobWork(workItems, topLimit);
+        const preventiveOverdue = computeOverduePMSchedules(pmData, now);
+
+        // 4. Return consolidated response
+        return {
+            period: periodContext.periodKey,
+            startDate: periodContext.startDate,
+            endDate: periodContext.endDate,
+            summary: {
+                ...overview,
+                delayedJobSheets: delayAnalytics.totalDelayed,
+                delayRatePercent: delayAnalytics.delayRatePercent,
+                vehiclesDueForPmWithoutJobSheet: preventiveOverdue.totalVehicles,
+            },
+            delayAnalytics,
+            preventiveOverdueWithoutJobSheet: preventiveOverdue,
+            topItemsUsed,
+            topJobWork,
+        };
+    } catch (err) {
+        throw commonErrorHandler(err, "FleetDashboard", "getJobSheetDashboardSummary");
     }
 };
 

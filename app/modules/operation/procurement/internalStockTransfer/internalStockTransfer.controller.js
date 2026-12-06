@@ -9,6 +9,7 @@ const {
     validateDispatchIstnPayload,
     validateReceiveIstnPayload,
     validatePickIstnPayload,
+    validatePackIstnPayload,
 } = require("./internalStockTransfer.validator");
 
 const {
@@ -301,6 +302,49 @@ const { printStn } = require('./internalStockTransfer.print');
  *             pickQty: 100
  *             pickRemarks: "Picked from Bin A-12"
  *             serialNo: ["SN001", "SN002"]
+ *
+ *     InternalStockTransferPack:
+ *       type: object
+ *       required:
+ *         - ghuId
+ *         - lines
+ *       properties:
+ *         ghuId:
+ *           type: string
+ *           format: uuid
+ *           description: Selected GHU ID
+ *         ghuSerialNo:
+ *           type: string
+ *           nullable: true
+ *           description: Serial number if GHU is serial-controlled
+ *         remarks:
+ *           type: string
+ *           nullable: true
+ *         packDate:
+ *           type: string
+ *           format: date-time
+ *         lines:
+ *           type: array
+ *           items:
+ *             type: object
+ *             required:
+ *               - id
+ *               - packedQty
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 format: uuid
+ *                 description: ISTN line detail ID
+ *               packedQty:
+ *                 type: number
+ *                 description: Quantity to pack into this GHU
+ *       example:
+ *         ghuId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+ *         ghuSerialNo: "GHU-SN-001"
+ *         remarks: "Packed in Box 1"
+ *         lines:
+ *           - id: "b0b37da1-88a5-430d-8cec-d9980f9cae01"
+ *             packedQty: 50
  */
 
 /***
@@ -658,6 +702,35 @@ const { printStn } = require('./internalStockTransfer.print');
  *         200:
  *           description: ISTN items picked successfully
  *
+ *   /internalStockTransfer/pack-internalStockTransfer/{id}:
+ *     put:
+ *       summary: Pack picked ISTN items into a GHU
+ *       description: |
+ *         Packs selected items into a GHU, issues/deducts GHU inventory, and links/creates the Consignment Note (CN).
+ *         When all picked items are packed, ISTN status updates to "Packed".
+ *       tags: [Internal Stock Transfer]
+ *       security:
+ *         - TokenAuth: []
+ *         - CompanyHeader: []
+ *         - RoleHeader: []
+ *         - BranchHeader: []
+ *       parameters:
+ *         - name: id
+ *           in: path
+ *           required: true
+ *           description: ISTN ID
+ *           schema:
+ *             type: string
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/InternalStockTransferPack'
+ *       responses:
+ *         200:
+ *           description: Items packed into GHU successfully
+ *
  *   /internalStockTransfer/dispatch-internalStockTransfer/{id}:
  *    put:
  *      summary: Dispatch ISTN by ID
@@ -821,6 +894,19 @@ router.put('/pick-internalStockTransfer/:id', requestHandler(async (req) => {
     body.pickedById = req.user.id;
     body.pickedAt = new Date();
     return internalStockTransferService.pickISTN(body, id);
+}));
+
+router.put('/pack-internalStockTransfer/:id', requestHandler(async (req) => {
+    const { id } = req.params;
+    const { body } = req;
+    validatePackIstnPayload(body);
+    body.clientId = req.user.clientId;
+    body.companyId = req.headers['company'];
+    body.branchId = req.headers['branch'];
+    body.packedBy = req.user.name;
+    body.packedById = req.user.id;
+    body.packedAt = new Date();
+    return internalStockTransferService.packISTN(body, id);
 }));
 
 router.put('/dispatch-internalStockTransfer/:id', requestHandler(async (req,) => {

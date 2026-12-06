@@ -2,12 +2,313 @@ const prisma = require("../../../../shared/prisma/prisma");
 const AppError = require("../../../../shared/errors/AppError");
 const commonUtility = require("../../../../shared/helpers/commonUtility");
 
+const normalizeToken = (val) => (val === undefined || val === null ? "" : String(val).trim().toLowerCase());
+
+function extractLoadedGhuTokens(ghus) {
+    const tokens = new Set();
+    if (!Array.isArray(ghus)) return tokens;
+
+    for (const item of ghus) {
+        if (!item) continue;
+        if (typeof item === "string" || typeof item === "number") {
+            const t = normalizeToken(item);
+            if (t) tokens.add(t);
+            continue;
+        }
+        if (typeof item === "object") {
+            const candidates = [
+                item.labelSerialNo,
+                item.serialNo,
+                item.packageNumber,
+                item.ghuNumber,
+                item.ghu,
+                item.ghuSerialNo,
+                item.ghuCode,
+                item.ghuId,
+                item.ghuid,
+                item.id,
+            ];
+            for (const c of candidates) {
+                const t = normalizeToken(c);
+                if (t) tokens.add(t);
+            }
+        }
+    }
+    return tokens;
+}
+
+function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCount, loadedTokens) {
+    const slotGroups = [];
+
+    for (const detail of shipmentDetails) {
+        const labelSerials = Array.isArray(detail.labelSerials) ? detail.labelSerials : [];
+        const serials = Array.isArray(detail.serials) ? detail.serials : [];
+        const declaredQty = Number(detail.quantity ?? detail.totalPackages ?? 0) || 0;
+        const slotCount = Math.max(declaredQty, labelSerials.length, serials.length, 1);
+
+        const rowLevelMatched = loadedTokens.size > 0 && [
+            detail.id,
+            detail.ghuSrNo,
+            detail.ghuCode,
+            detail.ghuid,
+        ].some((val) => {
+            const tok = normalizeToken(val);
+            return tok && loadedTokens.has(tok);
+        });
+
+        const slots = [];
+        for (let i = 0; i < slotCount; i += 1) {
+            const ls = labelSerials[i] || null;
+            const sr = serials[i] || null;
+            const slotMatch = loadedTokens.size > 0 && [ls?.serialNo, ls?.id, sr?.serialNo, sr?.id].some((val) => {
+                const tok = normalizeToken(val);
+                return tok && loadedTokens.has(tok);
+            });
+            slots.push({
+                ls,
+                sr,
+                slotMatch,
+                rowLevelMatched,
+                isLoaded: false,
+            });
+        }
+        slotGroups.push({ detail, slots });
+    }
+
+    const allSlots = slotGroups.flatMap((g) => g.slots);
+    let assignedLoaded = 0;
+
+    // Pass 1: explicitly matched package/label/item serials up to loadedCount
+    for (const slot of allSlots) {
+        if (assignedLoaded >= loadedCount) break;
+        if (slot.slotMatch) {
+            slot.isLoaded = true;
+            assignedLoaded += 1;
+        }
+    }
+
+    // Pass 2: whole-GHU matches when slot-level serials were not matched
+    for (const slot of allSlots) {
+        if (assignedLoaded >= loadedCount) break;
+        if (!slot.isLoaded && slot.rowLevelMatched) {
+            slot.isLoaded = true;
+            assignedLoaded += 1;
+        }
+    }
+
+    // Pass 3: deterministic positional fill up to loadedCount if ghus was omitted or partial
+    for (const slot of allSlots) {
+        if (assignedLoaded >= loadedCount) break;
+        if (!slot.isLoaded) {
+            slot.isLoaded = true;
+            assignedLoaded += 1;
+        }
+    }
+
+    return slotGroups.map((group) => ({
+        detail: group.detail,
+        loadedSlots: group.slots.filter((s) => s.isLoaded),
+        shortSlots: group.slots.filter((s) => !s.isLoaded),
+    }));
+}
+
+async function transferShortGhusToSuffixGc(db, { shipmentDetails = [], suffixGcId, loadedCount, ghus }) {
+    if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) return;
+
+    const loadedTokens = extractLoadedGhuTokens(ghus);
+    const partitioned = partitionShipmentDetailsForPartialLoad(shipmentDetails, loadedCount, loadedTokens);
+
+    for (const { detail, loadedSlots, shortSlots } of partitioned) {
+        if (shortSlots.length === 0) continue;
+
+        if (loadedSlots.length === 0) {
+            // Entire GHU line item was left short: unlink from main GC and link to suffix GC
+            await db.OM_BR_Goods.update({
+                where: { id: detail.id },
+                data: { gcId: suffixGcId },
+            });
+            continue;
+        }
+
+        // Split GHU line item proportionally between loaded (main GC) and short (suffix GC)
+        const totalSlots = loadedSlots.length + shortSlots.length;
+        const keepRatio = loadedSlots.length / (totalSlots || 1);
+
+        const origTotalWeight = Number(detail.totalWeight ?? 0);
+        const origTotalVolume = Number(detail.totalVolume ?? 0);
+        const origGoodsValue = Number(detail.goodsValue ?? 0);
+
+        const keptWeight = Math.round(origTotalWeight * keepRatio * 1000) / 1000;
+        const movedWeight = Math.round((origTotalWeight - keptWeight) * 1000) / 1000;
+        const keptVolume = Math.round(origTotalVolume * keepRatio * 1000) / 1000;
+        const movedVolume = Math.round((origTotalVolume - keptVolume) * 1000) / 1000;
+        const keptValue = Math.round(origGoodsValue * keepRatio * 1000) / 1000;
+        const movedValue = Math.round((origGoodsValue - keptValue) * 1000) / 1000;
+        const hasTotalPackages = detail.totalPackages !== null && detail.totalPackages !== undefined;
+
+        await db.OM_BR_Goods.update({
+            where: { id: detail.id },
+            data: {
+                quantity: loadedSlots.length,
+                totalWeight: keptWeight,
+                totalVolume: keptVolume,
+                goodsValue: keptValue,
+                ...(hasTotalPackages ? { totalPackages: loadedSlots.length } : {}),
+            },
+        });
+
+        const suffixGoods = await db.OM_BR_Goods.create({
+            data: {
+                ghuid: detail.ghuid,
+                ghuName: detail.ghuName,
+                ghuCode: detail.ghuCode,
+                ghuDescription: detail.ghuDescription,
+                ghuSrNo: detail.ghuSrNo,
+                quantity: shortSlots.length,
+                weight: detail.weight,
+                totalWeight: movedWeight,
+                totalVolume: movedVolume,
+                totalDistance: detail.totalDistance,
+                totalPackages: hasTotalPackages ? shortSlots.length : null,
+                weightUom: detail.weightUom,
+                volumeUom: detail.volumeUom,
+                goodsValue: movedValue,
+                hsnCode: detail.hsnCode,
+                dimensions: detail.dimensions,
+                isHazardous: detail.isHazardous,
+                materialId: detail.materialId,
+                materialGroup: detail.materialGroup,
+                bookingRequestId: detail.bookingRequestId,
+                gcId: suffixGcId,
+                articleMasterId: detail.articleMasterId,
+            },
+        });
+
+        const movedLabelSerialIds = shortSlots.map((s) => s.ls?.id).filter(Boolean);
+        if (movedLabelSerialIds.length > 0) {
+            await db.OM_CN_Goods_Label_Serial.updateMany({
+                where: { id: { in: movedLabelSerialIds } },
+                data: { shipmentDetailId: suffixGoods.id },
+            });
+        }
+
+        const movedSerialIds = shortSlots.map((s) => s.sr?.id).filter(Boolean);
+        if (movedSerialIds.length > 0) {
+            await db.OM_CN_Goods_Serial.updateMany({
+                where: { id: { in: movedSerialIds } },
+                data: { shipmentDetailId: suffixGoods.id },
+            });
+        }
+    }
+}
+
+async function cloneJobsForSuffixGc(db, { currentGc, suffixGc, suffixGcNumber, trip, segment, remainingPackages, suffixWeight, suffixVolume }) {
+    let sourceJobs = Array.isArray(currentGc.bookingJobs) ? [...currentGc.bookingJobs] : [];
+    if (!sourceJobs.length && currentGc.bookingId) {
+        sourceJobs = await db.OPS_BR_Job.findMany({
+            where: { bookingRequestId: currentGc.bookingId, gcId: null },
+            orderBy: { sequence: "asc" },
+        });
+    }
+    sourceJobs.sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
+
+    let startIndex = -1;
+    if (trip?.id) {
+        startIndex = sourceJobs.findIndex((j) => j.tripId === trip.id && j.status !== "Completed");
+    }
+    if (startIndex < 0) {
+        startIndex = sourceJobs.findIndex((j) => j.status !== "Completed");
+    }
+    if (startIndex < 0 && sourceJobs.length > 0) {
+        startIndex = sourceJobs.length - 1;
+    }
+
+    const jobsToClone = startIndex >= 0
+        ? sourceJobs.slice(startIndex).filter((j, idx) => idx === 0 || j.status !== "Completed")
+        : [];
+
+    if (jobsToClone.length === 0) {
+        const created = await db.OPS_BR_Job.create({
+            data: {
+                serviceName: "Transportation",
+                subServiceName: "PTL Transportation",
+                jobName: `Suffix Job (${suffixGcNumber})`,
+                jobLocation: "Pickup",
+                jobType: "TRANSPORT",
+                descriptions: `Suffix Job for ${suffixGcNumber}`,
+                sequence: 1,
+                mandatory: true,
+                legBehavior: "Linehaul",
+                totalPackages: remainingPackages,
+                totalWeight: suffixWeight,
+                totalVolume: suffixVolume,
+                totalDistance: currentGc.totalDistance || 0,
+                distance: currentGc.totalDistance || 0,
+                transitTime: null,
+                expectedDeliveryDate: currentGc.edd || null,
+                from: currentGc.consignorAddress || currentGc.servingBranchId,
+                to: currentGc.consigneeAddress || currentGc.deliveryBranchId,
+                mode: "Road",
+                status: "Due",
+                bookingRequestId: currentGc.bookingId || null,
+                companyId: currentGc.companyId,
+                branchId: segment?.branchId || currentGc.bookingBranchId,
+                clientId: currentGc.clientId,
+                gcId: suffixGc.id,
+            },
+        });
+        return [created];
+    }
+
+    const createdJobs = [];
+    for (let idx = 0; idx < jobsToClone.length; idx += 1) {
+        const srcJob = jobsToClone[idx];
+        const created = await db.OPS_BR_Job.create({
+            data: {
+                serviceName: srcJob.serviceName || "Transportation",
+                subServiceName: srcJob.subServiceName || "PTL Transportation",
+                jobId: srcJob.jobId || null,
+                jobName: srcJob.jobName || `Suffix Job (${suffixGcNumber})`,
+                jobLocation: srcJob.jobLocation || "Pickup",
+                jobType: srcJob.jobType || "TRANSPORT",
+                descriptions: srcJob.descriptions || `Suffix Job for ${suffixGcNumber}`,
+                instructions: srcJob.instructions || null,
+                sequence: idx + 1,
+                mandatory: srcJob.mandatory !== undefined ? srcJob.mandatory : true,
+                legBehavior: srcJob.legBehavior || "Linehaul",
+                totalPackages: remainingPackages,
+                totalWeight: suffixWeight,
+                totalVolume: suffixVolume,
+                totalDistance: srcJob.totalDistance ?? currentGc.totalDistance ?? 0,
+                distance: srcJob.distance ?? currentGc.totalDistance ?? 0,
+                transitTime: srcJob.transitTime ?? null,
+                expectedDeliveryDate: srcJob.expectedDeliveryDate || currentGc.edd || null,
+                from: srcJob.from || currentGc.consignorAddress || currentGc.servingBranchId,
+                to: srcJob.to || currentGc.consigneeAddress || currentGc.deliveryBranchId,
+                mode: srcJob.mode || "Road",
+                status: idx === 0 ? "Due" : "Not_Due",
+                bookingRequestId: currentGc.bookingId || srcJob.bookingRequestId || null,
+                companyId: srcJob.companyId || currentGc.companyId,
+                branchId: idx === 0
+                    ? (segment?.branchId || srcJob.branchId || currentGc.bookingBranchId)
+                    : (srcJob.branchId || currentGc.bookingBranchId),
+                clientId: srcJob.clientId || currentGc.clientId,
+                gcId: suffixGc.id,
+                tripId: null,
+            },
+        });
+        createdJobs.push(created);
+    }
+
+    return createdJobs;
+}
+
 /**
  * Validates loaded package quantity against a target GC (Main or Suffix GC).
  * If loadedQty < totalPackages, creates a child Suffix GC (e.g. CN1001-S1 or CN1001-S1-S1)
- * with the remaining un-loaded packages and creates a corresponding OPS_BR_Job for independent planning.
+ * with the remaining un-loaded packages/GHUs and creates corresponding OPS_BR_Job rows for independent planning.
  */
-async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, trip, segment, createdBy, createdById, createdByRole }) {
+async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, ghus, trip, segment, createdBy, createdById, createdByRole }) {
     const db = tx || prisma;
 
     if (!gcNumber || loadedQty === undefined || loadedQty === null) {
@@ -20,8 +321,16 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, trip, segme
             ...(trip?.clientId ? { clientId: trip.clientId } : {}),
         },
         include: {
-            shipmentDetails: true,
-            bookingJobs: true,
+            shipmentDetails: {
+                orderBy: { id: "asc" },
+                include: {
+                    labelSerials: { orderBy: { createdAt: "asc" } },
+                    serials: { orderBy: { createdAt: "asc" } },
+                },
+            },
+            bookingJobs: {
+                orderBy: { sequence: "asc" },
+            },
             booking: true,
         },
     });
@@ -100,36 +409,26 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, trip, segme
         },
     });
 
-    // Create a new OPS_BR_Job for the Suffix GC so it can be planned independently
-    const mainJob = (currentGc.bookingJobs || [])[0];
-    const newJobData = {
-        serviceName: mainJob?.serviceName || "Transportation",
-        subServiceName: mainJob?.subServiceName || "PTL Transportation",
-        jobName: mainJob?.jobName || `Suffix Job (${suffixGcNumber})`,
-        jobLocation: mainJob?.jobLocation || "Pickup",
-        jobType: mainJob?.jobType || "TRANSPORT",
-        descriptions: `Suffix Job for ${suffixGcNumber}`,
-        sequence: (mainJob?.sequence || 1) + 1,
-        mandatory: true,
-        legBehavior: mainJob?.legBehavior || "Linehaul",
-        totalPackages: remainingPackages,
-        totalWeight: suffixWeight,
-        totalVolume: suffixVolume,
-        totalDistance: currentGc.totalDistance || 0,
-        distance: 0,
-        expectedDeliveryDate: currentGc.edd || null,
-        from: mainJob?.from || currentGc.consignorAddress || currentGc.servingBranchId,
-        to: mainJob?.to || currentGc.consigneeAddress || currentGc.deliveryBranchId,
-        mode: mainJob?.mode || "Road",
-        status: "Due",
-        bookingRequestId: currentGc.bookingId || null,
-        companyId: currentGc.companyId,
-        branchId: segment?.branchId || currentGc.bookingBranchId,
-        clientId: currentGc.clientId,
-        gcId: suffixGc.id,
-    };
+    // Move short/unloaded GHUs (OM_BR_Goods + serials) onto Suffix GC and remove from main GC
+    await transferShortGhusToSuffixGc(db, {
+        shipmentDetails: currentGc.shipmentDetails,
+        suffixGcId: suffixGc.id,
+        loadedCount,
+        ghus,
+    });
 
-    const suffixJob = await db.OPS_BR_Job.create({ data: newJobData });
+    // Create independent OPS_BR_Job sequence (linked strictly via gcId) for Suffix GC
+    const suffixJobs = await cloneJobsForSuffixGc(db, {
+        currentGc,
+        suffixGc,
+        suffixGcNumber,
+        trip,
+        segment,
+        remainingPackages,
+        suffixWeight,
+        suffixVolume,
+    });
+    const suffixJob = suffixJobs[0] || null;
 
     // Track CN Tracking for Suffix GC
     await commonUtility.CNTracking({
@@ -153,20 +452,35 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, trip, segme
         parentGc: currentGc,
         suffixGc,
         suffixJob,
+        suffixJobs,
         loadedCount,
         remainingPackages,
     };
 }
 
+async function hasReceivedHubInvAtLocation(db, gcId, locationBranchId) {
+    if (!gcId || !locationBranchId || !db.HUB_INV_CN_Header?.findFirst) return false;
+    const inv = await db.HUB_INV_CN_Header.findFirst({
+        where: {
+            gcId,
+            branchId: locationBranchId,
+            status: "received",
+        },
+        select: { id: true },
+    });
+    return Boolean(inv);
+}
+
 /**
  * Merges any Suffix GCs arriving or present at locationBranchId with their Root Main GC (or primary parent GC)
- * if multiple pieces of the same root GC family meet at that location.
+ * ONLY when both pieces are actually present (received/unloaded) at that same locationBranchId.
  */
 async function mergeSuffixGcsAtLocation(tx, { gcNumbers, locationBranchId, remarks, createdBy, createdById, createdByRole, clientId, companyId }) {
     const db = tx || prisma;
-    if (!Array.isArray(gcNumbers) || !gcNumbers.length) return [];
+    if (!Array.isArray(gcNumbers) || !gcNumbers.length || !locationBranchId) return [];
 
     const mergedResults = [];
+    const arrivedGcNumberSet = new Set(gcNumbers.map((g) => String(g || "").trim()).filter(Boolean));
 
     // Find "Cancelled" status for merged Suffix GCs
     const cancelledStatus = await db.MST_GBL_GeneralCode.findFirst({
@@ -203,8 +517,25 @@ async function mergeSuffixGcsAtLocation(tx, { gcNumbers, locationBranchId, remar
         // Root Main GC (or earliest created GC)
         const primaryGc = familyGcs.find((g) => g.gcNumber === rootBaseGcNumber) || familyGcs[0];
 
-        // Find Suffix GCs arriving or at this location (excluding primary GC)
-        const suffixesToMerge = familyGcs.filter((g) => g.id !== primaryGc.id && g.gcNumber.includes("-S"));
+        const primaryAtLocation = arrivedGcNumberSet.has(primaryGc.gcNumber)
+            || await hasReceivedHubInvAtLocation(db, primaryGc.id, locationBranchId);
+        if (!primaryAtLocation) continue;
+
+        // Find Suffix GCs actually present/unloaded at locationBranchId (excluding primary GC and already-merged suffixes)
+        const candidateSuffixes = familyGcs.filter(
+            (g) => g.id !== primaryGc.id
+                && g.gcNumber.includes("-S")
+                && Number(g.totalPackages || 0) > 0
+                && !String(g.remarks || "").startsWith("Merged back into main CN")
+        );
+        const suffixesToMerge = [];
+        for (const candidate of candidateSuffixes) {
+            const suffixAtLocation = arrivedGcNumberSet.has(candidate.gcNumber)
+                || await hasReceivedHubInvAtLocation(db, candidate.id, locationBranchId);
+            if (suffixAtLocation) {
+                suffixesToMerge.push(candidate);
+            }
+        }
 
         if (!suffixesToMerge.length) continue;
 
@@ -239,18 +570,26 @@ async function mergeSuffixGcsAtLocation(tx, { gcNumbers, locationBranchId, remar
             primaryGc.loadWeight = mergedWeight;
             primaryGc.totalVolume = mergedVolume;
 
-            // Mark Suffix GC as Cancelled / Merged
-            if (cancelledStatus) {
-                await db.OM_CN_Header.update({
-                    where: { id: suffixGc.id },
-                    data: {
-                        gcStatusId: cancelledStatus.id,
-                        updateBy: createdBy || "System",
-                        updateAt: new Date(),
-                        remarks: remarks || `Merged back into main CN ${primaryGc.gcNumber} at location`,
-                    },
-                });
-            }
+            // Zero out merged Suffix GC totals and mark Cancelled / Merged (even when Cancelled CNStatus code doesn't exist)
+            await db.OM_CN_Header.update({
+                where: { id: suffixGc.id },
+                data: {
+                    ...(cancelledStatus ? { gcStatusId: cancelledStatus.id } : {}),
+                    totalPackages: 0,
+                    totalWeight: 0,
+                    loadWeight: 0,
+                    totalVolume: 0,
+                    updateBy: createdBy || "System",
+                    updateAt: new Date(),
+                    remarks: `Merged back into main CN ${primaryGc.gcNumber} at location${remarks ? ` (${remarks})` : ""}`,
+                },
+            });
+
+            // Move short GHUs back onto Primary GC before marking Suffix GC Cancelled
+            await db.OM_BR_Goods.updateMany({
+                where: { gcId: suffixGc.id },
+                data: { gcId: primaryGc.id },
+            });
 
             // Mark linked Suffix Job as Completed
             await db.OPS_BR_Job.updateMany({

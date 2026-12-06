@@ -858,7 +858,7 @@ router.put("/update-gc/:id", uploadImage.array("files"), requestHandler(async (r
     const documents = await commonUtility.normalizeFilesMeta(req.body.filesMeta);
     const files = req.files || [];
     body.updateAt = new Date();
-    body.updateBy = req.user.id;
+    body.updateBy = req.user.name;
     body.clientId = req.user.clientId;
     body.companyId = req.headers['company'];
     return gcService.updateGC(body, id ,  documents , files);
@@ -944,6 +944,10 @@ router.post("/pod-status", uploadImage.any(), requestHandler(handleSavePod));
  *                 type: string
  *                 format: date-time
  *                 description: Date
+ *               branchId:
+ *                 type: string
+ *                 format: uuid
+ *                 description: Branch ID
  *     responses:
  *       200:
  *         description: Pre-printed status check result for CN and GHU
@@ -976,7 +980,8 @@ router.post("/check-pre-printed", requestHandler(async (req) => {
         throw AppError.badRequest("date is required");
     }
 
-    const branchId = req.headers['branch'] || req.body?.branchId || req.query?.branchId;
+    const branchId = req.body?.branchId || req.body?.servingBranchId || req.query?.branchId || req.query?.servingBranchId;
+    const servingBranchId = req.body?.servingBranchId || req.body?.branchId || req.query?.servingBranchId || req.query?.branchId;
     const clientId = req.user?.role !== "Super Admin" ? req.user?.clientId : (req.body?.clientId || req.query?.clientId);
     const companyId = req.headers['company'] || req.body?.companyId || req.query?.companyId;
 
@@ -984,6 +989,7 @@ router.post("/check-pre-printed", requestHandler(async (req) => {
         customerId: String(customerId).trim(),
         date,
         branchId,
+        servingBranchId,
         clientId,
         companyId,
     });

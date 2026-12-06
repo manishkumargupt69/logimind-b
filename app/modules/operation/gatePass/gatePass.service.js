@@ -25,6 +25,8 @@ async function buildGatePassData(tx, body) {
         branchId: body.locationId,
         clientId: body.clientId,
         companyId: body.companyId,
+        model: "MST_Gate_Pass",
+        field: "gpNumber",
         tx,
     });
 

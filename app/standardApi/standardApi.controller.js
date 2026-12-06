@@ -781,7 +781,7 @@ router.post("/addGC",
  *                 example: "OWN"
  *               customer:
  *                 type: string
- *                 description: "Customer code, nameCode, or name. Required for Consignor-Consignee."
+ *                 description: "Billing Party code, nameCode, or name (used to resolve its linked Customer). Required for Consignor-Consignee."
  *                 example: "CUST003"
  *               dealerName:
  *                 type: string
@@ -836,7 +836,7 @@ router.post("/addGC",
  *       400:
  *         description: Missing or invalid fields
  *       404:
- *         description: Type / City / State / PostalCode / Customer not found
+ *         description: Type / City / State / PostalCode / Billing Party / Customer not found
  */
 router.post("/addShipPoint",
     createStandardApiAccessMiddleware({
@@ -2194,6 +2194,9 @@ router.post("/addISTN",
  *               tdsRate:
  *                 type: number
  *                 example: 2.0
+ *               tdsPercentage:
+ *                 type: number
+ *                 example: 2.0
  *               tdsStatus:
  *                 type: boolean
  *                 example: true
@@ -2314,7 +2317,6 @@ router.post("/addVendor",
         body.createdBy = req.user.name;
         body.createdById = req.user.id;
         body.createdByRole = req.user.role;
-        body.contextUser = req.user;
         if (!body.branchId && (req.user.branchId || req.headers["branch"])) {
             body.branchId = req.user.branchId || req.headers["branch"];
         }
@@ -2464,7 +2466,6 @@ router.post("/addTyreInformation",
             body.createdBy = req.user.name;
             body.createdById = req.user.id;
             body.createdByRole = req.user.role;
-            body.contextUser = req.user;
             if (!body.branchId && (req.user.branchId || req.headers["branch"])) {
                 body.branchId = req.user.branchId || req.headers["branch"];
             }

@@ -395,6 +395,7 @@ const CN_HEADER_DETAILS_SELECT = {
     totalPackages: true,
     totalWeight: true,
     loadWeight: true,
+    loadWeightUom: true,
     totalVolume: true,
     totalDistance: true,
     customerName: true,
@@ -424,6 +425,8 @@ const CN_HEADER_DETAILS_SELECT = {
             totalWeight: true,
             totalVolume: true,
             totalPackages: true,
+            weightUom: true,
+            volumeUom: true,
             ghu: {
                 select: {
                     id: true,
@@ -441,6 +444,7 @@ const CN_HEADER_DETAILS_SELECT = {
                 },
             },
             serials: {
+                orderBy: { serialNo: "asc" },
                 select: {
                     id: true,
                     serialNo: true,
@@ -448,6 +452,7 @@ const CN_HEADER_DETAILS_SELECT = {
                 },
             },
             labelSerials: {
+                orderBy: { serialNo: "asc" },
                 select: {
                     id: true,
                     serialNo: true,
@@ -511,6 +516,12 @@ async function mapVehicleGps(vehicle, clientId, options = {}) {
     };
 }
 
+const compareNatural = (a, b) => String(a || "").trim().localeCompare(
+    String(b || "").trim(),
+    undefined,
+    { numeric: true, sensitivity: "base" }
+);
+
 const cleanTripDocuments = (docs) => {
     if (!Array.isArray(docs)) return docs;
     return docs.map((doc) => {
@@ -518,6 +529,32 @@ const cleanTripDocuments = (docs) => {
         const { attachmentUrl: _a, normalUrl: _n, ...rest } = doc;
         return rest;
     });
+};
+
+const resolveFinalizedBidPrice = (selectedBidSupplier, detailField = null, detailId = null) => {
+    const responses = Array.isArray(selectedBidSupplier?.bidSupplierResponses)
+        ? selectedBidSupplier.bidSupplierResponses
+        : [];
+    if (!responses.length) return null;
+
+    const match = detailField && detailId
+        ? responses.find((res) => res[detailField] === detailId)
+        : (responses.find((res) => !res.tripHandlerDetailId && !res.tripEquipmentDetailId) || responses[0]);
+
+    return match && match.price !== undefined && match.price !== null ? Number(match.price) : null;
+};
+
+const attachDetailFinalBidAmount = (headers, detailField) => {
+    if (!Array.isArray(headers)) return headers;
+    return headers.map((header) => ({
+        ...header,
+        details: Array.isArray(header.details)
+            ? header.details.map((detail) => ({
+                ...detail,
+                finalBidAmount: resolveFinalizedBidPrice(detail.selectedBidSupplier, detailField, detail.id),
+            }))
+            : header.details,
+    }));
 };
 
 async function mapTripResponse(trip, options = {}) {
@@ -754,10 +791,20 @@ async function mapTripResponse(trip, options = {}) {
                     weight: g.weight ?? null,
                     totalWeight: g.totalWeight ?? null,
                     totalVolume: g.totalVolume ?? null,
-                    serials: Array.from(new Set(ghuSerials)),
-                    labelSerials: Array.from(new Set(ghuLabelSerials)),
-                    labelSerialDetails,
+                    weightUom: g.weightUom || found.loadWeightUom || null,
+                    volumeUom: g.volumeUom || null,
+                    serials: Array.from(new Set(ghuSerials)).sort(compareNatural),
+                    labelSerials: Array.from(new Set(ghuLabelSerials)).sort(compareNatural),
+                    labelSerialDetails: labelSerialDetails.sort((a, b) => compareNatural(a.serialNo, b.serialNo)),
                 };
+            });
+
+            ghuDetailsList.sort((a, b) => {
+                const codeCmp = compareNatural(a.ghuCode || a.ghuName, b.ghuCode || b.ghuName);
+                if (codeCmp !== 0) return codeCmp;
+                const firstLabelA = a.labelSerials?.[0] || a.serials?.[0] || "";
+                const firstLabelB = b.labelSerials?.[0] || b.serials?.[0] || "";
+                return compareNatural(firstLabelA, firstLabelB);
             });
 
             if (ghuDetailsList.length === 0 && Array.isArray(found.hub_CNInv)) {
@@ -777,7 +824,9 @@ async function mapTripResponse(trip, options = {}) {
                         weight: null,
                         totalWeight: null,
                         totalVolume: null,
-                        serials: Array.from(new Set(hubSerials)),
+                        weightUom: found.loadWeightUom || null,
+                        volumeUom: null,
+                        serials: Array.from(new Set(hubSerials)).sort(compareNatural),
                         labelSerials: [],
                     });
                 }
@@ -800,6 +849,7 @@ async function mapTripResponse(trip, options = {}) {
                 depsCount: Number(found.depsCount || 0),
                 totalPackages: found.totalPackages || 0,
                 totalWeight: found.totalWeight ?? found.loadWeight ?? 0,
+                weightUom: found.loadWeightUom || ghuDetailsList[0]?.weightUom || null,
                 totalVolume: found.totalVolume || 0,
                 consignorName: found.consignorName || null,
                 consigneeName: found.consigneeName || null,
@@ -1130,6 +1180,22 @@ async function mapTripResponse(trip, options = {}) {
         if (Array.isArray(mappedTrip.documents)) {
             mappedTrip.documents = cleanTripDocuments(await mapAttachmentsWithSignedUrl(mappedTrip.documents));
         }
+    }
+
+    if (Array.isArray(mappedTrip.vendor?.documents)) {
+        mappedTrip.vendor = {
+            ...mappedTrip.vendor,
+            documents: await mapAttachmentsWithSignedUrl(mappedTrip.vendor.documents),
+        };
+    }
+
+    mappedTrip.finalBidAmount = resolveFinalizedBidPrice(mappedTrip.selectedBidSupplier);
+    mappedTrip.tripHandlers = attachDetailFinalBidAmount(mappedTrip.tripHandlers, "tripHandlerDetailId");
+    mappedTrip.tripEquipments = attachDetailFinalBidAmount(mappedTrip.tripEquipments, "tripEquipmentDetailId");
+
+    if (Array.isArray(mappedTrip.tripDeals)) {
+        mappedTrip.tripDeal = mappedTrip.tripDeals[0] || null;
+        delete mappedTrip.tripDeals;
     }
 
     return mappedTrip;

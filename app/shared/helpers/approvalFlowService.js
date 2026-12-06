@@ -59,6 +59,10 @@ const DOCUMENT_NAME_RESOLVERS = {
     MaterialRequest: async (db, documentId) => {
         const materialRequest = await db.INV_Material_Request.findUnique({ where: { id: documentId }, select: { mrNumber: true } });
         return materialRequest?.mrNumber || '';
+    },
+    TripDeal: async (db, documentId) => {
+        const tripDeal = await db.FLT_Trip_Deal_Header.findUnique({ where: { id: documentId }, select: { dealNumber: true } });
+        return tripDeal?.dealNumber || '';
     }
 };
 
@@ -189,6 +193,7 @@ const generateApprovalFlow = async ({
                     ...(documentTypeName === 'GatePass' ? {gatePassId: documentId} : {}),
                     ...(documentTypeName === 'TyreOrder' ? {orderTyreId: documentId} : {}),
                     ...(documentTypeName === 'MaterialRequest' ? {materialRequestId: documentId} : {}),
+                    ...(documentTypeName === 'TripDeal' ? {tripDealId: documentId} : {}),
                     documentName,
                     role: {
                         create: lvl.role.map((role) => ({
