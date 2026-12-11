@@ -7,6 +7,7 @@ const {
     buildTripTrackingResponse,
     buildPlaybackResponse,
     buildPlaybackDetailResponse,
+    buildLiveTripPathResponse,
 } = require("./tracking.mapper");
 
 const trackingService = {};
@@ -196,6 +197,33 @@ trackingService.getPlaybackDetail = async ({ clientId, payload = {} }) => {
             locations,
         }),
     };
+};
+
+trackingService.getLiveTripPath = async ({ clientId, vehicleNumber }) => {
+    if (!vehicleNumber || !String(vehicleNumber).trim()) {
+        throw AppError.badRequest("Vehicle number is required");
+    }
+
+    const vehicle = await trackingRepository.findVehicleCurrentStatusByNumber(clientId, vehicleNumber);
+    if (!vehicle) {
+        throw AppError.notFound("Vehicle not found");
+    }
+
+    const trip = vehicle.tripId
+        ? await trackingRepository.findLiveTripById(vehicle.tripId)
+        : await trackingRepository.findActiveTripByVehicleNumber(clientId, vehicle.vehicleNumber);
+    const normalizedStatus = String(trip?.status?.codeValue || "").trim().toLowerCase();
+    if (!trip || trip.endDate || ["cancelled", "canceled", "ended", "completed"].includes(normalizedStatus)) {
+        throw AppError.notFound("No active live trip found for this vehicle");
+    }
+
+    const fromDate = trip.startDate || trip.tripPlanStartDate || trip.createdAt;
+    const toDate = vehicle.trackingTime ? new Date(vehicle.trackingTime) : new Date();
+    const locations = fromDate && fromDate <= toDate
+        ? await trackingRepository.findPlaybackGpsData(clientId, vehicle.vehicleNumber, fromDate, toDate)
+        : [];
+
+    return buildLiveTripPathResponse({ vehicle, trip, locations });
 };
 
 module.exports = trackingService;

@@ -330,7 +330,7 @@ function buildInsertJobOrderPayload(jobSheet, entryByCode) {
         const stockQty = matRows.reduce((sum, r) => sum + Number(r.stockQty || 0), 0);
 
         const cost = round2(mr.approxTotalAmount || 0);
-        const costUnit = partQty > 0 ? round2(cost / partQty) : round2(mr.item?.purchasePrice || 0);
+        const costUnit = Math.round(partQty > 0 ? (cost / partQty) : Number(mr.item?.purchasePrice || 0));
 
         const allLots = matRows.flatMap((r) => (Array.isArray(r.issueLotDetails) ? r.issueLotDetails : []));
         let unitRate = 0;
@@ -368,6 +368,15 @@ function buildInsertJobOrderPayload(jobSheet, entryByCode) {
             PartQTY: partQty,
         };
     });
+
+    const StockTransferNoteDetails = SparePartDetails
+        .filter((part) => part.PartCode && Number(part.ActualPartQTY) > 0)
+        .map((part) => ({
+            SKUID: part.PartCode,
+            InventoryType: '1',
+            QTY: Number(part.ActualPartQTY),
+            Rate: Number(part.ActualCostUnit || part.CostUnit || 0),
+        }));
 
     const totalEstimatePartCost = round2(SparePartDetails.reduce((sum, part) => sum + Number(part.Cost || 0), 0));
     const totalActualPartCost = round2(SparePartDetails.reduce((sum, part) => sum + Number(part.ActualCost || 0), 0));
@@ -408,7 +417,7 @@ function buildInsertJobOrderPayload(jobSheet, entryByCode) {
         },
         Details,
         SparePartDetails,
-        stockTransferNoteDetails: [],
+        StockTransferNoteDetails,
         finYear: getIndianFinancialYear(new Date()),
         location: locationCode,
         companyCode: 'C004',

@@ -1,6 +1,7 @@
 const logger = require('../logging/winstonLogger')('[ReqHandler]');
 const { getLabel, Label } = require('../../../labels/label');
 const AppError = require('../errors/AppError');
+const { formatKnownError } = require('../errors/commonErrorHandler');
 const HTTP_STATUS = require('./httpStatus');
 
 const isPlainObject = (value) => Object.prototype.toString.call(value) === '[object Object]';
@@ -223,6 +224,17 @@ const normalizeErrorResponse = (lang, err) => {
         return {
             statusCode: err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR,
             body: normalizedBody,
+        };
+    }
+
+    const knownFormatted = formatKnownError(err, lang);
+    if (knownFormatted) {
+        return {
+            statusCode: knownFormatted.statusCode,
+            body: {
+                status: 'error',
+                message: knownFormatted.message,
+            },
         };
     }
 

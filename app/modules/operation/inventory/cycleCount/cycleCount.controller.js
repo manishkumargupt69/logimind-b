@@ -57,6 +57,10 @@ const service = require("./cycleCount.service");
  *         storeId:
  *           type: string
  *           format: uuid
+ *         date:
+ *           type: string
+ *           format: date
+ *           example: "2026-12-31"
  *         abcCategory:
  *           type: string
  *           enum: [A, B, C]
@@ -79,6 +83,18 @@ const service = require("./cycleCount.service");
  *         - locationId
  *         - items
  *       properties:
+ *         id:
+ *           type: string
+ *           format: uuid
+ *           description: Optional Draft cycle count ID to update/submit
+ *         submit:
+ *           type: boolean
+ *           default: true
+ *           description: Set false to save as Draft, true to Submit for approval
+ *         countDate:
+ *           type: string
+ *           format: date
+ *           example: "2026-12-31"
  *         locationId:
  *           type: string
  *           format: uuid
@@ -163,7 +179,7 @@ const service = require("./cycleCount.service");
  *
  * /cycleCount/submit-count:
  *   post:
- *     summary: Submit physical cycle count for items and calculate variance against OnHand stock
+ *     summary: Save as Draft or Submit physical cycle count for items and calculate variance against OnHand stock
  *     tags: [Cycle Count]
  *     security:
  *       - TokenAuth: []

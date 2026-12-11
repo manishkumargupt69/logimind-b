@@ -1,9 +1,9 @@
 const prisma = require("../../../shared/prisma/prisma");
 
-function findLiveVehicles(clientId, filters = {}) {
+async function findLiveVehicles(clientId, filters = {}) {
     const { vehicleNumber, segment, fleetTraffic, gpsStatus, vehicleStatus } = filters;
 
-    return prisma.GPS_Vehicle_Current_Status.findMany({
+    const vehicles = await prisma.GPS_Vehicle_Current_Status.findMany({
         where: {
             clientId,
             ...(vehicleNumber && { vehicleNumber: { contains: vehicleNumber, mode: "insensitive" } }),
@@ -13,11 +13,103 @@ function findLiveVehicles(clientId, filters = {}) {
             ...(vehicleStatus && { vehicleStatus }),
         },
     });
+
+    const tripIds = [...new Set(vehicles.map((v) => v.tripId).filter(Boolean))];
+    if (!tripIds.length) {
+        return vehicles;
+    }
+
+    const trips = await prisma.OPS_PE_TRIP_HEADER.findMany({
+        where: { id: { in: tripIds } },
+        select: {
+            id: true,
+            tripNumber: true,
+            source: true,
+            destination: true,
+            routeKm: true,
+            status: { select: { codeValue: true } },
+            route: { select: { fromGoogleLoc: true, toGoogleLoc: true } },
+            routeSegment: {
+                orderBy: { sequence: "asc" },
+                select: { sequence: true, location: true, lat: true, lng: true },
+            },
+        },
+    });
+
+    const tripMap = new Map(trips.map((t) => [t.id, t]));
+    return vehicles.map((v) => ({
+        ...v,
+        tripDetail: v.tripId ? (tripMap.get(v.tripId) || null) : null,
+    }));
 }
 
 function findVehicleCurrentStatus(clientId, vehicleNumber) {
     return prisma.GPS_Vehicle_Current_Status.findUnique({
         where: { clientId_vehicleNumber: { clientId, vehicleNumber } },
+    });
+}
+
+function findVehicleCurrentStatusByNumber(clientId, vehicleNumber) {
+    return prisma.GPS_Vehicle_Current_Status.findFirst({
+        where: {
+            clientId,
+            vehicleNumber: { equals: String(vehicleNumber).trim(), mode: "insensitive" },
+        },
+    });
+}
+
+function findLiveTripById(tripId) {
+    return prisma.OPS_PE_TRIP_HEADER.findUnique({
+        where: { id: tripId },
+        select: {
+            id: true,
+            tripNumber: true,
+            source: true,
+            destination: true,
+            startDate: true,
+            tripPlanStartDate: true,
+            createdAt: true,
+            endDate: true,
+            status: { select: { codeValue: true } },
+            route: { select: { fromGoogleLoc: true, toGoogleLoc: true } },
+            routeSegment: {
+                orderBy: { sequence: "asc" },
+                select: { sequence: true, location: true, lat: true, lng: true },
+            },
+        },
+    });
+}
+
+function findActiveTripByVehicleNumber(clientId, vehicleNumber) {
+    return prisma.OPS_PE_TRIP_HEADER.findFirst({
+        where: {
+            clientId,
+            vehicleNumber: { equals: String(vehicleNumber).trim(), mode: "insensitive" },
+            endDate: null,
+            deleted: false,
+            status: {
+                is: {
+                    codeValue: { notIn: ["Cancelled", "Canceled", "Ended", "Completed"] },
+                },
+            },
+        },
+        orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+        select: {
+            id: true,
+            tripNumber: true,
+            source: true,
+            destination: true,
+            startDate: true,
+            tripPlanStartDate: true,
+            createdAt: true,
+            endDate: true,
+            status: { select: { codeValue: true } },
+            route: { select: { fromGoogleLoc: true, toGoogleLoc: true } },
+            routeSegment: {
+                orderBy: { sequence: "asc" },
+                select: { sequence: true, location: true, lat: true, lng: true },
+            },
+        },
     });
 }
 
@@ -145,6 +237,9 @@ async function findVehicle(clientId, { vehicleId, vehicleNo }) {
 module.exports = {
     findLiveVehicles,
     findVehicleCurrentStatus,
+    findVehicleCurrentStatusByNumber,
+    findLiveTripById,
+    findActiveTripByVehicleNumber,
     findHistory,
     findTripById,
     findPlaybackGpsData,

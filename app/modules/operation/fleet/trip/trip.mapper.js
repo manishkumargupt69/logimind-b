@@ -1,5 +1,11 @@
 const { mapAttachmentsWithSignedUrl } = require("../../../../shared/files/signedUrlResolver");
 const prisma = require("../../../../shared/prisma/prisma");
+const {
+    normalizeInventoryToken,
+    summarizeHubCnInvActiveState,
+    filterCnGoodsByInventoryState,
+    fetchTripHubTransactionSnapshots,
+} = require("../../hub/hubMovement.helpers");
 
 function parseCnList(input) {
     if (!input) return [];
@@ -463,13 +469,156 @@ const CN_HEADER_DETAILS_SELECT = {
         },
     },
     hub_CNInv: {
+        orderBy: { createdAt: "desc" },
         select: {
+            id: true,
             docNumber: true,
             gcId: true,
-            transactions: { select: { packageNumber: true } },
+            branchId: true,
+            status: true,
+            receiptDate: true,
+            receiveByDocNumber: true,
+            totalPackages: true,
+            totalWeight: true,
+            totalVolume: true,
+            createdAt: true,
+            transactions: {
+                select: {
+                    packageNumber: true,
+                    activityType: true,
+                    scan: true,
+                    weight: true,
+                    volume: true,
+                    bayNumberId: true,
+                },
+            },
         },
     },
 };
+
+function resolveSegmentCnActualState(found, { trip, segment, mode, tripTxSnapMap }) {
+    if (!found || !segment) return null;
+
+    const tripId = trip?.id || null;
+    const tripNumber = trip?.tripNumber ? String(trip.tripNumber).trim() : null;
+    const branchId = segment?.branchId || null;
+    const docKey = normalizeInventoryToken(found.gcNumber);
+
+    const getTx = (action, bId) => {
+        if (!tripId || !docKey || !(tripTxSnapMap instanceof Map)) return null;
+        if (bId) {
+            const byBranch = tripTxSnapMap.get(`${tripId}::${action}::${docKey}::${bId}`);
+            if (byBranch) return byBranch;
+        }
+        return tripTxSnapMap.get(`${tripId}::${action}::${docKey}`) || null;
+    };
+
+    const cnInvs = Array.isArray(found.hub_CNInv)
+        ? found.hub_CNInv.filter((inv) => inv.gcId === found.id || normalizeInventoryToken(inv.docNumber) === docKey)
+        : [];
+
+    const findInvAtBranch = (bId, preferredStatus = "received") => {
+        if (!bId) return null;
+        return cnInvs.find((inv) => inv.branchId === bId && inv.status === preferredStatus)
+            || cnInvs.find((inv) => inv.branchId === bId && inv.status !== "transferred")
+            || null;
+    };
+
+    const invInTransitOnTrip = tripNumber
+        ? cnInvs.find((inv) => inv.status === "in-transit" && inv.receiveByDocNumber === tripNumber)
+        : null;
+
+    const collectKnownShortageTokens = (state) => {
+        const tokens = new Set();
+        const cutoffMs = Number(state?.latestAt || 0);
+        for (const inv of cnInvs) {
+            // During LOAD on a trip, ignore downstream unload headers created at other branches for this same trip
+            if (mode === "LOAD" && tripNumber && inv.receiveByDocNumber === tripNumber && branchId && inv.branchId !== branchId) {
+                continue;
+            }
+            if (cutoffMs > 0) {
+                const invTs = Math.max(
+                    inv.receiptDate ? new Date(inv.receiptDate).getTime() : 0,
+                    inv.createdAt ? new Date(inv.createdAt).getTime() : 0
+                );
+                // Allow a small tolerance only for the same branch record updated alongside the unload event
+                const toleranceMs = inv.branchId === branchId ? 5000 : 0;
+                if (invTs > cutoffMs + toleranceMs) {
+                    continue;
+                }
+            }
+            const snap = summarizeHubCnInvActiveState(inv);
+            if (snap?.shortageTokenSet) {
+                snap.shortageTokenSet.forEach((t) => tokens.add(t));
+            }
+        }
+        return tokens;
+    };
+
+    const withKnownShortages = (state) => {
+        if (!state) return null;
+        const cnTotal = Number(found.totalPackages || 0);
+        if (cnTotal > 0 && state.activePackageCount >= cnTotal) {
+            return state;
+        }
+        const knownShortages = collectKnownShortageTokens(state);
+        if (knownShortages.size === 0) return state;
+        const mergedShortages = new Set(state.shortageTokenSet || []);
+        knownShortages.forEach((t) => {
+            if (!state.activeTokenSet?.has(t)) mergedShortages.add(t);
+        });
+        return { ...state, shortageTokenSet: mergedShortages };
+    };
+
+    if (mode === "LOAD") {
+        const tripLoadTx = getTx("trip-load", branchId);
+        if (tripLoadTx) return withKnownShortages(tripLoadTx);
+
+        if (invInTransitOnTrip) {
+            return withKnownShortages(summarizeHubCnInvActiveState(invInTransitOnTrip));
+        }
+
+        const invAtLoadBranch = findInvAtBranch(branchId, "received");
+        if (invAtLoadBranch) {
+            return summarizeHubCnInvActiveState(invAtLoadBranch);
+        }
+        return null;
+    }
+
+    // mode === "UNLOAD"
+    const tripUnloadTx = getTx("trip-unload", branchId);
+    if (tripUnloadTx) return withKnownShortages(tripUnloadTx);
+
+    const tripLoadTxAnyBranch = getTx("trip-load", null);
+    if (tripLoadTxAnyBranch) return withKnownShortages(tripLoadTxAnyBranch);
+
+    if (invInTransitOnTrip) {
+        return withKnownShortages(summarizeHubCnInvActiveState(invInTransitOnTrip));
+    }
+
+    const invReceivedForThisTrip = tripNumber
+        ? cnInvs.find((inv) => inv.branchId === branchId && inv.status === "received" && inv.receiveByDocNumber === tripNumber)
+        : null;
+    if (invReceivedForThisTrip) {
+        return summarizeHubCnInvActiveState(invReceivedForThisTrip);
+    }
+
+    // Planned unload before Load has executed: inspect the earlier Load segment's hub stock on this trip
+    const segments = Array.isArray(trip?.routeSegment) ? trip.routeSegment : [];
+    const loadSeg = segments.find((s) => {
+        if (!s?.branchId) return false;
+        const loadIds = parseCnList(s.loadCns).map(normalizeInventoryToken);
+        return loadIds.includes(docKey) || (found.id && loadIds.includes(normalizeInventoryToken(found.id)));
+    });
+    if (loadSeg) {
+        const invAtPlannedLoadBranch = findInvAtBranch(loadSeg.branchId, "received");
+        if (invAtPlannedLoadBranch) {
+            return summarizeHubCnInvActiveState(invAtPlannedLoadBranch);
+        }
+    }
+
+    return null;
+}
 
 async function mapVehicleGps(vehicle, clientId, options = {}) {
     if (!vehicle || typeof vehicle !== "object") return vehicle;
@@ -697,9 +846,22 @@ async function mapTripResponse(trip, options = {}) {
             }
         }
 
-        const mapCnDetailWithSerials = (identifier) => {
-            const found = cnDetailsMap.get(identifier);
-            if (!found) {
+        let tripTxSnapMap = options.tripTxSnapMap;
+        if (!tripTxSnapMap && mappedTrip.id && !options.isBatch) {
+            const docNumbers = Array.from(new Set(
+                Array.from(cnDetailsMap.values())
+                    .map((c) => c?.gcNumber)
+                    .filter(Boolean)
+            ));
+            tripTxSnapMap = await fetchTripHubTransactionSnapshots(prisma, {
+                tripIds: [mappedTrip.id],
+                docNumbers,
+            }).catch(() => new Map());
+        }
+
+        const mapCnDetailWithSerials = (identifier, segment, mode) => {
+            const rawFound = cnDetailsMap.get(identifier);
+            if (!rawFound) {
                 return {
                     cnId: identifier && identifier.includes("-") && identifier.length > 20 ? identifier : null,
                     cnNumber: identifier,
@@ -721,6 +883,14 @@ async function mapTripResponse(trip, options = {}) {
                     ghuDetails: [],
                 };
             }
+
+            const actualState = resolveSegmentCnActualState(rawFound, {
+                trip: mappedTrip,
+                segment,
+                mode,
+                tripTxSnapMap,
+            });
+            const found = actualState ? filterCnGoodsByInventoryState(rawFound, actualState) : rawFound;
 
             const targetGcNumber = String(found.gcNumber || "").trim().toUpperCase();
             const shipmentDetailsList = Array.isArray(found.shipmentDetails) ? found.shipmentDetails : [];
@@ -748,13 +918,21 @@ async function mapTripResponse(trip, options = {}) {
                     });
                 }
 
-                if (ghuSerials.length === 0 && Array.isArray(found.hub_CNInv) && index === 0) {
-                    const hubSerials = found.hub_CNInv
-                        .filter((inv) => inv.gcId === found.id)
-                        .flatMap((inv) => (Array.isArray(inv.transactions) ? inv.transactions.map((t) => t.packageNumber ? String(t.packageNumber).trim() : null) : []))
-                        .filter(Boolean);
-                    if (hubSerials.length > 0) {
-                        ghuSerials.push(...hubSerials);
+                if (ghuSerials.length === 0 && index === 0) {
+                    const fallbackSerials = actualState?.activeTokenSet?.size > 0
+                        ? Array.from(actualState.activeTokenSet)
+                        : (Array.isArray(found.hub_CNInv)
+                            ? found.hub_CNInv
+                                .filter((inv) => inv.gcId === found.id && inv.status !== "transferred")
+                                .flatMap((inv) => (Array.isArray(inv.transactions)
+                                    ? inv.transactions
+                                        .filter((t) => !["shortage", "excess"].includes(normalizeInventoryToken(t.activityType)))
+                                        .map((t) => (t.packageNumber ? String(t.packageNumber).trim() : null))
+                                    : []))
+                                .filter(Boolean)
+                            : []);
+                    if (fallbackSerials.length > 0) {
+                        ghuSerials.push(...fallbackSerials);
                     }
                 }
 
@@ -807,11 +985,19 @@ async function mapTripResponse(trip, options = {}) {
                 return compareNatural(firstLabelA, firstLabelB);
             });
 
-            if (ghuDetailsList.length === 0 && Array.isArray(found.hub_CNInv)) {
-                const hubSerials = found.hub_CNInv
-                    .filter((inv) => inv.gcId === found.id)
-                    .flatMap((inv) => (Array.isArray(inv.transactions) ? inv.transactions.map((t) => t.packageNumber ? String(t.packageNumber).trim() : null) : []))
-                    .filter(Boolean);
+            if (ghuDetailsList.length === 0) {
+                const hubSerials = actualState?.activeTokenSet?.size > 0
+                    ? Array.from(actualState.activeTokenSet)
+                    : (Array.isArray(found.hub_CNInv)
+                        ? found.hub_CNInv
+                            .filter((inv) => inv.gcId === found.id && inv.status !== "transferred")
+                            .flatMap((inv) => (Array.isArray(inv.transactions)
+                                ? inv.transactions
+                                    .filter((t) => !["shortage", "excess"].includes(normalizeInventoryToken(t.activityType)))
+                                    .map((t) => (t.packageNumber ? String(t.packageNumber).trim() : null))
+                                : []))
+                            .filter(Boolean)
+                        : []);
                 if (hubSerials.length > 0) {
                     ghuDetailsList.push({
                         ghuId: null,
@@ -819,11 +1005,11 @@ async function mapTripResponse(trip, options = {}) {
                         ghuCode: null,
                         ghuDescription: null,
                         ghuNameCode: null,
-                        quantity: hubSerials.length,
-                        totalPackages: hubSerials.length,
+                        quantity: actualState?.activePackageCount ?? hubSerials.length,
+                        totalPackages: actualState?.activePackageCount ?? hubSerials.length,
                         weight: null,
-                        totalWeight: null,
-                        totalVolume: null,
+                        totalWeight: actualState?.activeWeight ?? null,
+                        totalVolume: actualState?.activeVolume ?? null,
                         weightUom: found.loadWeightUom || null,
                         volumeUom: null,
                         serials: Array.from(new Set(hubSerials)).sort(compareNatural),
@@ -871,7 +1057,7 @@ async function mapTripResponse(trip, options = {}) {
                 const mappedSegment = { ...segment };
 
                 const loadCnIdentifiers = parseCnList(segment.loadCns);
-                const loadCnsDetails = loadCnIdentifiers.map(mapCnDetailWithSerials);
+                const loadCnsDetails = loadCnIdentifiers.map((id) => mapCnDetailWithSerials(id, segment, "LOAD"));
                 mappedSegment.loadCnsDetails = loadCnsDetails;
                 mappedSegment.loadCns = loadCnsDetails;
                 mappedSegment.totalLoadPackages = loadCnsDetails.reduce((sum, c) => sum + (c.totalPackages || 0), 0);
@@ -880,7 +1066,7 @@ async function mapTripResponse(trip, options = {}) {
                 mappedSegment.totalLoadDepsCount = loadCnsDetails.reduce((sum, c) => sum + (c.depsCount || 0), 0);
 
                 const unloadCnIdentifiers = parseCnList(segment.unloadCns);
-                const unloadCnsDetails = unloadCnIdentifiers.map(mapCnDetailWithSerials);
+                const unloadCnsDetails = unloadCnIdentifiers.map((id) => mapCnDetailWithSerials(id, segment, "UNLOAD"));
                 mappedSegment.unloadCnsDetails = unloadCnsDetails;
                 mappedSegment.unloadCns = unloadCnsDetails;
                 mappedSegment.totalUnloadPackages = unloadCnsDetails.reduce((sum, c) => sum + (c.totalPackages || 0), 0);
@@ -1339,11 +1525,18 @@ async function mapTripListResponse(trips) {
         } catch {}
     }
 
+    const batchTripIds = trips.map((t) => t?.id).filter(Boolean);
+    const batchDocNumbers = cns.map((c) => c?.gcNumber).filter(Boolean);
+    const sharedTripTxSnapMap = batchTripIds.length > 0 && batchDocNumbers.length > 0
+        ? await fetchTripHubTransactionSnapshots(prisma, { tripIds: batchTripIds, docNumbers: batchDocNumbers }).catch(() => new Map())
+        : new Map();
+
     const batchOptions = {
         cnDetailsMap: sharedCnDetailsMap,
         ghuMap: sharedGhuMap,
         gpsMap: sharedGpsMap,
         labelSerialDepsMap,
+        tripTxSnapMap: sharedTripTxSnapMap,
         isBatch: true,
     };
 

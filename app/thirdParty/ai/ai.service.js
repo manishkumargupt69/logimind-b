@@ -839,6 +839,15 @@ const normalizeVoiceCallLogRecord = (item = {}, index, clientId) => {
         'transit_time',
         'repeat_call_escalation_flag',
         'same_call_booking_status',
+        'sentiment_customer_status',
+        'sentiment_executive_status',
+        'escalation_risk_status',
+        'missed_opportunity_reason',
+        'executive_interested_disinterested_status',
+        'executive_word_sharpness_status',
+        'executive_speech_rate_status',
+        'false_commitment_status',
+        'risk_coverage_status',
     ].forEach((field) => {
         if (hasOwn(item, field)) {
             const value = normalizeOptionalString(item[field]);

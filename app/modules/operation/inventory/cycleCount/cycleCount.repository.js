@@ -24,6 +24,8 @@ const findItemsByIds = (tx, itemIds) => {
             itemCode: true,
             itemName: true,
             uom: true,
+            serialNumber: true,
+            purchasePrice: true,
             itemGroupId: true,
             itemSubGroupId: true,
             abcCategoryId: true,
@@ -51,6 +53,18 @@ const findOnHandStocks = (tx, { itemIds, locationId, storeId, clientId, companyI
 
 const createCycleCount = (tx, data) => {
     return getDb(tx).INV_Cycle_Count_Header.create({
+        data,
+        include: {
+            details: {
+                orderBy: { lineNo: "asc" },
+            },
+        },
+    });
+};
+
+const updateCycleCount = (tx, id, data) => {
+    return getDb(tx).INV_Cycle_Count_Header.update({
+        where: { id },
         data,
         include: {
             details: {
@@ -113,8 +127,8 @@ const searchCycleCounts = async ({
     };
 };
 
-const findCycleCountById = (id, clientId, companyId) => {
-    return prisma.INV_Cycle_Count_Header.findFirst({
+const findCycleCountById = (id, clientId, companyId, tx) => {
+    return getDb(tx).INV_Cycle_Count_Header.findFirst({
         where: {
             id,
             deleted: false,
@@ -284,6 +298,7 @@ const findLocationOnHandForDue = (tx, {
                     id: true,
                     itemCode: true,
                     itemName: true,
+                    nameCode: true,
                     uom: true,
                     abcCategoryId: true,
                     fsnCategoryId: true,
@@ -298,7 +313,7 @@ const findLocationOnHandForDue = (tx, {
     });
 };
 
-const findLastCountDatesByItems = async (tx, { locationId, storeId, clientId, companyId, itemIds }) => {
+const findLastCountDatesByItems = async (tx, { locationId, storeId, clientId, companyId, itemIds, asOfDate }) => {
     if (!Array.isArray(itemIds) || itemIds.length === 0) return new Map();
 
     const rows = await getDb(tx).INV_Cycle_Count_Detail.findMany({
@@ -307,6 +322,8 @@ const findLastCountDatesByItems = async (tx, { locationId, storeId, clientId, co
             cycleCount: {
                 locationId,
                 deleted: false,
+                status: { in: ["Submitted", "Approved"] },
+                ...(asOfDate ? { countDate: { lte: asOfDate } } : {}),
                 ...(storeId ? { storeId } : {}),
                 ...(clientId !== undefined ? { clientId: Number(clientId) } : {}),
                 ...(companyId ? { companyId } : {}),
@@ -338,6 +355,7 @@ module.exports = {
     findItemsByIds,
     findOnHandStocks,
     createCycleCount,
+    updateCycleCount,
     searchCycleCounts,
     findCycleCountById,
     findGeneralCodesByType,

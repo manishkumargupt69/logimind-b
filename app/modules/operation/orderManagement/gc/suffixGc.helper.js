@@ -1,8 +1,12 @@
 const prisma = require("../../../../shared/prisma/prisma");
 const AppError = require("../../../../shared/errors/AppError");
 const commonUtility = require("../../../../shared/helpers/commonUtility");
+const {
+    normalizeInventoryToken,
+    summarizeHubCnInvActiveState,
+} = require("../../hub/hubMovement.helpers");
 
-const normalizeToken = (val) => (val === undefined || val === null ? "" : String(val).trim().toLowerCase());
+const normalizeToken = normalizeInventoryToken;
 
 function extractLoadedGhuTokens(ghus) {
     const tokens = new Set();
@@ -37,7 +41,7 @@ function extractLoadedGhuTokens(ghus) {
     return tokens;
 }
 
-function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCount, loadedTokens) {
+function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCount, loadedTokens, shortageTokenSet = new Set(), shortageCountCap = 0) {
     const slotGroups = [];
 
     for (const detail of shipmentDetails) {
@@ -60,26 +64,33 @@ function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCoun
         for (let i = 0; i < slotCount; i += 1) {
             const ls = labelSerials[i] || null;
             const sr = serials[i] || null;
-            const slotMatch = loadedTokens.size > 0 && [ls?.serialNo, ls?.id, sr?.serialNo, sr?.id].some((val) => {
-                const tok = normalizeToken(val);
-                return tok && loadedTokens.has(tok);
-            });
+            const slotTokens = [ls?.serialNo, ls?.id, sr?.serialNo, sr?.id].map(normalizeToken).filter(Boolean);
+            const isPriorShortage = shortageTokenSet.size > 0 && slotTokens.some((tok) => shortageTokenSet.has(tok));
+            const slotMatch = loadedTokens.size > 0 && slotTokens.some((tok) => loadedTokens.has(tok));
             slots.push({
                 ls,
                 sr,
                 slotMatch,
                 rowLevelMatched,
+                isPriorShortage,
                 isLoaded: false,
             });
         }
         slotGroups.push({ detail, slots });
     }
 
-    const allSlots = slotGroups.flatMap((g) => g.slots);
+    const activePool = slotGroups.flatMap((g) => g.slots.filter((s) => !s.isPriorShortage));
+    let remainingPriorShortage = Math.max(0, Number(shortageCountCap || 0) - slotGroups.reduce((sum, g) => sum + g.slots.filter((s) => s.isPriorShortage).length, 0));
+    while (remainingPriorShortage > 0 && activePool.length > loadedCount) {
+        const tail = activePool.pop();
+        if (tail) tail.isPriorShortage = true;
+        remainingPriorShortage -= 1;
+    }
+
     let assignedLoaded = 0;
 
     // Pass 1: explicitly matched package/label/item serials up to loadedCount
-    for (const slot of allSlots) {
+    for (const slot of activePool) {
         if (assignedLoaded >= loadedCount) break;
         if (slot.slotMatch) {
             slot.isLoaded = true;
@@ -88,7 +99,7 @@ function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCoun
     }
 
     // Pass 2: whole-GHU matches when slot-level serials were not matched
-    for (const slot of allSlots) {
+    for (const slot of activePool) {
         if (assignedLoaded >= loadedCount) break;
         if (!slot.isLoaded && slot.rowLevelMatched) {
             slot.isLoaded = true;
@@ -97,7 +108,7 @@ function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCoun
     }
 
     // Pass 3: deterministic positional fill up to loadedCount if ghus was omitted or partial
-    for (const slot of allSlots) {
+    for (const slot of activePool) {
         if (assignedLoaded >= loadedCount) break;
         if (!slot.isLoaded) {
             slot.isLoaded = true;
@@ -108,15 +119,15 @@ function partitionShipmentDetailsForPartialLoad(shipmentDetails = [], loadedCoun
     return slotGroups.map((group) => ({
         detail: group.detail,
         loadedSlots: group.slots.filter((s) => s.isLoaded),
-        shortSlots: group.slots.filter((s) => !s.isLoaded),
+        shortSlots: group.slots.filter((s) => !s.isLoaded && !s.isPriorShortage),
     }));
 }
 
-async function transferShortGhusToSuffixGc(db, { shipmentDetails = [], suffixGcId, loadedCount, ghus }) {
+async function transferShortGhusToSuffixGc(db, { shipmentDetails = [], suffixGcId, loadedCount, ghus, shortageTokenSet = new Set(), shortageCountCap = 0 }) {
     if (!Array.isArray(shipmentDetails) || shipmentDetails.length === 0) return;
 
     const loadedTokens = extractLoadedGhuTokens(ghus);
-    const partitioned = partitionShipmentDetailsForPartialLoad(shipmentDetails, loadedCount, loadedTokens);
+    const partitioned = partitionShipmentDetailsForPartialLoad(shipmentDetails, loadedCount, loadedTokens, shortageTokenSet, shortageCountCap);
 
     for (const { detail, loadedSlots, shortSlots } of partitioned) {
         if (shortSlots.length === 0) continue;
@@ -337,7 +348,26 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, ghus, trip,
 
     if (!currentGc) return { isPartial: false, suffixGc: null };
 
-    const totalPackages = currentGc.totalPackages ?? 0;
+    const loadBranchId = segment?.branchId || trip?.branchId || null;
+    let hubState = null;
+    if (loadBranchId && db.HUB_INV_CN_Header?.findFirst) {
+        const receivedHubInv = await db.HUB_INV_CN_Header.findFirst({
+            where: {
+                gcId: currentGc.id,
+                branchId: loadBranchId,
+                status: "received",
+                ...(currentGc.clientId ? { clientId: currentGc.clientId } : {}),
+            },
+            orderBy: { createdAt: "desc" },
+            include: { transactions: true },
+        });
+        if (receivedHubInv) {
+            hubState = summarizeHubCnInvActiveState(receivedHubInv);
+        }
+    }
+
+    const cnTotalPackages = currentGc.totalPackages ?? 0;
+    const totalPackages = hubState ? hubState.activePackageCount : cnTotalPackages;
     const loadedCount = Number(loadedQty);
 
     if (Number.isNaN(loadedCount) || loadedCount <= 0 || loadedCount >= totalPackages || totalPackages <= 0) {
@@ -346,7 +376,8 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, ghus, trip,
 
     // Partial load scenario
     const remainingPackages = totalPackages - loadedCount;
-    const loadRatio = loadedCount / (totalPackages || 1);
+    const loadRatio = loadedCount / (cnTotalPackages || totalPackages || 1);
+    const suffixRatio = remainingPackages / (cnTotalPackages || totalPackages || 1);
 
     const mainWeight = currentGc.totalWeight ?? currentGc.loadWeight ?? 0;
     const mainVolume = currentGc.totalVolume ?? 0;
@@ -354,8 +385,8 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, ghus, trip,
     const loadedWeight = Math.round(mainWeight * loadRatio * 1000) / 1000;
     const loadedVolume = Math.round(mainVolume * loadRatio * 1000) / 1000;
 
-    const suffixWeight = Math.round((mainWeight - loadedWeight) * 1000) / 1000;
-    const suffixVolume = Math.round((mainVolume - loadedVolume) * 1000) / 1000;
+    const suffixWeight = Math.round(mainWeight * suffixRatio * 1000) / 1000;
+    const suffixVolume = Math.round(mainVolume * suffixRatio * 1000) / 1000;
 
     // Generate Suffix GC Number e.g. CN1001-S1, CN1001-S1-S1, etc.
     const currentGcNumber = currentGc.gcNumber;
@@ -415,6 +446,8 @@ async function processPartialLoadSuffixGc(tx, { gcNumber, loadedQty, ghus, trip,
         suffixGcId: suffixGc.id,
         loadedCount,
         ghus,
+        shortageTokenSet: hubState?.shortageTokenSet || new Set(),
+        shortageCountCap: hubState?.shortageCount || 0,
     });
 
     // Create independent OPS_BR_Job sequence (linked strictly via gcId) for Suffix GC
@@ -466,9 +499,11 @@ async function hasReceivedHubInvAtLocation(db, gcId, locationBranchId) {
             branchId: locationBranchId,
             status: "received",
         },
-        select: { id: true },
+        orderBy: { createdAt: "desc" },
+        include: { transactions: true },
     });
-    return Boolean(inv);
+    const state = summarizeHubCnInvActiveState(inv);
+    return Boolean(state && state.activePackageCount > 0);
 }
 
 /**

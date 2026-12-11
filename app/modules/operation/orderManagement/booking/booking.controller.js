@@ -2,6 +2,7 @@ const router = require("express").Router();
 const { requestHandler } = require("../../../../shared/http/reqHandler");
 const authService = require("../../../../auth/auth.service");
 const bookingService = require("./booking.service");
+const bookingDashboardService = require("./bookingDashboard.service");
 const { uploadDocument } = require("../../../../shared/files/multerUploader");
 const { fetchById, fetchAllData } = require("../../../../shared/helpers/masterCreator")({table: "OM_BR_Header"});
 const AppError = require('../../../../shared/errors/AppError');
@@ -839,6 +840,18 @@ const buildBookingSummaryWhere = (req) => {
     }
   }
 
+  const branchId = req.user.role !== "Super Admin" ? req.headers?.branch : req.body?.bookingBranchId;
+  if (branchId) {
+    if (!where.AND) where.AND = [];
+    where.AND.push({
+      OR: [
+        { bookingBranchId: branchId },
+        { servingBranchId: branchId },
+        { deliveryBranchId: branchId },
+      ],
+    });
+  }
+
   const customerId = req.body?.customerId || req.body?.filters?.customerId || req.user?.customerId;
   if (customerId !== undefined && customerId !== null && customerId !== '') {
     if (typeof customerId === 'object' && !Array.isArray(customerId)) {
@@ -894,6 +907,23 @@ router.post("/search-booking", requestHandler(async (req) => {
   if (req.user.role !== "Super Admin") {
     req.body.clientId = req.user.clientId;
     req.body.companyId = req.headers["company"];
+    const branchId = req.headers["branch"];
+    if (branchId) {
+      const existingRawAnd = req.body._rawWhere?.AND || [];
+      req.body._rawWhere = {
+        ...(req.body._rawWhere || {}),
+        AND: [
+          ...(Array.isArray(existingRawAnd) ? existingRawAnd : [existingRawAnd]),
+          {
+            OR: [
+              { bookingBranchId: branchId },
+              { servingBranchId: branchId },
+              { deliveryBranchId: branchId },
+            ],
+          },
+        ],
+      };
+    }
   }
 
   const customerId = req.body?.customerId || req.body?.filters?.customerId || (req.user?.customerId ? req.user.customerId : undefined);
@@ -1151,6 +1181,64 @@ router.post("/contract-rate", requestHandler(async (req) => {
       throw error;
     }
   }));
+
+/**
+ * @swagger
+ * /booking/dashboard:
+ *   post:
+ *     summary: Fetch Orders / Booking Dashboard
+ *     tags: [Bookings]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               customerId:
+ *                 type: string
+ *               period:
+ *                 type: string
+ *                 enum: [today, yesterday, this_week, this_month, this_quarter, this_year, all, custom]
+ *                 default: all
+ *               fromDate:
+ *                 type: string
+ *                 format: date
+ *               toDate:
+ *                 type: string
+ *                 format: date
+ *               branchId:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Orders dashboard fetched successfully
+ */
+router.post("/dashboard", requestHandler(async (req) => {
+    const companyId = req.headers["company"] || req.body?.companyId || null;
+    const clientId = req.user?.clientId
+        ? Number(req.user.clientId)
+        : (req.body?.clientId ? Number(req.body.clientId) : null);
+    const branchId = req.body?.branchId || req.headers["branch"] || null;
+    const customerId = req.body?.customerId || req.user?.customerId || null;
+
+    const data = await bookingDashboardService.getOrdersDashboard(req.body || {}, {
+        clientId,
+        companyId,
+        branchId,
+        customerId,
+    });
+
+    return {
+        status: "success",
+        message: "Orders dashboard fetched successfully",
+        data,
+    };
+}));
 
 module.exports = router;
 

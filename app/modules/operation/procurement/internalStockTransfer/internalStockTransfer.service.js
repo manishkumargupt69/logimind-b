@@ -28,6 +28,7 @@ const {
   buildIstnDispatchSerialRows,
   buildIstnReceiveSerialRows,
   buildGcData,
+  buildGcShipmentDetail,
 } = require("./internalStockTransfer.mapper");
 const {
   createVoucher,
@@ -945,13 +946,138 @@ async function reconcileReceivedSerials(tx, params) {
   return { matchedSerials, substituteSerials };
 }
 
+async function findMatchedMaterialForItem(tx, item, clientId, companyId) {
+  if (!item) return null;
+  const filters = [
+    item.itemCode ? { materialCode: { equals: item.itemCode.trim(), mode: "insensitive" } } : null,
+    item.itemName ? { materialName: { equals: item.itemName.trim(), mode: "insensitive" } } : null,
+  ].filter(Boolean);
+
+  if (!filters.length) return null;
+
+  return tx.MST_OPS_Material.findFirst({
+    where: {
+      clientId,
+      ...(companyId ? { companyId } : {}),
+      deleted: false,
+      OR: filters,
+    },
+    select: {
+      id: true,
+      materialGroup: { select: { codeValue: true } },
+    },
+  });
+}
+
+async function syncGcShipmentDetailsFromIstn(tx, gc, istn, lineQtyById = null) {
+  if (!gc?.id || !Array.isArray(istn?.lines) || istn.lines.length === 0) return;
+
+  const existingCount = await internalStockTransferRepository.countShipmentDetailsByGcId(tx, gc.id);
+  if (existingCount > 0) return;
+
+  const defaultGhu = await internalStockTransferRepository.findDefaultGhu(
+    tx,
+    istn.clientId,
+    istn.companyId,
+  );
+  if (!defaultGhu) {
+    throw AppError.notFound("GHU not found for auto GC shipment details");
+  }
+
+  let totalPackages = 0;
+  let totalWeight = 0;
+  let totalVolume = 0;
+  let firstWeightUom = null;
+
+  for (const istnLine of istn.lines) {
+    const qty = Number(
+      lineQtyById && lineQtyById.has(istnLine.id)
+        ? lineQtyById.get(istnLine.id)
+        : istnLine.requestedQty,
+    );
+    if (qty <= 0) continue;
+
+    const item = istnLine.item;
+    const matchedMaterial = await findMatchedMaterialForItem(
+      tx,
+      item,
+      istn.clientId,
+      istn.companyId,
+    );
+    if (!matchedMaterial) {
+      throw AppError.notFound(
+        `Material not found for item: ${item?.itemCode || item?.itemName || istnLine.itemId}`,
+      );
+    }
+
+    const { payload, totalWeight: lineWeight, totalVolume: lineVolume } = buildGcShipmentDetail({
+      gcId: gc.id,
+      ghu: defaultGhu,
+      item,
+      matchedMaterial,
+      quantity: qty,
+      totalPackages: 1,
+    });
+
+    await internalStockTransferRepository.createShipmentDetail(tx, payload);
+
+    totalPackages += 1;
+    totalWeight = Number((totalWeight + lineWeight).toFixed(3));
+    totalVolume = Number((totalVolume + lineVolume).toFixed(3));
+    if (!firstWeightUom && item?.weightuom) {
+      firstWeightUom = item.weightuom;
+    }
+  }
+
+  if (totalPackages > 0) {
+    await internalStockTransferRepository.updateGcHeader(tx, gc.id, {
+      totalPackages,
+      ...(totalWeight > 0 ? { totalWeight, loadWeight: totalWeight } : {}),
+      ...(totalVolume > 0 ? { totalVolume } : {}),
+      ...(firstWeightUom ? { loadWeightUom: firstWeightUom } : {}),
+    });
+    gc.totalPackages = totalPackages;
+    if (totalWeight > 0) {
+      gc.totalWeight = totalWeight;
+      gc.loadWeight = totalWeight;
+    }
+    if (totalVolume > 0) gc.totalVolume = totalVolume;
+  }
+}
+
 const createGCFromISTN = async (tx, istn, user, options = {}) => {
   try {
+    const targetStatusValue = options.submit ? "Submitted" : "Draft";
+    const cnStatus = await tx.MST_GBL_GeneralCode.findFirst({
+      where: {
+        codeType: "CNStatus",
+        codeValue: { equals: targetStatusValue, mode: "insensitive" },
+        deleted: false,
+      },
+      select: { id: true },
+    });
+    if (!cnStatus) {
+      throw AppError.notFound(`CNStatus '${targetStatusValue}' not found`);
+    }
+
     if (istn.gcId) {
       const existingGc = await tx.OM_CN_Header.findUnique({
         where: { id: istn.gcId },
       });
-      if (existingGc) return existingGc;
+      if (existingGc) {
+        if (options.submit && !existingGc.submit) {
+          await internalStockTransferRepository.updateGcHeader(tx, existingGc.id, {
+            gcStatusId: cnStatus.id,
+            submit: true,
+          });
+          existingGc.gcStatusId = cnStatus.id;
+          existingGc.submit = true;
+        }
+        if (options.syncShipmentDetails) {
+          await syncGcShipmentDetailsFromIstn(tx, existingGc, istn, options.lineQtyById);
+        }
+        return existingGc;
+      }
     }
 
     if (!options.forceCreate) {
@@ -984,10 +1110,16 @@ const createGCFromISTN = async (tx, istn, user, options = {}) => {
     const customer =
       await internalStockTransferRepository.findCustomerByCompanyName(
         tx,
-        company.name,
+        company,
         istn.companyId,
         istn.clientId,
       );
+    if (!customer) {
+      throw AppError.notFound(
+        `Customer not found for company: ${company.nameCode || company.name}`,
+      );
+    }
+
     // Fetch ship points for from and to locations
     const consignorShipPoint =
       await internalStockTransferRepository.findShipPointByBranch(
@@ -1006,24 +1138,131 @@ const createGCFromISTN = async (tx, istn, user, options = {}) => {
       );
 
     if (!consignorShipPoint) {
+      const fromLabel =
+        istn.fromLocation?.nameCode || istn.fromLocation?.branchName || istn.fromLocationId;
       throw AppError.notFound(
-        `Ship point not found for from location: ${istn.fromLocationName}`,
+        `Ship point not found for from location: ${fromLabel}`,
+      );
+    }
+    if (!consignorShipPoint.branchId) {
+      throw AppError.badRequest(
+        `Branch is not mapped on consignor ship point: ${consignorShipPoint.nameCode || consignorShipPoint.name}`,
       );
     }
 
     if (!consigneeShipPoint) {
+      const toLabel =
+        istn.toLocation?.nameCode || istn.toLocation?.branchName || istn.toLocationId;
       throw AppError.notFound(
-        `Ship point not found for to location: ${istn.toLocationName}`,
+        `Ship point not found for to location: ${toLabel}`,
+      );
+    }
+    if (!consigneeShipPoint.branchId) {
+      throw AppError.badRequest(
+        `Branch is not mapped on consignee ship point: ${consigneeShipPoint.nameCode || consigneeShipPoint.name}`,
       );
     }
 
-    const gcType = await tx.MST_GBL_GeneralCode.findFirst({
-      where: { codeType: "GCType", codeValue: "HHG" },
+    const carrierRiskCover = await tx.MST_GBL_GeneralCode.findFirst({
+      where: {
+        codeType: "RiskCover",
+        codeValue: { equals: "Carrier", mode: "insensitive" },
+        deleted: false,
+      },
+      select: { id: true },
     });
-
-    if (!gcType) {
-      throw AppError.notFound("GC Type (HHG) not found");
+    if (!carrierRiskCover) {
+      throw AppError.notFound("RiskCover 'Carrier' not found");
     }
+
+    const billingParty = await tx.MST_CC_BillingParty.findFirst({
+      where: {
+        customerId: customer.id,
+        companyId: istn.companyId,
+        clientId: istn.clientId,
+        deleted: false,
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (!billingParty) {
+      throw AppError.notFound(
+        `Billing party not found for customer: ${customer.nameCode || customer.name}`,
+      );
+    }
+
+    const customerContract = await tx.CNB_Contract_Header.findFirst({
+      where: {
+        customerId: customer.id,
+        companyId: istn.companyId,
+        deleted: false,
+        isActive: true,
+      },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    if (!customerContract) {
+      throw AppError.notFound(
+        `Active contract not found for customer: ${customer.nameCode || customer.name}`,
+      );
+    }
+
+    const transportService = await tx.MST_OPS_Service.findFirst({
+      where: {
+        clientId: istn.clientId,
+        companyId: istn.companyId,
+        deleted: false,
+        serviceName: {
+          is: { itemName: { equals: "Transportation", mode: "insensitive" } },
+        },
+      },
+      include: {
+        serviceName: { select: { itemName: true } },
+      },
+    });
+    if (!transportService) {
+      throw AppError.notFound("Service 'Transportation' not found");
+    }
+    if (!transportService.cnTypeId) {
+      throw AppError.notFound("GC Type (cnTypeId) not configured on Service 'Transportation'");
+    }
+
+    const ftlSubService = await tx.MST_OPS_Sub_Service.findFirst({
+      where: {
+        serviceMasterId: transportService.id,
+        deleted: false,
+        OR: [
+          {
+            subServiceName: {
+              is: { itemName: { contains: "FTL", mode: "insensitive" } },
+            },
+          },
+          { name: { contains: "FTL", mode: "insensitive" } },
+        ],
+      },
+      include: {
+        subServiceName: { select: { itemName: true } },
+        JobMaster: {
+          where: { deleted: false, isActive: true },
+          include: {
+            jobName: {
+              select: { id: true, nameCode: true, descriptions: true },
+            },
+          },
+          orderBy: { sequence: "asc" },
+        },
+      },
+    });
+    if (!ftlSubService) {
+      throw AppError.notFound("Sub-service 'FTL' not found under Service 'Transportation'");
+    }
+    if (!ftlSubService.JobMaster?.length) {
+      throw AppError.notFound("No active Job Master found under Sub-service 'FTL'");
+    }
+
+    const jobMaster =
+      ftlSubService.JobMaster.find((j) => j.jobType === "TRANSPORT") ||
+      ftlSubService.JobMaster[0];
 
     // Generate GC Number
     const gcNumber = await CommonUtility.generatePrefixNumber({
@@ -1034,16 +1273,16 @@ const createGCFromISTN = async (tx, istn, user, options = {}) => {
       tx,
     });
 
-    let defaultNetwork = null;
-    try {
-      defaultNetwork = await tx.MST_OPS_Service_Network.findFirst({
-        where: {
-          deleted: false,
-          ...(istn.companyId ? { companyId: istn.companyId } : {}),
-        },
-        select: { id: true },
-      });
-    } catch (_) {}
+    const defaultNetwork = await tx.MST_OPS_Service_Network.findFirst({
+      where: {
+        deleted: false,
+        companyId: istn.companyId,
+      },
+      select: { id: true },
+    });
+    if (!defaultNetwork) {
+      throw AppError.notFound("Service network not found for company");
+    }
 
     // Create GC
     const gc = await internalStockTransferRepository.createGc(
@@ -1052,19 +1291,65 @@ const createGCFromISTN = async (tx, istn, user, options = {}) => {
         istn,
         user,
         gcNumber,
-        gcType.id,
+        transportService.cnTypeId,
         customer,
         consignorShipPoint,
         consigneeShipPoint,
-        { serviceNetworkId: defaultNetwork?.id }
+        {
+          serviceNetworkId: defaultNetwork.id,
+          gcStatusId: cnStatus.id,
+          submit: Boolean(options.submit),
+          billingPartyId: billingParty.id,
+          customerContractId: customerContract.id,
+          transportServiceTypeId: transportService.id,
+          riskCoverId: carrierRiskCover.id,
+        },
       ),
     );
+
+    await tx.OM_BR_Transport_SubService.create({
+      data: {
+        gcId: gc.id,
+        subServiceId: ftlSubService.id,
+      },
+    });
 
     // Update ISTN with GC reference
     await internalStockTransferRepository.updateIstnHeader(tx, istn.id, {
       gcId: gc.id,
     });
     istn.gcId = gc.id;
+
+    if (options.syncShipmentDetails) {
+      await syncGcShipmentDetailsFromIstn(tx, gc, istn, options.lineQtyById);
+    }
+
+    await tx.OPS_BR_Job.create({
+      data: {
+        serviceName: transportService.serviceName.itemName,
+        subServiceName:
+          ftlSubService.subServiceName?.itemName || ftlSubService.name,
+        jobId: jobMaster.id,
+        jobName:
+          jobMaster.jobName?.nameCode ||
+          jobMaster.jobName?.descriptions ||
+          jobMaster.descriptions,
+        jobLocation: jobMaster.jobLocation,
+        jobType: jobMaster.jobType,
+        descriptions: jobMaster.descriptions || null,
+        sequence: 1,
+        mandatory: jobMaster.mandatory ?? true,
+        status: "Pending",
+        totalPackages: gc.totalPackages || null,
+        totalWeight: gc.totalWeight || null,
+        totalVolume: gc.totalVolume || null,
+        expectedDeliveryDate: gc.edd || gc.rdd || null,
+        branchId: istn.fromLocationId,
+        companyId: istn.companyId,
+        clientId: istn.clientId,
+        gcId: gc.id,
+      },
+    });
 
     return gc;
   } catch (error) {
@@ -1579,9 +1864,24 @@ internalStockTransferService.pickISTN = async (body, id, externalTx = null) => {
           lines: {
             include: {
               internalStockSerial: true,
-              item: { select: { id: true, itemCode: true, itemName: true } },
+              item: {
+                select: {
+                  id: true,
+                  itemCode: true,
+                  itemName: true,
+                  weightKg: true,
+                  volume: true,
+                  weightuom: true,
+                  volumeUom: true,
+                  purchasePrice: true,
+                  hsnSacCode: { select: { hsnSacCode: true } },
+                  itemGroup: { select: { itemGroupName: true } },
+                },
+              },
             },
           },
+          fromLocation: { select: { id: true, branchName: true, nameCode: true } },
+          toLocation: { select: { id: true, branchName: true, nameCode: true } },
           status: { select: { id: true, codeValue: true } },
         },
       );
@@ -1952,9 +2252,24 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
           lines: {
             include: {
               internalStockSerial: true,
-              item: { select: { id: true, itemCode: true, itemName: true } },
+              item: {
+                select: {
+                  id: true,
+                  itemCode: true,
+                  itemName: true,
+                  weightKg: true,
+                  volume: true,
+                  weightuom: true,
+                  volumeUom: true,
+                  purchasePrice: true,
+                  hsnSacCode: { select: { hsnSacCode: true } },
+                  itemGroup: { select: { itemGroupName: true } },
+                },
+              },
             },
           },
+          fromLocation: { select: { id: true, branchName: true, nameCode: true } },
+          toLocation: { select: { id: true, branchName: true, nameCode: true } },
           status: { select: { id: true, codeValue: true } },
           gc: {
             include: {
@@ -1985,39 +2300,11 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
         );
       }
 
-      if (!Array.isArray(body.lines) || !body.lines.length) {
-        throw AppError.badRequest("lines must be a non-empty array");
+      if (!Array.isArray(body.pack) || !body.pack.length) {
+        throw AppError.badRequest("pack must be a non-empty array");
       }
 
-      // 2. Validate GHU selection
-      const ghu = await internalStockTransferRepository.findGhuById(
-        tx,
-        body.ghuId,
-        {
-          ghuCode: {
-            select: {
-              id: true,
-              itemCode: true,
-              itemName: true,
-              itemGroupId: true,
-              itemSubGroupId: true,
-              serialNumber: true,
-            },
-          },
-        },
-      );
-
-      if (!ghu)
-        throw AppError.notFound(`GHU with ID '${body.ghuId}' not found`);
-
-      const isSerialControlled = Boolean(ghu.ghuCode?.serialNumber);
-      if (isSerialControlled && !body.ghuSerialNo) {
-        throw AppError.badRequest(
-          `Serial number (ghuSerialNo) is required for serial-controlled GHU '${ghu.nameCode || ghu.code}'`,
-        );
-      }
-
-      // 3. Fetch Stock Statuses for GHU deduction and item pack movement
+      // 2. Fetch Stock Statuses for GHU deduction and item pack movement
       const stockStatuses = await fetchRequiredStockStatuses(tx, [
         "Available",
         "Issued",
@@ -2026,153 +2313,7 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
         "Packed",
       ]);
 
-      // 4. Check & Deduct GHU Inventory at From Location
-      const ghuOnHand = await tx.INV_OnHand_Header.findFirst({
-        where: {
-          itemId: ghu.ghuCodeId,
-          locationId: istn.fromLocationId,
-          ...(istn.fromStoreId ? { storeId: istn.fromStoreId } : {}),
-          stockStatusId: stockStatuses.Available.id,
-          stockQty: { gte: 1 },
-          ...(istn.companyId ? { companyId: istn.companyId } : {}),
-        },
-      });
-
-      if (!ghuOnHand || Number(ghuOnHand.stockQty) < 1) {
-        throw AppError.unprocessable(
-          `GHU '${ghu.nameCode || ghu.code}' is out of stock at location`,
-        );
-      }
-
-      if (isSerialControlled) {
-        const serialRecord = await tx.INV_OnHand_Serial.findFirst({
-          where: {
-            serialNo: body.ghuSerialNo,
-            itemId: ghu.ghuCodeId,
-            locationId: istn.fromLocationId,
-            stockStatusId: stockStatuses.Available.id,
-          },
-        });
-
-        if (!serialRecord) {
-          throw AppError.unprocessable(
-            `GHU Serial '${body.ghuSerialNo}' is not available in stock at location`,
-          );
-        }
-
-        if (serialRecord.onHandInventoryLotId) {
-          await tx.INV_OnHand_Lot.updateMany({
-            where: { id: serialRecord.onHandInventoryLotId, qty: { gte: 1 } },
-            data: { qty: { decrement: 1 } },
-          });
-        }
-
-        const targetSerialStatusId =
-          stockStatuses.Issued?.id ||
-          stockStatuses.Allocated?.id ||
-          stockStatuses.Available.id;
-        await tx.INV_OnHand_Serial.update({
-          where: { id: serialRecord.id },
-          data: { stockStatusId: targetSerialStatusId },
-        });
-      } else {
-        const lot = await tx.INV_OnHand_Lot.findFirst({
-          where: {
-            itemId: ghu.ghuCodeId,
-            locationId: istn.fromLocationId,
-            stockStatusId: stockStatuses.Available.id,
-            qty: { gte: 1 },
-          },
-          orderBy: { createdAt: "asc" },
-        });
-
-        if (lot) {
-          await tx.INV_OnHand_Lot.updateMany({
-            where: { id: lot.id, qty: { gte: 1 } },
-            data: { qty: { decrement: 1 } },
-          });
-        }
-      }
-
-      // Decrement OnHand Aggregate
-      await updateOnHandAggregate(tx, {
-        itemId: ghu.ghuCodeId,
-        locationId: istn.fromLocationId,
-        storeId: ghuOnHand.storeId,
-        stockStatusId: stockStatuses.Available.id,
-        inventoryStatusId: ghuOnHand.inventoryStatusId,
-        companyId: istn.companyId,
-        qty: 1,
-        operation: "decrement",
-      });
-
-      // Record day-wise movement
-      const ghuItemGroupId =
-        ghuOnHand.itemGroupId || ghu.ghuCode?.itemGroupId || istn.itemGroupId;
-      const ghuItemSubGroupId =
-        ghuOnHand.itemSubGroupId ||
-        ghu.ghuCode?.itemSubGroupId ||
-        istn.lines?.[0]?.itemSubGroupId;
-
-      await recordInventoryIssue(tx, {
-        type: "issue",
-        itemId: ghu.ghuCodeId,
-        itemGroupId: ghuItemGroupId,
-        itemSubGroupId: ghuItemSubGroupId,
-        locationId: istn.fromLocationId,
-        storeId: ghuOnHand.storeId,
-        inventoryStatusId: ghuOnHand.inventoryStatusId,
-        stockStatusId: stockStatuses.Available.id,
-        qty: 1,
-        date: new Date(),
-        companyId: istn.companyId,
-        clientId: istn.clientId,
-      });
-
-      // Record inventory transaction
-      const packTransaction = await createInventoryTransaction(tx, {
-        docType: "ISTN-PACK",
-        docNumber: istn.stnNo,
-        trxDate: new Date(),
-        itemGroupId: ghuItemGroupId,
-        locationId: istn.fromLocationId,
-        storeId: ghuOnHand.storeId,
-        companyId: istn.companyId,
-        clientId: istn.clientId,
-        user: {
-          id: body.packedById || istn.createdById,
-          role: body.createdByRole || istn.createdByRole,
-          name: body.packedBy || istn.createdBy,
-        },
-        documentId: istn.id,
-      });
-
-      const packTxnLotData = [];
-      const packTxnSerialData = [];
-      const packTxnItemData = [];
-
-      if (ghuItemSubGroupId && (ghuOnHand.inventoryStatusId || istn.lines?.[0]?.inventoryStatusId)) {
-        packTxnItemData.push({
-          transactionId: packTransaction.id,
-          itemId: ghu.ghuCodeId,
-          itemSubGroupId: ghuItemSubGroupId,
-          qty: 1,
-          uom: ghuOnHand.uom || "NOS",
-          inventoryStatusId:
-            ghuOnHand.inventoryStatusId || istn.lines[0].inventoryStatusId,
-          stockStatusId: stockStatuses.Issued?.id || stockStatuses.Available.id,
-        });
-      }
-
-      if (body.ghuSerialNo) {
-        packTxnSerialData.push({
-          transactionId: packTransaction.id,
-          itemId: ghu.ghuCodeId,
-          serialNo: body.ghuSerialNo,
-        });
-      }
-
-      // 5. Ensure CN (OM_CN_Header) exists and link to ISTN
+      // 3. Ensure CN (OM_CN_Header) exists and link to ISTN
       let gc = istn.gc;
       if (!gc && istn.gcId) {
         gc = await tx.OM_CN_Header.findUnique({ where: { id: istn.gcId } });
@@ -2197,37 +2338,195 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
         );
       }
 
-      // 6. Save GHU in CN shipmentDetails (OM_BR_Goods)
-      const shipmentDetail =
-        await internalStockTransferRepository.createShipmentDetail(tx, {
-          gcId: gc.id,
-          ghuid: ghu.id,
-          ghuCode: ghu.code,
-          ghuName: ghu.nameCode || ghu.description || ghu.code,
-          ghuDescription: body.remarks || ghu.description || null,
-          ghuSrNo: body.ghuSerialNo || null,
-          quantity: 1,
-          totalPackages: 1,
-          goodsValue: 0,
-          isHazardous: false,
+      const shipmentDetails = [];
+
+      for (const packItem of body.pack) {
+        if (!Array.isArray(packItem.lines) || !packItem.lines.length) {
+          throw AppError.badRequest("lines must be a non-empty array");
+        }
+
+        // 4. Validate GHU selection
+        const ghu = await internalStockTransferRepository.findGhuById(
+          tx,
+          packItem.ghuId,
+          {
+            ghuCode: {
+              select: {
+                id: true,
+                itemCode: true,
+                itemName: true,
+                itemGroupId: true,
+                itemSubGroupId: true,
+                serialNumber: true,
+              },
+            },
+          },
+        );
+
+        if (!ghu)
+          throw AppError.notFound(`GHU with ID '${packItem.ghuId}' not found`);
+
+        const isSerialControlled = Boolean(ghu.ghuCode?.serialNumber);
+        if (isSerialControlled && !packItem.ghuSerialNo) {
+          throw AppError.badRequest(
+            `Serial number (ghuSerialNo) is required for serial-controlled GHU '${ghu.nameCode || ghu.code}'`,
+          );
+        }
+
+        // 5. Check & Deduct GHU Inventory at From Location
+        const ghuOnHand = await tx.INV_OnHand_Header.findFirst({
+          where: {
+            itemId: ghu.ghuCodeId,
+            locationId: istn.fromLocationId,
+            ...(istn.fromStoreId ? { storeId: istn.fromStoreId } : {}),
+            stockStatusId: stockStatuses.Available.id,
+            stockQty: { gte: 1 },
+            ...(istn.companyId ? { companyId: istn.companyId } : {}),
+          },
         });
 
-      if (body.ghuSerialNo) {
-        await internalStockTransferRepository.createGoodsSerial(tx, {
-          shipmentDetailId: shipmentDetail.id,
-          ghuid: ghu.id,
-          serialNo: body.ghuSerialNo,
+        if (!ghuOnHand || Number(ghuOnHand.stockQty) < 1) {
+          throw AppError.unprocessable(
+            `GHU '${ghu.nameCode || ghu.code}' is out of stock at location`,
+          );
+        }
+
+        if (isSerialControlled) {
+          const serialRecord = await tx.INV_OnHand_Serial.findFirst({
+            where: {
+              serialNo: packItem.ghuSerialNo,
+              itemId: ghu.ghuCodeId,
+              locationId: istn.fromLocationId,
+              stockStatusId: stockStatuses.Available.id,
+            },
+          });
+
+          if (!serialRecord) {
+            throw AppError.unprocessable(
+              `GHU Serial '${packItem.ghuSerialNo}' is not available in stock at location`,
+            );
+          }
+
+          if (serialRecord.onHandInventoryLotId) {
+            await tx.INV_OnHand_Lot.updateMany({
+              where: { id: serialRecord.onHandInventoryLotId, qty: { gte: 1 } },
+              data: { qty: { decrement: 1 } },
+            });
+          }
+
+          const targetSerialStatusId =
+            stockStatuses.Issued?.id ||
+            stockStatuses.Allocated?.id ||
+            stockStatuses.Available.id;
+          await tx.INV_OnHand_Serial.update({
+            where: { id: serialRecord.id },
+            data: { stockStatusId: targetSerialStatusId },
+          });
+        } else {
+          const lot = await tx.INV_OnHand_Lot.findFirst({
+            where: {
+              itemId: ghu.ghuCodeId,
+              locationId: istn.fromLocationId,
+              stockStatusId: stockStatuses.Available.id,
+              qty: { gte: 1 },
+            },
+            orderBy: { createdAt: "asc" },
+          });
+
+          if (lot) {
+            await tx.INV_OnHand_Lot.updateMany({
+              where: { id: lot.id, qty: { gte: 1 } },
+              data: { qty: { decrement: 1 } },
+            });
+          }
+        }
+
+        // Decrement OnHand Aggregate
+        await updateOnHandAggregate(tx, {
+          itemId: ghu.ghuCodeId,
+          locationId: istn.fromLocationId,
+          storeId: ghuOnHand.storeId,
+          stockStatusId: stockStatuses.Available.id,
+          inventoryStatusId: ghuOnHand.inventoryStatusId,
+          companyId: istn.companyId,
+          qty: 1,
+          operation: "decrement",
         });
-      }
 
-      // Update total packages and remarks in CN
-      await internalStockTransferRepository.updateGcHeader(tx, gc.id, {
-        totalPackages: { increment: 1 },
-        ...(body.remarks ? { remarks: body.remarks } : {}),
-      });
+        // Record day-wise movement
+        const ghuItemGroupId =
+          ghuOnHand.itemGroupId || ghu.ghuCode?.itemGroupId || istn.itemGroupId;
+        const ghuItemSubGroupId =
+          ghuOnHand.itemSubGroupId ||
+          ghu.ghuCode?.itemSubGroupId ||
+          istn.lines?.[0]?.itemSubGroupId;
 
-      // 7. Validate & Update ISTN lines packedQty AND move inventory from Picked -> Packed
-      for (const payloadLine of body.lines) {
+        await recordInventoryIssue(tx, {
+          type: "issue",
+          itemId: ghu.ghuCodeId,
+          itemGroupId: ghuItemGroupId,
+          itemSubGroupId: ghuItemSubGroupId,
+          locationId: istn.fromLocationId,
+          storeId: ghuOnHand.storeId,
+          inventoryStatusId: ghuOnHand.inventoryStatusId,
+          stockStatusId: stockStatuses.Available.id,
+          qty: 1,
+          date: new Date(),
+          companyId: istn.companyId,
+          clientId: istn.clientId,
+        });
+
+        // Record inventory transaction
+        const packTransaction = await createInventoryTransaction(tx, {
+          docType: "ISTN-PACK",
+          docNumber: istn.stnNo,
+          trxDate: new Date(),
+          itemGroupId: ghuItemGroupId,
+          locationId: istn.fromLocationId,
+          storeId: ghuOnHand.storeId,
+          companyId: istn.companyId,
+          clientId: istn.clientId,
+          user: {
+            id: body.packedById || istn.createdById,
+            role: body.createdByRole || istn.createdByRole,
+            name: body.packedBy || istn.createdBy,
+          },
+          documentId: istn.id,
+        });
+
+        const packTxnLotData = [];
+        const packTxnSerialData = [];
+        const packTxnItemData = [];
+        const packDetailRows = [];
+
+        if (ghuItemSubGroupId && (ghuOnHand.inventoryStatusId || istn.lines?.[0]?.inventoryStatusId)) {
+          packTxnItemData.push({
+            transactionId: packTransaction.id,
+            itemId: ghu.ghuCodeId,
+            itemSubGroupId: ghuItemSubGroupId,
+            qty: 1,
+            uom: ghuOnHand.uom || "NOS",
+            inventoryStatusId:
+              ghuOnHand.inventoryStatusId || istn.lines[0].inventoryStatusId,
+            stockStatusId: stockStatuses.Issued?.id || stockStatuses.Available.id,
+          });
+        }
+
+        if (packItem.ghuSerialNo) {
+          packTxnSerialData.push({
+            transactionId: packTransaction.id,
+            itemId: ghu.ghuCodeId,
+            serialNo: packItem.ghuSerialNo,
+          });
+        }
+
+        // 6 & 7. Validate & Update ISTN lines packedQty, move inventory from Picked -> Packed, and save GHU + item as material in CN shipmentDetails (OM_BR_Goods)
+        let firstShipmentDetailForGhu = null;
+        let ghuTotalWeight = 0;
+        let ghuTotalVolume = 0;
+
+        for (let lineIdx = 0; lineIdx < packItem.lines.length; lineIdx++) {
+        const payloadLine = packItem.lines[lineIdx];
         const istnLine = istn.lines.find(
           (l) =>
             (payloadLine.id && l.id === payloadLine.id) ||
@@ -2288,6 +2587,7 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
         });
 
         // Move OnHand inventory from Picked to Packed
+        let packedLineSerialNos = null;
         const hasSerials = istnLine.internalStockSerial?.length > 0;
         if (hasSerials) {
           let serialsToPack = [];
@@ -2371,6 +2671,7 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
               serialNo: s.serialNo,
             })),
           );
+          packedLineSerialNos = serialsToPack.map((s) => s.serialNo);
 
           await updateOnHandAggregate(tx, {
             itemId: istnLine.itemId,
@@ -2448,13 +2749,95 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
         );
 
         istnLine.packedQty = currentPacked + addPackedQty;
+
+        // Save GHU + packed item as material in CN shipmentDetails (OM_BR_Goods)
+        const packedItem = istnLine.item;
+        const matchedMaterial = await findMatchedMaterialForItem(
+          tx,
+          packedItem,
+          istn.clientId,
+          istn.companyId,
+        );
+
+        const {
+          payload: shipmentPayload,
+          totalWeight: lineTotalWeight,
+          totalVolume: lineTotalVolume,
+        } = buildGcShipmentDetail({
+          gcId: gc.id,
+          ghu,
+          item: packedItem,
+          matchedMaterial,
+          quantity: addPackedQty,
+          ghuDescription: packItem.remarks || ghu.description || null,
+          ghuSrNo: packItem.ghuSerialNo || null,
+          totalPackages: lineIdx === 0 ? 1 : 0,
+        });
+
+        ghuTotalWeight += lineTotalWeight;
+        ghuTotalVolume += lineTotalVolume;
+
+        const shipmentDetail =
+          await internalStockTransferRepository.createShipmentDetail(tx, shipmentPayload);
+
+        packDetailRows.push({
+          internalStockTransferId: istn.id,
+          internalStockLineId: istnLine.id,
+          itemId: istnLine.itemId,
+          ghuId: ghu.id,
+          ghuCode: ghu.code,
+          ghuName: ghu.nameCode || ghu.description || ghu.code,
+          ghuSerialNo: packItem.ghuSerialNo || null,
+          packedQty: addPackedQty,
+          serialNo: packedLineSerialNos,
+          remarks: packItem.remarks || payloadLine.remarks || null,
+          packDate: packItem.packDate
+            ? new Date(packItem.packDate)
+            : new Date(body.packDate || body.packedAt || new Date()),
+          packedBy: body.packedBy || null,
+          packedById: body.packedById || null,
+        });
+
+        if (!firstShipmentDetailForGhu) {
+          firstShipmentDetailForGhu = shipmentDetail;
+        }
+        shipmentDetails.push(shipmentDetail);
       }
 
-      await Promise.all([
-        batchInsertSafe(tx, "INV_TRX_Lot", packTxnLotData),
-        batchInsertSafe(tx, "INV_TRX_Serial", packTxnSerialData),
-        batchInsertSafe(tx, "INV_TRX_Detail", packTxnItemData),
-      ]);
+        if (packItem.ghuSerialNo && firstShipmentDetailForGhu) {
+          await internalStockTransferRepository.createGoodsSerial(tx, {
+            shipmentDetailId: firstShipmentDetailForGhu.id,
+            ghuid: ghu.id,
+            serialNo: packItem.ghuSerialNo,
+          });
+        }
+
+        const nextTotalPackages = Number(gc.totalPackages || 0) + 1;
+        const nextTotalWeight = Number((Number(gc.totalWeight || 0) + ghuTotalWeight).toFixed(3));
+        const nextTotalVolume = Number((Number(gc.totalVolume || 0) + ghuTotalVolume).toFixed(3));
+
+        await internalStockTransferRepository.updateGcHeader(tx, gc.id, {
+          totalPackages: nextTotalPackages,
+          ...(ghuTotalWeight > 0
+            ? { totalWeight: nextTotalWeight, loadWeight: nextTotalWeight }
+            : {}),
+          ...(ghuTotalVolume > 0 ? { totalVolume: nextTotalVolume } : {}),
+          ...(packItem.remarks ? { remarks: packItem.remarks } : {}),
+        });
+
+        gc.totalPackages = nextTotalPackages;
+        if (ghuTotalWeight > 0) gc.totalWeight = nextTotalWeight;
+        if (ghuTotalVolume > 0) gc.totalVolume = nextTotalVolume;
+
+        await Promise.all([
+          batchInsertSafe(tx, "INV_TRX_Lot", packTxnLotData),
+          batchInsertSafe(tx, "INV_TRX_Serial", packTxnSerialData),
+          batchInsertSafe(tx, "INV_TRX_Detail", packTxnItemData),
+          tx.INV_STN_Pack
+            ? batchInsertSafe(tx, "INV_STN_Pack", packDetailRows)
+            : Promise.resolve(),
+        ]);
+      }
 
       // 8. Check if All Lines are Fully Packed
       const isFullyPacked =
@@ -2503,7 +2886,7 @@ internalStockTransferService.packISTN = async (body, id, externalTx = null) => {
           istnId: istn.id,
           stnNo: istn.stnNo,
           gcId: gc.id,
-          package: shipmentDetail,
+          packages: shipmentDetails,
           isFullyPacked,
           status: isFullyPacked ? "Packed" : currentStatus || "Picked",
         },
@@ -2535,9 +2918,24 @@ internalStockTransferService.dispatchISTN = async (
           lines: {
             include: {
               internalStockSerial: true,
-              item: { select: { id: true, itemCode: true, itemName: true } },
+              item: {
+                select: {
+                  id: true,
+                  itemCode: true,
+                  itemName: true,
+                  weightKg: true,
+                  volume: true,
+                  weightuom: true,
+                  volumeUom: true,
+                  purchasePrice: true,
+                  hsnSacCode: { select: { hsnSacCode: true } },
+                  itemGroup: { select: { itemGroupName: true } },
+                },
+              },
             },
           },
+          fromLocation: { select: { id: true, branchName: true, nameCode: true } },
+          toLocation: { select: { id: true, branchName: true, nameCode: true } },
           status: { select: { id: true, codeValue: true } },
         },
       );
@@ -3118,17 +3516,23 @@ internalStockTransferService.dispatchISTN = async (
         dispatchDate: new Date(body.dispatchDate || new Date()),
         statusId: inTransitDocumentStatus.id,
       });
-      const gc = await createGCFromISTN(tx, istn, {
-        id: istn.createdById,
-        role: istn.createdByRole,
-        name: istn.createdBy,
-      });
-      if (gc?.id) {
-        await tx.OM_CN_Header.update({
-          where: { id: gc.id },
-          data: { gcStatusId: inTransitDocumentStatus.id },
-        });
-      }
+      const lineQtyById = new Map(
+        (body.lines || []).map((l) => [l.id, Number(l.dispatchedQty || 0)]),
+      );
+      await createGCFromISTN(
+        tx,
+        istn,
+        {
+          id: istn.createdById,
+          role: istn.createdByRole,
+          name: istn.createdBy,
+        },
+        {
+          submit: true,
+          syncShipmentDetails: true,
+          lineQtyById,
+        },
+      );
 
       if (body.autoReceive) {
         const receiveLines = istn.lines.map((l) => {

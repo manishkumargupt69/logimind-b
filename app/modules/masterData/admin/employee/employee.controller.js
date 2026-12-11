@@ -28,6 +28,8 @@ const employeeService = require("./employee.service");
  *           nullable: true
  *         fullName:
  *           type: string
+ *         autoCodeGenerated:
+ *           type: boolean
  *         employeeCode:
  *           type: string
  *         email:
@@ -97,6 +99,8 @@ const employeeService = require("./employee.service");
  *           type: string
  *         fullName:
  *           type: string
+ *         autoCodeGenerated:
+ *           type: boolean
  *         employeeCode:
  *           type: string
  *         email:
@@ -131,6 +135,8 @@ const employeeService = require("./employee.service");
  *           type: string
  *         fullName:
  *           type: string
+ *         autoCodeGenerated:
+ *           type: boolean
  *         employeeCode:
  *           type: string
  *         email:

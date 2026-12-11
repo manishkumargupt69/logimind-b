@@ -40,40 +40,99 @@ function buildIstnSerialRows(transferId, lines, bodyLines = []) {
     return allSerialData;
 }
 
+function formatShipPointAddress(shipPoint) {
+    if (!shipPoint) return null;
+    return [shipPoint.address1, shipPoint.address2].filter(Boolean).join(", ") || null;
+}
+
 function buildGcData(istn, user, gcNumber, gcTypeId, customer, consignorShipPoint, consigneeShipPoint, extra = {}) {
     return {
         gcNumber,
         gcDate: new Date(),
         gcTypeId,
-        gcStatusId: istn.statusId,
+        gcStatusId: extra.gcStatusId,
+        submit: Boolean(extra.submit),
         remarks: `Auto-generated from ISTN: ${istn.stnNo}`,
         clientId: istn.clientId,
         companyId: istn.companyId,
         createdBy: user?.name || istn.createdBy,
         createdById: user?.id || istn.createdById,
         createdByRole: user?.role || istn.createdByRole,
-        bookingBranchId: istn.fromLocationId,
-        servingBranchId: istn.fromLocationId,
-        deliveryBranchId: istn.toLocationId,
-        customerId: customer ? customer.id : null,
-        customerName: customer ? customer.nameCode : "INTERNAL",
-        customerCode: customer ? customer.code : "INTERNAL",
+        bookingBranchId: istn.branchId,
+        servingBranchId: consignorShipPoint.branchId,
+        deliveryBranchId: consigneeShipPoint.branchId,
+        customerId: customer.id,
+        customerName: customer.nameCode || customer.name,
+        customerCode: customer.code,
+        billingPartyId: extra.billingPartyId,
+        customerContractId: extra.customerContractId,
+        transportServiceTypeId: extra.transportServiceTypeId,
+        riskCoverId: extra.riskCoverId,
+        dropByConsignor: true,
+        pickupByConsignee: true,
         consignorId: consignorShipPoint.id,
         consignorName: consignorShipPoint.name,
         consignorCode: consignorShipPoint.code,
         consignorMobile: consignorShipPoint.contactPhone,
         consignorEmail: consignorShipPoint.contactEmail,
-        consignorAddress: consignorShipPoint.address1,
+        consignorAddress: formatShipPointAddress(consignorShipPoint),
         consigneeId: consigneeShipPoint.id,
         consigneeName: consigneeShipPoint.name,
         consigneeCode: consigneeShipPoint.code,
         consigneeMobile: consigneeShipPoint.contactPhone,
         consigneeEmail: consigneeShipPoint.contactEmail,
-        consigneeAddress: consigneeShipPoint.address1,
+        consigneeAddress: formatShipPointAddress(consigneeShipPoint),
         rdd: new Date(),
         pickupDateTime: new Date(),
         source: istn.source || "WEB",
-        ...(extra.serviceNetworkId ? { serviceNetworkId: extra.serviceNetworkId } : {}),
+        serviceNetworkId: extra.serviceNetworkId,
+    };
+}
+
+function buildGcShipmentDetail({
+    gcId,
+    ghu,
+    item,
+    matchedMaterial,
+    quantity,
+    ghuDescription = null,
+    ghuSrNo = null,
+    totalPackages = 1,
+}) {
+    const qty = Number(quantity || 0);
+    const unitWeight = Number(item?.weightKg || 0);
+    const unitVolume = Number(item?.volume || 0);
+    const totalWeight = Number((unitWeight * qty).toFixed(3));
+    const totalVolume = Number((unitVolume * qty).toFixed(3));
+    const goodsValue = Number((Number(item?.purchasePrice || 0) * qty).toFixed(2));
+
+    return {
+        payload: {
+            gcId,
+            ghuid: ghu.id,
+            ghuCode: ghu.code,
+            ghuName: ghu.nameCode || ghu.description || ghu.code,
+            ghuDescription: ghuDescription || ghu.description || null,
+            ghuSrNo,
+            materialId: matchedMaterial?.id || null,
+            materialGroup:
+                item?.itemName ||
+                matchedMaterial?.materialGroup?.codeValue ||
+                item?.itemGroup?.itemGroupName ||
+                null,
+            quantity: Math.round(qty),
+            weight: unitWeight,
+            totalWeight,
+            totalVolume,
+            weightUom: item?.weightuom || null,
+            volumeUom: item?.volumeUom || null,
+            hsnCode: item?.hsnSacCode?.hsnSacCode || null,
+            totalPackages,
+            goodsValue,
+            isHazardous: false,
+        },
+        totalWeight,
+        totalVolume,
     };
 }
 
@@ -120,4 +179,5 @@ module.exports = {
     buildIstnDispatchSerialRows,
     buildIstnReceiveSerialRows,
     buildGcData,
+    buildGcShipmentDetail,
 };

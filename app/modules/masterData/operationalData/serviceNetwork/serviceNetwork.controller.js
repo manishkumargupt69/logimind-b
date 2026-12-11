@@ -400,6 +400,45 @@ const {
 
 router.all('*',authService.validate);
 
+const extractFilterIds = (value) => {
+    if (typeof value === "string") return value.trim() ? [value.trim()] : [];
+    if (Array.isArray(value)) return value.map((v) => String(v || "").trim()).filter(Boolean);
+    if (value && typeof value === "object" && Array.isArray(value.in)) {
+        return value.in.map((v) => String(v || "").trim()).filter(Boolean);
+    }
+    return [];
+};
+
+const isFtlSubServiceSelection = async (prisma, subServiceFilter) => {
+    const subServiceIds = extractFilterIds(subServiceFilter);
+    if (!subServiceIds.length) return false;
+
+    const subServices = await prisma.MST_OPS_Sub_Service.findMany({
+        where: { id: { in: subServiceIds } },
+        select: {
+            id: true,
+            name: true,
+            subServiceName: {
+                select: {
+                    itemName: true,
+                    nameCode: true,
+                    itemCode: true,
+                },
+            },
+        },
+    });
+
+    return subServices.some((sub) => (
+        [sub.name, sub.subServiceName?.itemName, sub.subServiceName?.nameCode]
+            .filter(Boolean)
+            .some((label) => /\bFTL\b/i.test(String(label)))
+    ));
+};
+
+const getShipPointGeoNames = (shipPoint) => (
+    [...new Set([shipPoint?.name, shipPoint?.nameCode, shipPoint?.code].filter(Boolean))]
+);
+
 router.post('/search-serviceNetwork', (req, res, next) => {return requestHandler(async (req, res, next) => {
     const prisma = req.prisma;
     if (req.user.role !== "Super Admin") {
@@ -409,41 +448,73 @@ router.post('/search-serviceNetwork', (req, res, next) => {return requestHandler
 
         // Check consignor & consignee
         if (req.body.filters?.consignorId && req.body.filters?.consigneeId) {
-            const consignor = await prisma.MST_OPS_ShipPoint.findUnique({
-                where: { id: req.body.filters.consignorId },
-                include: { city: { include: { clientWiseCity: {
-                    select: { salesOffice: true }
-                }} } }
-            });
-            const consignee = await prisma.MST_OPS_ShipPoint.findUnique({
-                where: { id: req.body.filters.consigneeId },
-                include: { city: { include: { clientWiseCity: {
-                    select: { salesOffice: true }
-                }} } }
-            });
+            const [consignor, consignee, isFtlSubService] = await Promise.all([
+                prisma.MST_OPS_ShipPoint.findUnique({
+                    where: { id: req.body.filters.consignorId },
+                    include: { city: { include: { clientWiseCity: {
+                        select: { salesOffice: true }
+                    }} } }
+                }),
+                prisma.MST_OPS_ShipPoint.findUnique({
+                    where: { id: req.body.filters.consigneeId },
+                    include: { city: { include: { clientWiseCity: {
+                        select: { salesOffice: true }
+                    }} } }
+                }),
+                isFtlSubServiceSelection(prisma, req.body.filters.subServiceId),
+            ]);
 
             if (consignor && consignee) {
-                let fetchServiceNetwork = await prisma.MST_OPS_Service_Network.findFirst({
-                    where: {
-                        serviceId: req.body.filters.serviceId,
-                        subServiceId: req.body.filters.subServiceId,
-                        fromGeoName: consignor.city.name,
-                        toGeoName: consignee.city.name
+                const networkFilter = req.body.filters.network ? { network: req.body.filters.network } : {};
+                let fetchServiceNetwork = null;
+
+                if (isFtlSubService) {
+                    const consignorGeoNames = getShipPointGeoNames(consignor);
+                    const consigneeGeoNames = getShipPointGeoNames(consignee);
+
+                    if (consignorGeoNames.length && consigneeGeoNames.length) {
+                        fetchServiceNetwork = await prisma.MST_OPS_Service_Network.findFirst({
+                            where: {
+                                serviceId: req.body.filters.serviceId,
+                                subServiceId: req.body.filters.subServiceId,
+                                fromGeoName: { in: consignorGeoNames },
+                                toGeoName: { in: consigneeGeoNames },
+                                deleted: false,
+                                ...networkFilter,
+                            }
+                        });
                     }
-                });
+                } else {
+                    fetchServiceNetwork = (consignor.city?.name && consignee.city?.name)
+                        ? await prisma.MST_OPS_Service_Network.findFirst({
+                            where: {
+                                serviceId: req.body.filters.serviceId,
+                                subServiceId: req.body.filters.subServiceId,
+                                fromGeoName: consignor.city.name,
+                                toGeoName: consignee.city.name,
+                                deleted: false,
+                                ...networkFilter,
+                            }
+                        })
+                        : null;
 
-                if (!fetchServiceNetwork) {
-                    const consignorSalesOfficeName = consignor.city?.clientWiseCity?.[0]?.salesOffice?.branchName;
-                    const consigneeSalesOfficeName = consignee.city?.clientWiseCity?.[0]?.salesOffice?.branchName;
+                    if (!fetchServiceNetwork) {
+                        const consignorSalesOfficeName = consignor.city?.clientWiseCity?.[0]?.salesOffice?.branchName;
+                        const consigneeSalesOfficeName = consignee.city?.clientWiseCity?.[0]?.salesOffice?.branchName;
 
-                    fetchServiceNetwork = await prisma.MST_OPS_Service_Network.findFirst({
-                        where: {
-                            serviceId: req.body.filters.serviceId,
-                            subServiceId: req.body.filters.subServiceId,
-                            fromGeoName: consignorSalesOfficeName,
-                            toGeoName: consigneeSalesOfficeName
+                        if (consignorSalesOfficeName && consigneeSalesOfficeName) {
+                            fetchServiceNetwork = await prisma.MST_OPS_Service_Network.findFirst({
+                                where: {
+                                    serviceId: req.body.filters.serviceId,
+                                    subServiceId: req.body.filters.subServiceId,
+                                    fromGeoName: consignorSalesOfficeName,
+                                    toGeoName: consigneeSalesOfficeName,
+                                    deleted: false,
+                                    ...networkFilter,
+                                }
+                            });
                         }
-                    });
+                    }
                 }
 
                 if (fetchServiceNetwork) {
@@ -459,22 +530,43 @@ router.post('/search-serviceNetwork', (req, res, next) => {return requestHandler
 });
 
 async function resolveServiceNetwork({prisma,consignorId,consigneeId,serviceId,subServiceId}) {
-    const consignor = await prisma.MST_OPS_ShipPoint.findUnique({
-        where: {id: consignorId},
-        include: {city: {include: {clientWiseCity: {
-                        select: {salesOffice: true}}}}}});
-    const consignee = await prisma.MST_OPS_ShipPoint.findUnique({
-        where: {id: consigneeId},
-        include: {city: {include: {clientWiseCity: {
-                        select: {salesOffice: true}}}}}});
+    const [consignor, consignee, isFtlSubService] = await Promise.all([
+        prisma.MST_OPS_ShipPoint.findUnique({
+            where: {id: consignorId},
+            include: {city: {include: {clientWiseCity: {
+                            select: {salesOffice: true}}}}}}),
+        prisma.MST_OPS_ShipPoint.findUnique({
+            where: {id: consigneeId},
+            include: {city: {include: {clientWiseCity: {
+                            select: {salesOffice: true}}}}}}),
+        isFtlSubServiceSelection(prisma, subServiceId),
+    ]);
 
     if (!consignor) {throw new Error(`Consignor '${consignorId}' not found.`);}
 
     if (!consignee) {throw new Error(`Consignee '${consigneeId}' not found.`);}
 
-    let serviceNetwork = await prisma.MST_OPS_Service_Network.findFirst({
-            where: {serviceId,subServiceId,fromGeoName: consignor.city?.name,toGeoName: consignee.city?.name}
+    if (isFtlSubService) {
+        const consignorGeoNames = getShipPointGeoNames(consignor);
+        const consigneeGeoNames = getShipPointGeoNames(consignee);
+        if (!consignorGeoNames.length || !consigneeGeoNames.length) return null;
+
+        return prisma.MST_OPS_Service_Network.findFirst({
+            where: {
+                serviceId,
+                subServiceId,
+                fromGeoName: { in: consignorGeoNames },
+                toGeoName: { in: consigneeGeoNames },
+                deleted: false,
+            }
         });
+    }
+
+    let serviceNetwork = (consignor.city?.name && consignee.city?.name)
+        ? await prisma.MST_OPS_Service_Network.findFirst({
+                where: {serviceId,subServiceId,fromGeoName: consignor.city.name,toGeoName: consignee.city.name,deleted: false}
+            })
+        : null;
 
     if (!serviceNetwork) {
         const consignorSalesOfficeName =
@@ -483,9 +575,11 @@ async function resolveServiceNetwork({prisma,consignorId,consigneeId,serviceId,s
         const consigneeSalesOfficeName =
             consignee.city?.clientWiseCity?.[0]?.salesOffice?.branchName;
 
-        serviceNetwork =
-            await prisma.MST_OPS_Service_Network.findFirst({
-                where: {serviceId,subServiceId,fromGeoName: consignorSalesOfficeName,toGeoName: consigneeSalesOfficeName}});
+        if (consignorSalesOfficeName && consigneeSalesOfficeName) {
+            serviceNetwork =
+                await prisma.MST_OPS_Service_Network.findFirst({
+                    where: {serviceId,subServiceId,fromGeoName: consignorSalesOfficeName,toGeoName: consigneeSalesOfficeName,deleted: false}});
+        }
     }
     return serviceNetwork;
 }

@@ -3,6 +3,12 @@
 const prisma = require('../../../../shared/prisma/prisma');
 const commonUtil = require('../../../../shared/helpers/commonUtil');
 const AppError = require('../../../../shared/errors/AppError');
+const {
+    fetchTripHubTransactionSnapshots,
+    filterCnGoodsByInventoryState,
+    normalizeInventoryToken,
+    summarizeHubCnInvActiveState,
+} = require('../../hub/hubMovement.helpers');
 
 const depsService = {};
 
@@ -304,7 +310,8 @@ async function upsertDepsIncidents(tx, depsHeader, incidentItems, { clientId, co
     return {
         depsHeader: updatedHeader,
         incidents: updatedHeader.incidents || processedIncidents,
-        incident: (updatedHeader.incidents && updatedHeader.incidents[0]) || processedIncidents[0] || null,
+        processedIncidents,
+        incident: processedIncidents[0] || (updatedHeader.incidents && updatedHeader.incidents[0]) || null,
     };
 }
 
@@ -616,13 +623,20 @@ depsService.createOrAddDepsIncident = async (db, params, user) => {
 /**
  * Automatically checks for Shortage (LOAD & UNLOAD) and Excess (UNLOAD) during route segment events
  */
-depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, operationItems, tripId, user }) => {
+depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, operationItems, tripId, user, unloadAllocationsByCn = null }) => {
     const tx = db || prisma;
-    if (!Array.isArray(operationItems) || operationItems.length === 0) return;
+    if (!Array.isArray(operationItems) || operationItems.length === 0) return { createdIncidents: [] };
 
     const isLoad = ["LOAD", "LOAD_START", "LOAD_END"].includes(eventType);
     const isUnload = ["UNLOAD", "UNLOAD_START", "UNLOAD_END"].includes(eventType);
-    if (!isLoad && !isUnload) return;
+    if (!isLoad && !isUnload) return { createdIncidents: [] };
+
+    const createdUnloadIncidents = [];
+
+    const cnNumbersList = [...new Set(operationItems.map((i) => (i?.cnNumber ? String(i.cnNumber).trim() : '')).filter(Boolean))];
+    const tripTxSnapMap = tripId && cnNumbersList.length > 0
+        ? await fetchTripHubTransactionSnapshots(tx, { tripIds: [tripId], docNumbers: cnNumbersList })
+        : new Map();
 
     for (const item of operationItems) {
         if (!item.cnNumber) continue;
@@ -673,6 +687,55 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
             throw AppError.notFound(`CN record not found for CN number '${item.cnNumber}'`);
         }
 
+        const docKey = normalizeInventoryToken(cn.gcNumber);
+        const loadSnap = tripId ? tripTxSnapMap.get(`${tripId}::trip-load::${docKey}`) : null;
+        const unloadSnap = tripId ? tripTxSnapMap.get(`${tripId}::trip-unload::${docKey}`) : null;
+
+        let baselineState = null;
+        if (isUnload && loadSnap) {
+            baselineState = loadSnap;
+        } else if (isUnload && unloadSnap && unloadSnap.expectedPackages > 0) {
+            baselineState = {
+                activePackageCount: unloadSnap.expectedPackages,
+                activeTokenSet: unloadSnap.activeTokenSet,
+                shortageTokenSet: new Set(),
+            };
+        } else if (isLoad && loadSnap && loadSnap.expectedPackages > 0) {
+            const branchShortageHolder = segment?.branchId && tx.HUB_INV_CN_Header?.findFirst
+                ? await tx.HUB_INV_CN_Header.findFirst({
+                    where: { gcId: cn.id, branchId: segment.branchId, status: 'received' },
+                    orderBy: { createdAt: 'desc' },
+                    include: { transactions: true },
+                })
+                : null;
+            const holderSnap = summarizeHubCnInvActiveState(branchShortageHolder);
+            baselineState = {
+                activePackageCount: loadSnap.expectedPackages,
+                activeTokenSet: loadSnap.activeTokenSet,
+                shortageTokenSet: holderSnap?.shortageTokenSet || new Set(),
+            };
+        }
+
+        if (baselineState && baselineState.activePackageCount < Number(cn.totalPackages || 0) && (!baselineState.shortageTokenSet || baselineState.shortageTokenSet.size === 0)) {
+            const activeTripNumber = segment?.trip?.tripNumber || null;
+            const priorShortageRows = await tx.HUB_INV_CN_Detail.findMany({
+                where: {
+                    activityType: 'shortage',
+                    hub_CNInv: {
+                        gcId: cn.id,
+                        ...(isUnload && !loadSnap && activeTripNumber ? { receiveByDocNumber: { not: activeTripNumber } } : {}),
+                    },
+                },
+                select: { packageNumber: true },
+            });
+            if (priorShortageRows.length > 0) {
+                const shortageTokenSet = new Set(priorShortageRows.map((r) => normalizeInventoryToken(r.packageNumber)).filter(Boolean));
+                baselineState = { ...baselineState, shortageTokenSet };
+            }
+        }
+
+        const effectiveCn = baselineState ? filterCnGoodsByInventoryState(cn, baselineState) : cn;
+
         const providedGhus = Array.isArray(item.ghus) ? item.ghus : [];
         const providedGhuNumbers = providedGhus
             .map((g) => {
@@ -690,8 +753,8 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
         const packageSlots = [];
         let goodsPkgSum = 0;
 
-        if (Array.isArray(cn.shipmentDetails) && cn.shipmentDetails.length > 0) {
-            for (const detail of cn.shipmentDetails) {
+        if (Array.isArray(effectiveCn.shipmentDetails) && effectiveCn.shipmentDetails.length > 0) {
+            for (const detail of effectiveCn.shipmentDetails) {
                 const labelSerialsList = Array.isArray(detail.labelSerials) ? detail.labelSerials : [];
                 const serialsList = Array.isArray(detail.serials) ? detail.serials : [];
                 const declaredQty = Number(detail.totalPackages ?? detail.quantity ?? 0) || 0;
@@ -721,31 +784,62 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                         canonicalKey,
                         labelNo,
                         itemNo,
+                        slotMatched,
+                        rowMatched,
                         isPresent: slotMatched || rowMatched,
                     });
                 }
             }
         }
 
-        const expectedPackageCount = goodsPkgSum > 0 ? goodsPkgSum : Number(cn.totalPackages || 0);
-        const expectedCount = Number(cn.totalPackages || 0) > 0 ? Number(cn.totalPackages) : (packageSlots.length || expectedPackageCount);
+        const expectedPackageCount = goodsPkgSum > 0 ? goodsPkgSum : Number(effectiveCn.totalPackages || 0);
+        const unloadAlloc = isUnload && unloadAllocationsByCn?.get ? unloadAllocationsByCn.get(cn.gcNumber) : null;
+        const expectedCount = unloadAlloc
+            ? unloadAlloc.expectedCount
+            : (Number(effectiveCn.totalPackages || 0) > 0 ? Number(effectiveCn.totalPackages) : (packageSlots.length || expectedPackageCount));
 
         const rawQty = item.qty !== null && item.qty !== undefined
             ? item.qty
             : (item.unloadQty !== undefined ? item.unloadQty : (item.loadQty !== undefined ? item.loadQty : null));
+        const numericRawQty = rawQty !== null && rawQty !== undefined && rawQty !== '' ? Number(rawQty) : null;
 
-        const actualCount = providedGhuNumbers.length > 0
-            ? providedGhuNumbers.length
-            : (rawQty !== null && rawQty !== undefined && rawQty !== '' ? Number(rawQty) : 0);
+        const hasSlotMatches = packageSlots.some(s => s.slotMatched);
+        const hasRowOnlyMatches = packageSlots.some(s => s.rowMatched && !s.slotMatched);
+        const useRawQtyOverRowTokens = numericRawQty !== null
+            && !Number.isNaN(numericRawQty)
+            && providedGhuNumbers.length > 0
+            && !hasSlotMatches
+            && hasRowOnlyMatches;
 
-        const resolveMissingGhus = () => {
-            if (providedGhuNumbers.length === 0 || packageSlots.length === 0) return [];
-            const matchedCount = packageSlots.filter(s => s.isPresent).length;
-            if (matchedCount === 0) return [];
-            return packageSlots.filter(s => !s.isPresent).map(s => s.canonicalKey).filter(Boolean);
+        const actualCount = unloadAlloc
+            ? unloadAlloc.actualCount
+            : ((providedGhuNumbers.length > 0 && !useRawQtyOverRowTokens)
+                ? providedGhuNumbers.length
+                : (numericRawQty !== null && !Number.isNaN(numericRawQty) ? numericRawQty : 0));
+
+        const resolveMissingGhus = (missingQty) => {
+            if (unloadAlloc && Array.isArray(unloadAlloc.shortPackageNumbers) && unloadAlloc.shortPackageNumbers.length > 0) {
+                return unloadAlloc.shortPackageNumbers.slice(0, missingQty);
+            }
+            if (packageSlots.length === 0 || missingQty <= 0) return [];
+            const matchedSlots = packageSlots.filter(s => s.slotMatched);
+            if (matchedSlots.length > 0) {
+                return packageSlots
+                    .filter(s => !s.slotMatched)
+                    .slice(0, missingQty)
+                    .map(s => s.canonicalKey)
+                    .filter(Boolean);
+            }
+            return packageSlots
+                .slice(Math.max(0, packageSlots.length - missingQty))
+                .map(s => s.canonicalKey)
+                .filter(Boolean);
         };
 
         const resolveExcessGhus = () => {
+            if (unloadAlloc && Array.isArray(unloadAlloc.excessPackageNumbers) && unloadAlloc.excessPackageNumbers.length > 0) {
+                return unloadAlloc.excessPackageNumbers;
+            }
             if (providedGhuNumbers.length === 0) return [];
             return providedGhuNumbers.filter(k => !expectedTokenSet.has(k.toLowerCase()));
         };
@@ -754,7 +848,7 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
             // LOAD event: check for SHORTAGE or EXCESS
             if (expectedCount > 0 && actualCount < expectedCount) {
                 const missingQty = expectedCount - actualCount;
-                const missingGHUs = resolveMissingGhus();
+                const missingGHUs = resolveMissingGhus(missingQty);
 
                 await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
@@ -788,12 +882,21 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                 }, user);
             }
         } else if (isUnload) {
-            // UNLOAD event: check for SHORTAGE or EXCESS
-            if (expectedCount > 0 && actualCount < expectedCount) {
-                const missingQty = expectedCount - actualCount;
-                const missingGHUs = resolveMissingGhus();
+            const incidentBranchId = segment?.branchId || user?.branchId;
+            const excessGHUs = resolveExcessGhus();
+            const isUnloadShortage = unloadAlloc
+                ? unloadAlloc.missingQty > 0
+                : (expectedCount > 0 && actualCount < expectedCount);
+            const isUnloadExcess = unloadAlloc
+                ? unloadAlloc.excessQty > 0
+                : (actualCount > expectedCount || excessGHUs.length > 0);
 
-                await depsService.createOrAddDepsIncident(tx, {
+            // UNLOAD event: check BOTH SHORTAGE and EXCESS independently
+            if (isUnloadShortage) {
+                const missingQty = unloadAlloc ? unloadAlloc.missingQty : (expectedCount - actualCount);
+                const missingGHUs = resolveMissingGhus(missingQty);
+
+                const depsRes = await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
                     bookingRequestId: cn.bookingId,
                     incidentLocation: 'Trip',
@@ -804,13 +907,27 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     packageNumbers: missingGHUs.length ? missingGHUs : null,
                     incidentDescription: `Automatic Shortage detected during Unload event (Expected: ${expectedCount}, Unloaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.unloadDateTime || new Date(),
-                    branchId: segment?.branchId || user?.branchId,
+                    branchId: incidentBranchId,
                 }, user);
-            } else if (actualCount > expectedCount) {
-                const excessQty = actualCount - expectedCount;
-                const excessGHUs = resolveExcessGhus();
 
-                await depsService.createOrAddDepsIncident(tx, {
+                const createdIncident = depsRes?.processedIncidents?.[0] || depsRes?.incident;
+                if (createdIncident) {
+                    createdUnloadIncidents.push({
+                        incident: createdIncident,
+                        depsHeader: depsRes?.depsHeader,
+                        cnNumber: cn.gcNumber,
+                        depsType: 'Shortage',
+                        branchId: incidentBranchId,
+                    });
+                }
+            }
+
+            if (isUnloadExcess) {
+                const excessQty = unloadAlloc
+                    ? unloadAlloc.excessQty
+                    : Math.max(actualCount - expectedCount, excessGHUs.length);
+
+                const depsRes = await depsService.createOrAddDepsIncident(tx, {
                     cnId: cn.id,
                     bookingRequestId: cn.bookingId,
                     incidentLocation: 'Trip',
@@ -821,11 +938,24 @@ depsService.checkAndCreateRouteSegmentDeps = async (db, { segment, eventType, op
                     packageNumbers: excessGHUs.length ? excessGHUs : null,
                     incidentDescription: `Automatic Excess detected during Unload event (Expected: ${expectedCount}, Unloaded: ${actualCount})`,
                     incidentDateTime: item.eventDateTime || item.unloadDateTime || new Date(),
-                    branchId: segment?.branchId || user?.branchId,
+                    branchId: incidentBranchId,
                 }, user);
+
+                const createdIncident = depsRes?.processedIncidents?.[0] || depsRes?.incident;
+                if (createdIncident) {
+                    createdUnloadIncidents.push({
+                        incident: createdIncident,
+                        depsHeader: depsRes?.depsHeader,
+                        cnNumber: cn.gcNumber,
+                        depsType: 'Excess',
+                        branchId: incidentBranchId,
+                    });
+                }
             }
         }
     }
+
+    return { createdIncidents: createdUnloadIncidents };
 };
 
 /**

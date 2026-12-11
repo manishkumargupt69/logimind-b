@@ -44,6 +44,7 @@ model MST_OPS_GHU {
   deleted                Boolean                   @default(false)
   serials                OM_CN_Goods_Serial[]
   labelSerials           OM_CN_Goods_Label_Serial[]
+  internalStockPack      INV_STN_Pack[]
 
   @@unique([companyId, code, clientId, ghuCodeId])
   @@schema("public")

@@ -23,6 +23,7 @@ model INV_Cycle_Count_Header {
   updateAt         DateTime?
   deleted          Boolean                  @default(false)
   details          INV_Cycle_Count_Detail[]
+  approvals        MA_WF_Approval[]
 
   @@unique([clientId, companyId, countNumber])
   @@index([locationId])
@@ -53,6 +54,7 @@ model INV_Cycle_Count_Detail {
   countedQty        Float                  @default(0)
   varianceQty       Float                  @default(0)
   discrepancyType   String?                @default("Matched")
+  serialNo          Json?
   remarks           String?
 
   @@index([cycleCountId])

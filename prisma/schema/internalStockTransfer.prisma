@@ -53,6 +53,7 @@ model INV_STN_Header {
   dispatchSerials      INV_STN_Dispatch_Serial[]
   receiveSerials       INV_STN_Receive_Serial[]
   InternalStockLot     INV_STN_Lot[]
+  packDetails          INV_STN_Pack[]
   accountVouchers      ACT_TRN_Voucher_Header[]
 
   @@schema("public")

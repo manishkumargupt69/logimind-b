@@ -2,6 +2,18 @@ const prisma = require("../../../shared/prisma/prisma");
 
 const customerDashboardRepository = {};
 
+const buildBranchFilter = (branchId) => (
+    branchId
+        ? {
+            OR: [
+                { bookingBranchId: branchId },
+                { servingBranchId: branchId },
+                { deliveryBranchId: branchId },
+            ],
+        }
+        : {}
+);
+
 /**
  * Fetch customer profile details, credit limit, and basic master info
  */
@@ -44,12 +56,21 @@ customerDashboardRepository.fetchCustomerBookings = async ({
     endDate,
     branchId,
 }) => {
+    const dateFilter = (startDate || endDate)
+        ? {
+            brDateTime: {
+                ...(startDate ? { gte: startDate } : {}),
+                ...(endDate ? { lte: endDate } : {}),
+            },
+        }
+        : {};
+
     const where = {
         customerId,
         ...(clientId ? { clientId } : {}),
         ...(companyId ? { companyId } : {}),
-        ...(branchId ? { bookingBranchId: branchId } : {}),
-        ...(startDate && endDate ? { brDateTime: { gte: startDate, lte: endDate } } : {}),
+        ...buildBranchFilter(branchId),
+        ...dateFilter,
     };
 
     return prisma.OM_BR_Header.findMany({
@@ -105,12 +126,21 @@ customerDashboardRepository.fetchCustomerConsignments = async ({
     endDate,
     branchId,
 }) => {
+    const dateFilter = (startDate || endDate)
+        ? {
+            gcDate: {
+                ...(startDate ? { gte: startDate } : {}),
+                ...(endDate ? { lte: endDate } : {}),
+            },
+        }
+        : {};
+
     const where = {
         customerId,
         ...(clientId ? { clientId } : {}),
         ...(companyId ? { companyId } : {}),
-        ...(branchId ? { bookingBranchId: branchId } : {}),
-        ...(startDate && endDate ? { gcDate: { gte: startDate, lte: endDate } } : {}),
+        ...buildBranchFilter(branchId),
+        ...dateFilter,
     };
 
     return prisma.OM_CN_Header.findMany({
@@ -180,11 +210,20 @@ customerDashboardRepository.fetchCustomerDepsCases = async ({
     startDate,
     endDate,
 }) => {
+    const dateFilter = (startDate || endDate)
+        ? {
+            createdAt: {
+                ...(startDate ? { gte: startDate } : {}),
+                ...(endDate ? { lte: endDate } : {}),
+            },
+        }
+        : {};
+
     const where = {
         customerId,
         ...(clientId ? { clientId } : {}),
         ...(companyId ? { companyId } : {}),
-        ...(startDate && endDate ? { createdAt: { gte: startDate, lte: endDate } } : {}),
+        ...dateFilter,
     };
 
     return prisma.OM_DEPS_Header.findMany({
@@ -239,6 +278,7 @@ customerDashboardRepository.fetchMonthlyTrendData = async ({
     customerId,
     clientId,
     companyId,
+    branchId,
     monthsBack = 6,
 }) => {
     const now = new Date();
@@ -251,6 +291,7 @@ customerDashboardRepository.fetchMonthlyTrendData = async ({
                 brDateTime: { gte: trendStartDate },
                 ...(clientId ? { clientId } : {}),
                 ...(companyId ? { companyId } : {}),
+                ...buildBranchFilter(branchId),
             },
             select: {
                 id: true,
@@ -265,17 +306,52 @@ customerDashboardRepository.fetchMonthlyTrendData = async ({
                 gcDate: { gte: trendStartDate },
                 ...(clientId ? { clientId } : {}),
                 ...(companyId ? { companyId } : {}),
+                ...buildBranchFilter(branchId),
             },
             select: {
                 id: true,
                 gcDate: true,
                 totalWeight: true,
+                gcStatus: { select: { codeValue: true } },
                 Charge: { select: { totalAmount: true } },
             },
         }),
     ]);
 
     return { monthlyBookings, monthlyCNs, trendStartDate };
+};
+
+customerDashboardRepository.fetchCustomerRecentTracking = async ({
+    customerId,
+    clientId,
+    companyId,
+    branchId,
+    limit = 20,
+}) => {
+    return prisma.VB_CN_Track.findMany({
+        where: {
+            gc: {
+                customerId,
+                ...(clientId ? { clientId } : {}),
+                ...(companyId ? { companyId } : {}),
+                ...buildBranchFilter(branchId),
+            },
+        },
+        select: {
+            id: true,
+            gcId: true,
+            cnNumber: true,
+            status: true,
+            eventTitle: true,
+            remarks: true,
+            locationName: true,
+            timeStamp: true,
+            fromBranch: { select: { branchName: true } },
+            toLocation: { select: { branchName: true } },
+        },
+        orderBy: { timeStamp: "desc" },
+        take: limit,
+    });
 };
 
 module.exports = customerDashboardRepository;

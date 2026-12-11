@@ -56,6 +56,12 @@ model MA_WF_Approval {
   materialRequest           INV_Material_Request? @relation(fields: [materialRequestId], references: [id])
   tripDealId                String?
   tripDeal                  FLT_Trip_Deal_Header? @relation(fields: [tripDealId], references: [id])
+  bayMasterId               String?
+  bayMaster                 MST_HUB_BayMaster_Header? @relation(fields: [bayMasterId], references: [id])
+  depsIncidentId            String?
+  depsIncident              OM_DEPS_Incident?         @relation(fields: [depsIncidentId], references: [id])
+  cycleCountId              String?
+  cycleCount                INV_Cycle_Count_Header?   @relation(fields: [cycleCountId], references: [id])
   remarks                   String?
 
   @@index([clientId, status, branchId, createdAt])

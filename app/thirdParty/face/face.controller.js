@@ -554,9 +554,16 @@ const _validateRequest = (body, file) => {
     }
 };
 
+const _trimString = (value) => (typeof value === 'string' ? value.trim() : value);
+
 const _validateVerifyRequest = (body, file) => {
+    body.entityType = _trimString(body.entityType);
+    if (body.entityCode !== undefined) body.entityCode = _trimString(body.entityCode);
+    if (body.code !== undefined) body.code = _trimString(body.code);
+    if (body.Code !== undefined) body.Code = _trimString(body.Code);
+
     const { entityType } = body;
-    const entityCode = body.entityCode || body.code;
+    const entityCode = body.entityCode || body.code || body.Code;
     const oneToOne = body.oneToOne !== false && body.oneToOne !== 'false';
 
     if (!entityType) throw AppError.badRequest('entityType is required');

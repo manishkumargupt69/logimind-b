@@ -19,6 +19,7 @@ model MST_HUB_BayMaster_Header {
   updateBy        String?
   hub_CNInvDetail HUB_INV_CN_Detail[]
   BayMasterDetail MST_HUB_BayMaster_Detail[]
+  approvals       MA_WF_Approval[]
   deletedBy       String?
   deletedAt       DateTime?
   deleted         Boolean                    @default(false)

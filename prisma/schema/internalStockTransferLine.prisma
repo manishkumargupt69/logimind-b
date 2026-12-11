@@ -22,6 +22,7 @@ model INV_STN_Detail {
   internalStockSerial INV_STN_Serial[]
   dispatchSerials     INV_STN_Dispatch_Serial[]
   receiveSerials      INV_STN_Receive_Serial[]
+  packDetails         INV_STN_Pack[]
 
   @@schema("public")
 }

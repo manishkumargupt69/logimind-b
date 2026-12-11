@@ -19,6 +19,16 @@ function validateSubmitCount(body) {
         throw AppError.badRequest("locationId is required");
     }
 
+    if (body.countDate !== undefined && body.countDate !== null && body.countDate !== "") {
+        if (isNaN(new Date(body.countDate).getTime())) {
+            throw AppError.badRequest("countDate must be a valid date");
+        }
+    }
+
+    if (body.submit !== undefined && typeof body.submit !== "boolean") {
+        throw AppError.badRequest("submit must be a boolean");
+    }
+
     if (!Array.isArray(body.items) || body.items.length === 0) {
         throw AppError.badRequest("items must be a non-empty array");
     }
@@ -38,6 +48,23 @@ function validateSubmitCount(body) {
 
         if (Number(item.countedQty) < 0) {
             throw AppError.badRequest(`items[${index}].countedQty cannot be negative`);
+        }
+
+        if (item.serialNo !== undefined && item.serialNo !== null) {
+            if (!Array.isArray(item.serialNo)) {
+                throw AppError.badRequest(`items[${index}].serialNo must be an array`);
+            }
+            const seenSerials = new Set();
+            item.serialNo.forEach((sn, snIdx) => {
+                if (!sn || typeof sn !== "string" || !sn.trim()) {
+                    throw AppError.badRequest(`items[${index}].serialNo[${snIdx}] must be a non-empty string`);
+                }
+                const normalizedSn = sn.trim();
+                if (seenSerials.has(normalizedSn)) {
+                    throw AppError.badRequest(`Duplicate serialNo '${normalizedSn}' in items[${index}]`);
+                }
+                seenSerials.add(normalizedSn);
+            });
         }
     });
 }
@@ -60,6 +87,11 @@ function validateDueItems(body = {}) {
     }
     if (!body.locationId || typeof body.locationId !== "string" || !body.locationId.trim()) {
         throw AppError.badRequest("locationId is required");
+    }
+    if (body.date !== undefined && body.date !== null && body.date !== "") {
+        if (isNaN(new Date(body.date).getTime())) {
+            throw AppError.badRequest("date must be a valid date");
+        }
     }
 }
 

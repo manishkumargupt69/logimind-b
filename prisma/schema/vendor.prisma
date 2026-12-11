@@ -49,9 +49,11 @@ model MST_ACT_Vendor {
   deletedBy               String?
   deletedAt               DateTime?
   blockReason             String?
+  blockRemark             String?
   unblockBy               String?
   unblockAt               DateTime?
   unblockReason           String?
+  unblockRemark           String?
   deleted                 Boolean                                  @default(false)
   vendorTypes             MST_ACT_Vendor_Type[]
   associatedBranches      MST_ACT_Vendor_Associated_Branch[]

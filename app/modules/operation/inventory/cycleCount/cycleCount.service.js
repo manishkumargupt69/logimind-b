@@ -1,9 +1,20 @@
 const prisma = require("../../../../shared/prisma/prisma");
 const commonUtil = require("../../../../shared/helpers/commonUtil");
+const CommonUtility = require("../../../../shared/helpers/commonUtility");
 const commonErrorHandler = require("../../../../shared/errors/commonErrorHandler");
 const AppError = require("../../../../shared/errors/AppError");
 const logger = require("../../../../shared/logging/winstonLogger")("[CycleCountService]");
 const { getTransactionDirection } = require("../onHandInventoryDayWise/onHandInventoryDayWise.service");
+const {
+    batchInsertSafe,
+    fetchRequiredStockStatuses,
+    updateOnHandAggregate,
+    createInventoryTransaction,
+} = require("../inventoryCommonHelper");
+const {
+    recordInventoryReceipt,
+    recordInventoryIssue,
+} = require("../onHandInventoryDayWiseHelper");
 const repository = require("./cycleCount.repository");
 const {
     validateSubmitCount,
@@ -358,7 +369,13 @@ cycleCountService.getDueItemsForCycleCount = async (body = {}, user = {}, compan
         const clientId = user.role === "Super Admin" ? (body.clientId ?? user.clientId) : user.clientId;
         const effectiveCompanyId = companyId || body.companyId || user.companyId;
         const blindCount = body.blindCount !== undefined ? Boolean(body.blindCount) : true;
-        const now = new Date();
+        let targetDate = new Date();
+        if (body.date !== undefined && body.date !== null && body.date !== "") {
+            const rawDate = String(body.date).trim();
+            targetDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+                ? new Date(`${rawDate}T23:59:59.999Z`)
+                : new Date(rawDate);
+        }
 
         const branch = await repository.findBranchById(null, body.locationId);
         if (!branch) {
@@ -392,6 +409,7 @@ cycleCountService.getDueItemsForCycleCount = async (body = {}, user = {}, compan
                     itemId: row.itemId,
                     itemCode: row.item?.itemCode || null,
                     itemName: row.item?.itemName || null,
+                    nameCode: row.item?.nameCode || null,
                     uom: row.item?.uom || row.uom || null,
                     itemGroupName: row.item?.itemGroup?.itemGroupName || null,
                     itemSubGroupName: row.item?.itemSubGroup?.itemSubGroupName || null,
@@ -414,6 +432,7 @@ cycleCountService.getDueItemsForCycleCount = async (body = {}, user = {}, compan
             clientId,
             companyId: effectiveCompanyId,
             itemIds,
+            asOfDate: targetDate,
         });
 
         const dueItems = [];
@@ -428,19 +447,20 @@ cycleCountService.getDueItemsForCycleCount = async (body = {}, user = {}, compan
             const lastCountDate = lastCountMap.get(entry.itemId) || null;
             const nextDueDate = lastCountDate && intervalDays !== null
                 ? new Date(lastCountDate.getTime() + intervalDays * MS_PER_DAY)
-                : now;
-            const isDue = !lastCountDate || (intervalDays !== null && nextDueDate <= now);
+                : targetDate;
+            const isDue = !lastCountDate || (intervalDays !== null && nextDueDate <= targetDate);
 
             if (!isDue) continue;
 
             const overdueDays = lastCountDate && intervalDays !== null
-                ? Math.max(0, Math.floor((now.getTime() - nextDueDate.getTime()) / MS_PER_DAY))
+                ? Math.max(0, Math.floor((targetDate.getTime() - nextDueDate.getTime()) / MS_PER_DAY))
                 : null;
 
             const payload = {
                 itemId: entry.itemId,
                 itemCode: entry.itemCode,
                 itemName: entry.itemName,
+                nameCode: entry.nameCode,
                 uom: entry.uom,
                 itemGroupName: entry.itemGroupName,
                 itemSubGroupName: entry.itemSubGroupName,
@@ -468,6 +488,7 @@ cycleCountService.getDueItemsForCycleCount = async (body = {}, user = {}, compan
         return {
             message: "Due cycle count items fetched successfully",
             data: {
+                countDate: targetDate,
                 locationId: body.locationId,
                 locationName: branch.branchName || null,
                 storeId: body.storeId || null,
@@ -523,15 +544,6 @@ cycleCountService.submitCount = async (body, user = {}, companyId) => {
                 onHandMap.set(oh.itemId, (onHandMap.get(oh.itemId) || 0) + Number(oh.stockQty));
             }
 
-            const countNumber = await commonUtil.autoGenerateCode(
-                "INV_Cycle_Count_Header",
-                "CC",
-                "countNumber",
-                clientId,
-                effectiveCompanyId,
-                tx
-            );
-
             let totalItems = 0;
             let matchedItems = 0;
             let discrepantItems = 0;
@@ -566,6 +578,10 @@ cycleCountService.submitCount = async (body, user = {}, companyId) => {
                 }
                 totalVarianceQty += varianceQty;
 
+                const serialList = Array.isArray(item.serialNo)
+                    ? item.serialNo.map((s) => String(s).trim()).filter(Boolean)
+                    : [];
+
                 return {
                     lineNo: index + 1,
                     itemId: item.itemId,
@@ -585,40 +601,109 @@ cycleCountService.submitCount = async (body, user = {}, companyId) => {
                     countedQty,
                     varianceQty,
                     discrepancyType,
+                    serialNo: serialList.length > 0 ? serialList : null,
                     remarks: item.remarks || null,
                 };
             });
 
+            const isSubmit = body.submit !== undefined ? Boolean(body.submit) : true;
+            const targetStatus = isSubmit ? "Submitted" : "Draft";
             const derivedCountType = deriveBatchCountType(itemRecords);
 
-            const headerData = {
-                countNumber,
-                countDate: body.countDate ? new Date(body.countDate) : new Date(),
-                locationId: body.locationId,
-                locationName: branch.branchName || null,
-                storeId: body.storeId || null,
-                storeName: store ? store.storeName : null,
-                countType: derivedCountType,
-                status: "Submitted",
-                totalItems,
-                matchedItems,
-                discrepantItems,
-                totalVarianceQty,
-                remarks: body.remarks || null,
-                clientId,
-                companyId: effectiveCompanyId,
-                createdBy: user.name || null,
-                createdById: user.id || null,
-                createdByRole: user.role || null,
-                details: {
-                    create: detailRows,
-                },
-            };
+            let savedRecord;
+            if (body.id) {
+                const existing = await repository.findCycleCountById(
+                    body.id,
+                    user.role === "Super Admin" ? undefined : clientId,
+                    effectiveCompanyId,
+                    tx
+                );
+                if (!existing) {
+                    throw AppError.notFound("Cycle count not found");
+                }
+                if (existing.status !== "Draft") {
+                    throw AppError.badRequest(`Cycle count in '${existing.status}' status cannot be edited`);
+                }
 
-            const created = await repository.createCycleCount(tx, headerData);
+                savedRecord = await repository.updateCycleCount(tx, existing.id, {
+                    countDate: body.countDate ? new Date(body.countDate) : existing.countDate,
+                    locationId: body.locationId,
+                    locationName: branch.branchName || null,
+                    storeId: body.storeId || null,
+                    storeName: store ? store.storeName : null,
+                    countType: derivedCountType,
+                    status: targetStatus,
+                    totalItems,
+                    matchedItems,
+                    discrepantItems,
+                    totalVarianceQty,
+                    remarks: body.remarks !== undefined ? body.remarks : existing.remarks,
+                    updateBy: user.name || null,
+                    updateAt: new Date(),
+                    details: {
+                        deleteMany: {},
+                        create: detailRows,
+                    },
+                });
+            } else {
+                const countNumber = await commonUtil.autoGenerateCode(
+                    "INV_Cycle_Count_Header",
+                    "CC",
+                    "countNumber",
+                    clientId,
+                    effectiveCompanyId,
+                    tx
+                );
+
+                savedRecord = await repository.createCycleCount(tx, {
+                    countNumber,
+                    countDate: body.countDate ? new Date(body.countDate) : new Date(),
+                    locationId: body.locationId,
+                    locationName: branch.branchName || null,
+                    storeId: body.storeId || null,
+                    storeName: store ? store.storeName : null,
+                    countType: derivedCountType,
+                    status: targetStatus,
+                    totalItems,
+                    matchedItems,
+                    discrepantItems,
+                    totalVarianceQty,
+                    remarks: body.remarks || null,
+                    clientId,
+                    companyId: effectiveCompanyId,
+                    createdBy: user.name || null,
+                    createdById: user.id || null,
+                    createdByRole: user.role || null,
+                    details: {
+                        create: detailRows,
+                    },
+                });
+            }
+
+            let approvalFlow;
+            if (isSubmit) {
+                approvalFlow = await CommonUtility.generateApprovalFlow({
+                    documentTypeName: "CycleCount",
+                    documentDate: savedRecord.countDate || new Date(),
+                    amount: 0,
+                    documentId: savedRecord.id,
+                    clientId,
+                    createdById: user.id,
+                    createdByRole: user.role,
+                    companyId: effectiveCompanyId,
+                    branchId: body.locationId,
+                    tx,
+                });
+            }
+
             return {
-                message: "Cycle count submitted successfully",
-                data: created,
+                message: isSubmit
+                    ? "Cycle count submitted successfully with approval flow"
+                    : "Cycle count saved as draft",
+                data: {
+                    cycleCount: savedRecord,
+                    approvalLevels: approvalFlow,
+                },
             };
         });
     } catch (err) {
@@ -675,6 +760,423 @@ cycleCountService.getCycleCountById = async (id, user = {}, companyId) => {
     } catch (err) {
         throw commonErrorHandler(err, "CycleCount", "getCycleCountById");
     }
+};
+
+cycleCountService.applyStockAdjustmentOnApprove = async (tx, cycleCountId, user = {}) => {
+    const cycleCount = await tx.INV_Cycle_Count_Header.findUnique({
+        where: { id: cycleCountId },
+        include: {
+            details: { orderBy: { lineNo: "asc" } },
+        },
+    });
+
+    if (!cycleCount) {
+        throw AppError.notFound("CycleCount record not found.");
+    }
+
+    if (cycleCount.status === "Approved") {
+        return { skipped: true, reason: "Already approved" };
+    }
+
+    const varianceLines = (cycleCount.details || []).filter(
+        (line) => Number(line.varianceQty || 0) !== 0
+    );
+
+    if (varianceLines.length === 0) {
+        return { adjustedLines: 0 };
+    }
+
+    let targetStoreId = cycleCount.storeId;
+    if (!targetStoreId) {
+        const defaultStore = await tx.MST_INV_Store.findFirst({
+            where: {
+                locationId: cycleCount.locationId,
+                companyId: cycleCount.companyId,
+                deleted: false,
+            },
+            orderBy: { createdAt: "asc" },
+            select: { id: true },
+        });
+        if (!defaultStore) {
+            throw AppError.badRequest("Store is required for cycle count stock adjustment");
+        }
+        targetStoreId = defaultStore.id;
+    }
+
+    const stockStatuses = await fetchRequiredStockStatuses(tx, ["Available"]);
+    const defaultInvStatus = await tx.MST_GBL_Inventory_Status.findFirst({
+        where: { deleted: false },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+    });
+
+    const itemIds = [...new Set(varianceLines.map((l) => l.itemId))];
+    const itemRecords = await repository.findItemsByIds(tx, itemIds);
+    const itemMap = new Map(itemRecords.map((i) => [i.id, i]));
+
+    const headerItemGroupId =
+        varianceLines.find((l) => l.itemGroupId)?.itemGroupId ||
+        itemRecords.find((i) => i.itemGroupId)?.itemGroupId;
+
+    if (!headerItemGroupId) {
+        throw AppError.badRequest("itemGroupId is required to create stock adjustment transaction");
+    }
+
+    const adjTransaction = await createInventoryTransaction(tx, {
+        docType: "CYCLE-COUNT-ADJ",
+        docNumber: cycleCount.countNumber,
+        trxDate: new Date(),
+        itemGroupId: headerItemGroupId,
+        locationId: cycleCount.locationId,
+        storeId: targetStoreId,
+        companyId: cycleCount.companyId,
+        clientId: cycleCount.clientId,
+        user: {
+            id: user?.id || cycleCount.createdById || "SYSTEM",
+            role: user?.role || cycleCount.createdByRole || "ADMIN",
+            name: user?.name || cycleCount.createdBy || "SYSTEM",
+        },
+    });
+
+    const trxLotRows = [];
+    const trxSerialRows = [];
+    const trxDetailRows = [];
+
+    for (const line of varianceLines) {
+        const itemMaster = itemMap.get(line.itemId);
+        if (!itemMaster) {
+            throw AppError.notFound(`Item '${line.itemId}' not found for cycle count adjustment`);
+        }
+
+        const itemGroupId = line.itemGroupId || itemMaster.itemGroupId;
+        const itemSubGroupId = line.itemSubGroupId || itemMaster.itemSubGroupId;
+        const inventoryStatusId = line.inventoryStatusId || defaultInvStatus?.id;
+        const stockStatusId = line.stockStatusId || stockStatuses.Available.id;
+        const uom = line.uom || itemMaster.uom || "NOS";
+        const varianceQty = Number(line.varianceQty || 0);
+        const lineSerials = Array.isArray(line.serialNo)
+            ? line.serialNo.map((s) => String(s).trim()).filter(Boolean)
+            : [];
+
+        if (!inventoryStatusId || !itemGroupId || !itemSubGroupId) {
+            throw AppError.badRequest(
+                `Missing inventoryStatusId, itemGroupId, or itemSubGroupId for item ${itemMaster.itemCode || line.itemId}`
+            );
+        }
+
+        if (varianceQty > 0) {
+            // SURPLUS: Increase on-hand header + lot + optional serials
+            const onHandHeader = await tx.INV_OnHand_Header.upsert({
+                where: {
+                    itemId_locationId_storeId_inventoryStatusId_stockStatusId_companyId: {
+                        itemId: line.itemId,
+                        locationId: cycleCount.locationId,
+                        storeId: targetStoreId,
+                        inventoryStatusId,
+                        stockStatusId,
+                        companyId: cycleCount.companyId,
+                    },
+                },
+                update: { stockQty: { increment: varianceQty } },
+                create: {
+                    itemGroupId,
+                    itemSubGroupId,
+                    itemId: line.itemId,
+                    locationId: cycleCount.locationId,
+                    storeId: targetStoreId,
+                    stockQty: varianceQty,
+                    uom,
+                    inventoryStatusId,
+                    stockStatusId,
+                    companyId: cycleCount.companyId,
+                    clientId: cycleCount.clientId,
+                },
+            });
+
+            const unitRate = Number(itemMaster.purchasePrice || 0);
+            const lotNo = `CC-${cycleCount.countNumber}-${line.lineNo}`;
+            const onHandLot = await tx.INV_OnHand_Lot.upsert({
+                where: {
+                    itemId_locationId_storeId_lotNo_inventoryStatusId_stockStatusId: {
+                        itemId: line.itemId,
+                        locationId: cycleCount.locationId,
+                        storeId: targetStoreId,
+                        lotNo,
+                        inventoryStatusId,
+                        stockStatusId,
+                    },
+                },
+                update: {
+                    qty: { increment: varianceQty },
+                    totalValue: { increment: Number((unitRate * varianceQty).toFixed(2)) },
+                },
+                create: {
+                    itemGroupId,
+                    itemSubGroupId,
+                    itemId: line.itemId,
+                    itemCode: itemMaster.itemCode || null,
+                    locationId: cycleCount.locationId,
+                    storeId: targetStoreId,
+                    inventoryStatusId,
+                    stockStatusId,
+                    lotNo,
+                    uom,
+                    qty: varianceQty,
+                    rate: unitRate,
+                    totalValue: Number((unitRate * varianceQty).toFixed(2)),
+                    onHandInventoryId: onHandHeader.id,
+                },
+            });
+
+            trxLotRows.push({
+                transactionId: adjTransaction.id,
+                itemId: line.itemId,
+                lotNum: lotNo,
+                qty: varianceQty,
+                uom,
+                rate: unitRate,
+            });
+
+            if (itemMaster.serialNumber && lineSerials.length > 0) {
+                const existingSerials = await tx.INV_OnHand_Serial.findMany({
+                    where: {
+                        itemId: line.itemId,
+                        serialNo: { in: lineSerials },
+                    },
+                    select: { serialNo: true },
+                });
+                const existingSet = new Set(existingSerials.map((s) => s.serialNo));
+                const serialsToAdd = lineSerials.filter((sn) => !existingSet.has(sn));
+
+                if (serialsToAdd.length !== varianceQty) {
+                    throw AppError.badRequest(
+                        `Expected ${varianceQty} new serial number(s) for surplus item ${itemMaster.itemCode || line.itemId}, found ${serialsToAdd.length}`
+                    );
+                }
+
+                await tx.INV_OnHand_Serial.createMany({
+                    data: serialsToAdd.map((serialNo) => ({
+                        itemId: line.itemId,
+                        serialNo,
+                        locationId: cycleCount.locationId,
+                        storeId: targetStoreId,
+                        inventoryStatusId,
+                        stockStatusId,
+                        onHandInventoryId: onHandHeader.id,
+                        onHandInventoryLotId: onHandLot.id,
+                    })),
+                });
+
+                trxSerialRows.push(
+                    ...serialsToAdd.map((serialNo) => ({
+                        transactionId: adjTransaction.id,
+                        itemId: line.itemId,
+                        serialNo,
+                    }))
+                );
+            }
+
+            trxDetailRows.push({
+                transactionId: adjTransaction.id,
+                itemId: line.itemId,
+                itemSubGroupId,
+                qty: varianceQty,
+                uom,
+                inventoryStatusId,
+                stockStatusId,
+            });
+
+            await recordInventoryReceipt(tx, {
+                itemId: line.itemId,
+                locationId: cycleCount.locationId,
+                storeId: targetStoreId,
+                itemGroupId,
+                itemSubGroupId,
+                inventoryStatusId,
+                stockStatusId,
+                qty: varianceQty,
+                uom,
+                rate: unitRate,
+                date: new Date(),
+                clientId: cycleCount.clientId,
+                companyId: cycleCount.companyId,
+                itemCode: itemMaster.itemCode,
+            });
+        } else {
+            // SHORTAGE: Deduct on-hand serials (if serial-tracked) & FIFO lots + header
+            const absQty = Math.abs(varianceQty);
+
+            if (itemMaster.serialNumber) {
+                const existingSerials = await tx.INV_OnHand_Serial.findMany({
+                    where: {
+                        itemId: line.itemId,
+                        locationId: cycleCount.locationId,
+                        storeId: targetStoreId,
+                        inventoryStatusId,
+                        stockStatusId,
+                    },
+                    include: { onHandInventoryLot: true },
+                    orderBy: { createdAt: "asc" },
+                });
+
+                let serialsToRemove = [];
+                if (lineSerials.length > 0) {
+                    const lineSerialSet = new Set(lineSerials);
+                    if (lineSerials.length === Number(line.countedQty || 0)) {
+                        // line.serialNo contains the physically counted serials -> remove missing ones
+                        serialsToRemove = existingSerials.filter((s) => !lineSerialSet.has(s.serialNo));
+                    } else if (lineSerials.length === absQty) {
+                        // line.serialNo contains the explicitly missing serials
+                        serialsToRemove = existingSerials.filter((s) => lineSerialSet.has(s.serialNo));
+                    } else {
+                        throw AppError.badRequest(
+                            `Serial count (${lineSerials.length}) must match countedQty (${line.countedQty}) or shortage variance (${absQty}) for item ${itemMaster.itemCode || line.itemId}`
+                        );
+                    }
+                } else {
+                    serialsToRemove = existingSerials.slice(0, absQty);
+                }
+
+                if (serialsToRemove.length < absQty) {
+                    throw AppError.unprocessable(
+                        `Insufficient on-hand serials (${serialsToRemove.length}/${absQty}) to deduct shortage for item ${itemMaster.itemCode || line.itemId}`
+                    );
+                }
+
+                const lotQtyMap = new Map();
+                for (const sr of serialsToRemove) {
+                    if (sr.onHandInventoryLotId && sr.onHandInventoryLot) {
+                        const existingEntry = lotQtyMap.get(sr.onHandInventoryLotId) || {
+                            lot: sr.onHandInventoryLot,
+                            qty: 0,
+                        };
+                        existingEntry.qty += 1;
+                        lotQtyMap.set(sr.onHandInventoryLotId, existingEntry);
+                    }
+                }
+
+                for (const { lot, qty } of lotQtyMap.values()) {
+                    const newQty = Math.max(0, Number(lot.qty) - qty);
+                    await tx.INV_OnHand_Lot.update({
+                        where: { id: lot.id },
+                        data: {
+                            qty: newQty,
+                            totalValue: Number((newQty * Number(lot.rate || 0)).toFixed(2)),
+                        },
+                    });
+                    trxLotRows.push({
+                        transactionId: adjTransaction.id,
+                        itemId: line.itemId,
+                        lotNum: lot.lotNo,
+                        qty,
+                        uom,
+                        rate: Number(lot.rate || 0),
+                    });
+                }
+
+                await tx.INV_OnHand_Serial.deleteMany({
+                    where: { id: { in: serialsToRemove.map((s) => s.id) } },
+                });
+
+                trxSerialRows.push(
+                    ...serialsToRemove.map((s) => ({
+                        transactionId: adjTransaction.id,
+                        itemId: line.itemId,
+                        serialNo: s.serialNo,
+                    }))
+                );
+            } else {
+                const availableLots = await tx.INV_OnHand_Lot.findMany({
+                    where: {
+                        itemId: line.itemId,
+                        locationId: cycleCount.locationId,
+                        storeId: targetStoreId,
+                        inventoryStatusId,
+                        stockStatusId,
+                        qty: { gt: 0 },
+                    },
+                    orderBy: { createdAt: "asc" },
+                });
+
+                let remaining = absQty;
+                for (const lot of availableLots) {
+                    if (remaining <= 0) break;
+                    const deductQty = Math.min(remaining, Number(lot.qty));
+                    const newQty = Number(lot.qty) - deductQty;
+                    await tx.INV_OnHand_Lot.update({
+                        where: { id: lot.id },
+                        data: {
+                            qty: newQty,
+                            totalValue: Number((newQty * Number(lot.rate || 0)).toFixed(2)),
+                        },
+                    });
+                    trxLotRows.push({
+                        transactionId: adjTransaction.id,
+                        itemId: line.itemId,
+                        lotNum: lot.lotNo,
+                        qty: deductQty,
+                        uom,
+                        rate: Number(lot.rate || 0),
+                    });
+                    remaining -= deductQty;
+                }
+
+                if (remaining > 0) {
+                    throw AppError.unprocessable(
+                        `Insufficient lot stock to deduct shortage (${absQty}) for item ${itemMaster.itemCode || line.itemId}`
+                    );
+                }
+            }
+
+            await updateOnHandAggregate(tx, {
+                itemId: line.itemId,
+                locationId: cycleCount.locationId,
+                storeId: targetStoreId,
+                stockStatusId,
+                inventoryStatusId,
+                companyId: cycleCount.companyId,
+                qty: absQty,
+                operation: "decrement",
+            });
+
+            trxDetailRows.push({
+                transactionId: adjTransaction.id,
+                itemId: line.itemId,
+                itemSubGroupId,
+                qty: absQty,
+                uom,
+                inventoryStatusId,
+                stockStatusId,
+            });
+
+            await recordInventoryIssue(tx, {
+                itemId: line.itemId,
+                locationId: cycleCount.locationId,
+                storeId: targetStoreId,
+                itemGroupId,
+                itemSubGroupId,
+                inventoryStatusId,
+                stockStatusId,
+                qty: absQty,
+                uom,
+                date: new Date(),
+                clientId: cycleCount.clientId,
+                companyId: cycleCount.companyId,
+                itemCode: itemMaster.itemCode,
+            });
+        }
+    }
+
+    await Promise.all([
+        batchInsertSafe(tx, "INV_TRX_Lot", trxLotRows),
+        batchInsertSafe(tx, "INV_TRX_Serial", trxSerialRows),
+        batchInsertSafe(tx, "INV_TRX_Detail", trxDetailRows),
+    ]);
+
+    return {
+        adjustedLines: varianceLines.length,
+        transactionId: adjTransaction.id,
+    };
 };
 
 cycleCountService._computeItemClassifications = computeItemClassifications;

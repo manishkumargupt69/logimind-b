@@ -776,7 +776,14 @@ const buildGcSummaryWhere = (req) => {
 
     const branchId = req.user.role !== "Super Admin" ? req.headers?.branch : req.body?.bookingBranchId;
     if (branchId) {
-        where.bookingBranchId = branchId;
+        if (!where.AND) where.AND = [];
+        where.AND.push({
+            OR: [
+                { bookingBranchId: branchId },
+                { servingBranchId: branchId },
+                { deliveryBranchId: branchId },
+            ],
+        });
     }
 
     const customerId = req.body?.customerId || req.body?.filters?.customerId || req.user?.customerId;
@@ -834,7 +841,23 @@ router.post("/search-gc", requestHandler(async (req) => {
     if (req.user.role !== "Super Admin") {
         req.body.clientId = req.user.clientId;
         req.body.companyId = req.headers['company'];
-        req.body.bookingBranchId = req.headers['branch'];
+        const branchId = req.headers['branch'];
+        if (branchId) {
+            const existingRawAnd = req.body._rawWhere?.AND || [];
+            req.body._rawWhere = {
+                ...(req.body._rawWhere || {}),
+                AND: [
+                    ...(Array.isArray(existingRawAnd) ? existingRawAnd : [existingRawAnd]),
+                    {
+                        OR: [
+                            { bookingBranchId: branchId },
+                            { servingBranchId: branchId },
+                            { deliveryBranchId: branchId },
+                        ],
+                    },
+                ],
+            };
+        }
     }
 
     const customerId = req.body?.customerId || req.body?.filters?.customerId || (req.user?.customerId ? req.user.customerId : undefined);

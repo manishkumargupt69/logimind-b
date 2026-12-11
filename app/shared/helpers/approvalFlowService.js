@@ -63,6 +63,30 @@ const DOCUMENT_NAME_RESOLVERS = {
     TripDeal: async (db, documentId) => {
         const tripDeal = await db.FLT_Trip_Deal_Header.findUnique({ where: { id: documentId }, select: { dealNumber: true } });
         return tripDeal?.dealNumber || '';
+    },
+    BAY: async (db, documentId) => {
+        const incident = await db.OM_DEPS_Incident.findUnique({
+            where: { id: documentId },
+            select: {
+                depsIncidentNumber: true,
+                depsType: true,
+                depsCase: {
+                    select: {
+                        cn: { select: { gcNumber: true } },
+                    },
+                },
+            },
+        });
+        if (incident) {
+            const cnNumber = incident.depsCase?.cn?.gcNumber || '';
+            return [incident.depsIncidentNumber, cnNumber, incident.depsType].filter(Boolean).join(' - ');
+        }
+        const bay = await db.MST_HUB_BayMaster_Header.findUnique({ where: { id: documentId }, select: { bayNumber: true } });
+        return bay?.bayNumber || '';
+    },
+    CycleCount: async (db, documentId) => {
+        const cycleCount = await db.INV_Cycle_Count_Header.findUnique({ where: { id: documentId }, select: { countNumber: true } });
+        return cycleCount?.countNumber || '';
     }
 };
 
@@ -93,6 +117,96 @@ const getLevelNumber = (levelCode) => {
     return Number.isFinite(number) ? number : 0;
 };
 
+const BAY_EXCEPTION_TYPE_SET = new Set(['shortage', 'short', 'excess']);
+
+const normalizeToken = (value) => String(value || '').trim().toLowerCase();
+
+const isExceptionBayType = (codeValue) => BAY_EXCEPTION_TYPE_SET.has(normalizeToken(codeValue));
+
+const resolvePackageDepsType = (pkg) => {
+    const actType = normalizeToken(pkg?.activityType);
+    const bayType = normalizeToken(pkg?.bayNumber?.type?.codeValue);
+    if (actType === 'excess' || bayType === 'excess') return 'Excess';
+    if (actType === 'shortage' || bayType === 'shortage' || bayType === 'short') return 'Shortage';
+    return null;
+};
+
+const incidentContainsPackage = (incident, pkgToken) => {
+    if (!pkgToken || !Array.isArray(incident?.packageNumbers)) return false;
+    return incident.packageNumbers.some((entry) => normalizeToken(entry) === pkgToken);
+};
+
+/**
+ * Ensures any GHU residing in a Shortage or Excess bay has an Approved (non-pending, non-rejected)
+ * approval workflow before allowing transfer or load out of the exception bay.
+ */
+const assertBayExceptionPackagesApprovedForMovement = async (db, packages = [], options = {}) => {
+    const prismaClient = db || prisma;
+    const items = (Array.isArray(packages) ? packages : []).filter(Boolean);
+    if (items.length === 0) return;
+
+    const exceptionItems = items
+        .map((pkg) => ({
+            pkg,
+            depsType: resolvePackageDepsType(pkg),
+            cnId: pkg?.hub_CNInv?.gcId || options.cnId || null,
+            pkgToken: normalizeToken(pkg?.packageNumber),
+        }))
+        .filter((entry) => entry.depsType && entry.cnId);
+
+    if (exceptionItems.length === 0) return;
+
+    const cnIds = [...new Set(exceptionItems.map((entry) => entry.cnId))];
+    const depsTypes = [...new Set(exceptionItems.map((entry) => entry.depsType))];
+
+    const incidents = await prismaClient.OM_DEPS_Incident.findMany({
+        where: {
+            depsType: { in: depsTypes },
+            depsCase: { cnId: { in: cnIds } },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+            id: true,
+            depsType: true,
+            packageNumbers: true,
+            depsCase: { select: { cnId: true } },
+            approvals: {
+                orderBy: { createdAt: 'asc' },
+                select: { id: true, status: true, level: true },
+            },
+        },
+    });
+
+    for (const { pkg, depsType, cnId, pkgToken } of exceptionItems) {
+        const candidates = incidents.filter(
+            (inc) => inc.depsCase?.cnId === cnId && inc.depsType === depsType
+        );
+        const matchedIncident =
+            candidates.find((inc) => incidentContainsPackage(inc, pkgToken) && inc.approvals.length > 0)
+            || candidates.find((inc) => incidentContainsPackage(inc, pkgToken))
+            || candidates.find((inc) => inc.approvals.length > 0);
+
+        if (!matchedIncident || !matchedIncident.approvals || matchedIncident.approvals.length === 0) {
+            continue;
+        }
+
+        const statuses = matchedIncident.approvals.map((a) => String(a.status || '').trim().toUpperCase());
+        const ghuLabel = String(pkg.packageNumber || pkg.id).trim();
+
+        if (statuses.includes('REJECTED')) {
+            throw AppError.unprocessable(
+                `GHU '${ghuLabel}' in ${depsType} bay has a rejected approval and cannot be moved.`
+            );
+        }
+
+        if (statuses.some((s) => s !== 'APPROVED')) {
+            throw AppError.unprocessable(
+                `GHU '${ghuLabel}' in ${depsType} bay is pending approval and cannot be moved until approved.`
+            );
+        }
+    }
+};
+
 const generateApprovalFlow = async ({
     documentTypeName,
     amount,
@@ -101,6 +215,7 @@ const generateApprovalFlow = async ({
     createdById,
     createdByRole,
     documentId,
+    bayMasterId = null,
     companyId,
     branchId,
     tx,
@@ -194,6 +309,12 @@ const generateApprovalFlow = async ({
                     ...(documentTypeName === 'TyreOrder' ? {orderTyreId: documentId} : {}),
                     ...(documentTypeName === 'MaterialRequest' ? {materialRequestId: documentId} : {}),
                     ...(documentTypeName === 'TripDeal' ? {tripDealId: documentId} : {}),
+                    ...(documentTypeName === 'CycleCount' ? {cycleCountId: documentId} : {}),
+                    ...(documentTypeName === 'BAY'
+                        ? (bayMasterId
+                            ? { depsIncidentId: documentId, bayMasterId }
+                            : { depsIncidentId: documentId })
+                        : {}),
                     documentName,
                     role: {
                         create: lvl.role.map((role) => ({
@@ -215,6 +336,8 @@ const generateApprovalFlow = async ({
 
 module.exports = {
     generateApprovalFlow,
+    isExceptionBayType,
+    assertBayExceptionPackagesApprovedForMovement,
 };
 
 

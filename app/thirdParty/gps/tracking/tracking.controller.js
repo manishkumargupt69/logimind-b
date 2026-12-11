@@ -10,6 +10,25 @@ const trackingService = require("./tracking.service");
  *   description: Vehicle live tracking and history APIs
  *
  * @swagger
+ * /tracking/live-path/{vehicleNumber}:
+ *   get:
+ *     summary: Get live trip path for a vehicle (10-minute interval)
+ *     description: Returns start point lat/lng, current point lat/lng, and path points between them spaced by at least 10 minutes for an active live trip.
+ *     tags: [GPS Tracking]
+ *     security:
+ *       - TokenAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: vehicleNumber
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: Live trip path retrieved successfully
+ *       404:
+ *         description: Vehicle or active live trip not found
+ *
+ * @swagger
  * /tracking/live:
  *   get:
  *     summary: Get live status of all vehicles
@@ -418,6 +437,13 @@ router.get("/live", requestHandler(async (req) => {
     return trackingService.getLive({
         clientId: req.user.clientId,
         filters:  req.query
+    });
+}));
+
+router.get("/live-path/:vehicleNumber", requestHandler(async (req) => {
+    return trackingService.getLiveTripPath({
+        clientId: req.user.clientId,
+        vehicleNumber: req.params.vehicleNumber,
     });
 }));
 

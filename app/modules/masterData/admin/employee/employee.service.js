@@ -100,9 +100,44 @@ employeeService.updateEmployee = async (body, id) => {
                 throw AppError.notFound("Employee not found");
             }
 
+            const hasAutoCodeField = Object.prototype.hasOwnProperty.call(body, "autoCodeGenerated");
+            if (hasAutoCodeField && typeof body.autoCodeGenerated !== "boolean") {
+                throw AppError.badRequest("autoCodeGenerated must be a boolean");
+            }
+
+            const resolvedClientId = body.clientId ?? existingEmployee.clientId;
+            const resolvedCompanyId = body.companyId || existingEmployee.companyId;
+            const nextAutoCodeGenerated = hasAutoCodeField
+                ? body.autoCodeGenerated
+                : existingEmployee.autoCodeGenerated;
+
+            let resolvedEmployeeCode = existingEmployee.employeeCode;
+            if (nextAutoCodeGenerated === false) {
+                if (Object.prototype.hasOwnProperty.call(body, "employeeCode")) {
+                    if (!body.employeeCode || !String(body.employeeCode).trim()) {
+                        throw AppError.badRequest("employeeCode is required when autoCodeGenerated is false");
+                    }
+                    resolvedEmployeeCode = String(body.employeeCode).trim();
+                } else if (!resolvedEmployeeCode || !String(resolvedEmployeeCode).trim()) {
+                    throw AppError.badRequest("employeeCode is required when autoCodeGenerated is false");
+                }
+            } else if (hasAutoCodeField && existingEmployee.autoCodeGenerated === false) {
+                resolvedEmployeeCode = await commonUtil.autoGenerateCode(
+                    "MST_ADM_Employee",
+                    "EMP",
+                    "employeeCode",
+                    resolvedClientId,
+                    resolvedCompanyId,
+                    tx
+                );
+            }
+
+            const resolvedFullName = body.fullName || existingEmployee.fullName;
             const updateData = {
                 ...body,
-                nameCode: `${body.fullName || existingEmployee.fullName} (${existingEmployee.employeeCode})`,
+                ...(hasAutoCodeField ? { autoCodeGenerated: nextAutoCodeGenerated } : {}),
+                employeeCode: resolvedEmployeeCode,
+                nameCode: `${resolvedFullName} (${resolvedEmployeeCode})`,
                 updateAt: new Date(),
                 updateBy: body.updateBy || body.createdBy || "System",
             };
@@ -111,18 +146,21 @@ employeeService.updateEmployee = async (body, id) => {
                 updateData.baseLocationId = await validateBaseLocation(
                     body.baseLocationId,
                     {
-                        clientId: body.clientId || existingEmployee.clientId,
-                        companyId: body.companyId || existingEmployee.companyId,
+                        clientId: resolvedClientId,
+                        companyId: resolvedCompanyId,
                     },
                     tx
                 );
             }
 
-            delete updateData.employeeCode;
-            delete updateData.autoCodeGenerated;
-
             await validateEmployeePayload(
-                { ...updateData, employeeCode: existingEmployee.employeeCode },
+                {
+                    ...existingEmployee,
+                    ...updateData,
+                    clientId: resolvedClientId,
+                    companyId: resolvedCompanyId,
+                    employeeCode: resolvedEmployeeCode,
+                },
                 { excludeId: id, mode: 'throw' }
             );
             const updatedEmployee = await tx.MST_ADM_Employee.update({

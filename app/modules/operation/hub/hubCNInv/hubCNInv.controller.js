@@ -440,7 +440,7 @@ function applyBayFilterToHubCnInvRequest(body) {
 router.post('/search-HubCNInv', requestHandler(async (req) => {
     if (req.user.role !== "Super Admin") {
         req.body.clientId = req.user.clientId;
-        if (!req.body.filters?.branchId && !req.body.filters?.bayId) {
+        if (!req.body.filters?.branchId) {
             req.body.branchId = req.headers['branch'];
         }
         req.body.companyId = req.headers['company'];
@@ -619,6 +619,20 @@ router.post('/scan', requestHandler(async (req) => {
                                     packageNumber: { in: candidateKeys }
                                 }
                             });
+
+                            if (!detail && candidateKeys.length > 0) {
+                                detail = await tx.HUB_INV_CN_Detail.create({
+                                    data: {
+                                        hubCNInvId: cnInv.id,
+                                        packageNumber: candidateKeys[0],
+                                        weight: Number(sd.totalWeight || sd.weight || 0),
+                                        volume: Number(sd.totalVolume || 0),
+                                        scan: true,
+                                        activityType: scanPurpose,
+                                        remarks: packageScanRemarks,
+                                    }
+                                });
+                            }
                         }
                     }
 
@@ -626,10 +640,12 @@ router.post('/scan', requestHandler(async (req) => {
                         scanned.push({ docNumber, packageNumber, error: 'Package not found in this CN.' });
                         continue;
                     }
-                    const updatedDetail = await tx.HUB_INV_CN_Detail.update({
-                        where: { id: detail.id },
-                        data: { scan: true },
-                    });
+                    const updatedDetail = detail.scan
+                        ? detail
+                        : await tx.HUB_INV_CN_Detail.update({
+                            where: { id: detail.id },
+                            data: { scan: true },
+                        });
 
                     await commonUtility.packageTracking({
                         packageNumber,
@@ -927,49 +943,6 @@ const handleDamageRequest = async (req) => {
                 branchId,
             }, req.user);
 
-            let updatedDetail = null;
-            if (packageNumber && cnInv) {
-                const targetPkgNo = String(packageNumber).trim();
-                const detail = await tx.HUB_INV_CN_Detail.findFirst({
-                    where: {
-                        hubCNInvId: cnInv.id,
-                        packageNumber: targetPkgNo,
-                    },
-                });
-
-                if (detail) {
-                    updatedDetail = await tx.HUB_INV_CN_Detail.update({
-                        where: { id: detail.id },
-                        data: {
-                            damage: true,
-                            damageRemarks: damageRemark
-                        },
-                    });
-
-                    await recordHubInventoryMovement(tx, {
-                        cnInv: {
-                            ...cnInv,
-                            transactions: [updatedDetail],
-                        },
-                        movementType: inferredDamagePurpose,
-                        action: `damage-package-${inferredDamagePurpose}`,
-                        scanType: 'package',
-                        sourceLocationId: branchId,
-                        targetLocationId: branchId,
-                        statusBefore: cnInv.status,
-                        statusAfter: cnInv.status,
-                        hubCNInvDetailId: updatedDetail.id,
-                        tripId: resolvedTripId,
-                        damaged: true,
-                        remarks: damageRemark || 'Damage reported',
-                        eventDate: new Date(),
-                        createdBy: req.user.name,
-                        createdById: req.user.id,
-                        createdByRole: req.user.role,
-                    });
-                }
-            }
-
             if (packageNumber) {
                 await commonUtility.packageTracking({
                     packageNumber,
@@ -987,36 +960,6 @@ const handleDamageRequest = async (req) => {
                     companyId: cn.companyId,
                     tx
                 });
-            }
-
-            if (cnInv) {
-                await tx.HUB_INV_CN_Header.update({
-                    where: { id: cnInv.id },
-                    data: {
-                        damage: true,
-                        damageRemarks: damageRemark
-                    }
-                });
-
-                if (!packageNumber) {
-                    await recordHubInventoryMovement(tx, {
-                        cnInv,
-                        movementType: inferredDamagePurpose,
-                        action: `damage-cn-${inferredDamagePurpose}`,
-                        scanType: cnInv.docType,
-                        sourceLocationId: branchId,
-                        targetLocationId: branchId,
-                        statusBefore: cnInv.status,
-                        statusAfter: cnInv.status,
-                        tripId: resolvedTripId,
-                        damaged: true,
-                        remarks: damageRemark || 'Damage reported',
-                        eventDate: new Date(),
-                        createdBy: req.user.name,
-                        createdById: req.user.id,
-                        createdByRole: req.user.role,
-                    });
-                }
             }
 
             await tx.OM_CN_Damage.create({

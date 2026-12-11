@@ -78,14 +78,20 @@ function validatePickIstnPayload(body) {
 
 function validatePackIstnPayload(body) {
     ensureObject(body, "request body");
-    ensureNonEmptyString(body.ghuId, "ghuId");
-    if (body.packDate !== undefined) {
-        ensureValidDate(body.packDate, "packDate");
+    if (!Array.isArray(body.pack) || body.pack.length === 0) {
+        throw AppError.badRequest("pack must be a non-empty array");
     }
-    if (body.ghuSerialNo !== undefined && body.ghuSerialNo !== null && typeof body.ghuSerialNo !== "string") {
-        throw AppError.badRequest("ghuSerialNo must be a string");
-    }
-    validateLineItems(body.lines, "lines");
+    body.pack.forEach((packItem, index) => {
+        ensureObject(packItem, `pack[${index}]`);
+        ensureNonEmptyString(packItem.ghuId, `pack[${index}].ghuId`);
+        if (packItem.packDate !== undefined) {
+            ensureValidDate(packItem.packDate, `pack[${index}].packDate`);
+        }
+        if (packItem.ghuSerialNo !== undefined && packItem.ghuSerialNo !== null && typeof packItem.ghuSerialNo !== "string") {
+            throw AppError.badRequest(`pack[${index}].ghuSerialNo must be a string`);
+        }
+        validateLineItems(packItem.lines, `pack[${index}].lines`);
+    });
 }
 
 module.exports = {

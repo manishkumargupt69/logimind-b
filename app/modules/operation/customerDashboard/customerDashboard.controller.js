@@ -33,13 +33,13 @@ router.all("*", authService.validate);
  *               period:
  *                 type: string
  *                 enum: [today, yesterday, this_week, this_month, this_quarter, this_year, all, custom]
- *                 default: this_month
- *                 example: "this_month"
- *               startDate:
+ *                 default: all
+ *                 example: "all"
+ *               fromDate:
  *                 type: string
  *                 format: date
  *                 example: "2026-11-01"
- *               endDate:
+ *               toDate:
  *                 type: string
  *                 format: date
  *                 example: "2026-11-30"
@@ -63,15 +63,82 @@ router.post(
             ? Number(req.user.clientId)
             : (req.body?.clientId ? Number(req.body.clientId) : null);
         const customerId = req.body?.customerId || req.user?.customerId || null;
+        const branchId = req.body?.branchId || req.headers["branch"] || null;
 
         const data = await customerDashboardService.getOverviewSummary(
             req.body,
-            { clientId, companyId, customerId, user: req.user }
+            { clientId, companyId, customerId, branchId, user: req.user }
         );
 
         return {
             status: "success",
             message: "Customer dashboard overview fetched successfully",
+            data,
+        };
+    })
+);
+
+/**
+ * @swagger
+ * /customerDashboard/dashboard:
+ *   post:
+ *     summary: Fetch customer dashboard summary, shipment analytics, and operational details
+ *     tags: [Customer Dashboard]
+ *     security:
+ *       - TokenAuth: []
+ *       - CompanyHeader: []
+ *       - RoleHeader: []
+ *       - BranchHeader: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - customerId
+ *             properties:
+ *               customerId:
+ *                 type: string
+ *                 format: uuid
+ *               period:
+ *                 type: string
+ *                 enum: [today, yesterday, this_week, this_month, this_quarter, this_year, all, custom]
+ *                 default: all
+ *               fromDate:
+ *                 type: string
+ *                 format: date
+ *               toDate:
+ *                 type: string
+ *                 format: date
+ *               branchId:
+ *                 type: string
+ *                 format: uuid
+ *               monthsBack:
+ *                 type: integer
+ *                 default: 5
+ *     responses:
+ *       200:
+ *         description: Customer dashboard fetched successfully
+ */
+router.post(
+    "/dashboard",
+    requestHandler(async (req) => {
+        const companyId = req.headers["company"] || req.body?.companyId || null;
+        const clientId = req.user?.clientId
+            ? Number(req.user.clientId)
+            : (req.body?.clientId ? Number(req.body.clientId) : null);
+        const customerId = req.body?.customerId || req.user?.customerId || null;
+        const branchId = req.body?.branchId || req.headers["branch"] || null;
+
+        const data = await customerDashboardService.getDashboard(
+            req.body,
+            { clientId, companyId, customerId, branchId, user: req.user }
+        );
+
+        return {
+            status: "success",
+            message: "Customer dashboard fetched successfully",
             data,
         };
     })

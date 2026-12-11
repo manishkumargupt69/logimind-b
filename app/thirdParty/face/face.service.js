@@ -156,9 +156,11 @@ faceService.registerFace = async (body, files, req) => {
     }
 };
 
+const _trimValue = (value) => (value === undefined || value === null ? '' : String(value).trim());
+
 faceService.verifyFace = async (body, file, req) => {
-    const { entityType } = body;
-    const entityCode = body.entityCode || body.code || body.Code;
+    const entityType = _trimValue(body.entityType);
+    const entityCode = _trimValue(body.entityCode || body.code || body.Code);
     const oneToOne = body.oneToOne !== false && body.oneToOne !== 'false';
     const clientId = req.user.clientId;
     const requestedBy = req.user.id;
@@ -437,7 +439,7 @@ faceService.verifyFace = async (body, file, req) => {
             message = `Face verification failed (${confidence}% match - below threshold)`;
         }
 
-        const matchedCode = matchedInfo.code || body.entityCode || body.code || null;
+        const matchedCode = matchedInfo.code || _trimValue(body.entityCode || body.code) || null;
         const matchedName = matchedInfo.name || body.name || null;
 
         await prisma.MST_FACE_Log.create({

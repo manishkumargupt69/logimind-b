@@ -185,35 +185,82 @@ function buildLiveTrackingResponse(vehicles) {
         message: "Live tracking",
         data: {
             summary,
-            vehicles: vehiclesWithStatus.map((vehicle) => ({
-                id: String(vehicle.vehicleId),
-                vehicleNo: vehicle.vehicleNumber || "",
-                status: vehicle.vehicleStatus || "",
-                lat: vehicle.lat ?? null,
-                lng: vehicle.lng ?? null,
-                speed: vehicle.speed ?? 0,
-                ignition: vehicle.mainPower ?? false,
-                heading: vehicle.heading ?? 0,
-                vehicleType: vehicle.vehicleType || "",
-                segment: vehicle.segment || "",
-                container: vehicle.container || "",
-                fleet: vehicle.fleetTraffic || "",
-                owner: vehicle.ownershipType || "",
-                customerName: vehicle.customerName || "",
-                statusDate: formatDate(vehicle.statusDate || vehicle.trackingTime),
-                gpsProvider: vehicle.gpsProvider || "",
-                gpsStatus: vehicle.gpsStatus || "",
-                gpsDateTime: formatDate(vehicle.trackingTime),
-                receivedDateTime: formatDate(vehicle.createdTime || vehicle.trackingTime),
-                lastLocationTime: formatDate(vehicle.trackingTime),
-                address: vehicle.address || "",
-                driver: vehicle.driverName || "",
-                driverMobile: vehicle.driverContact || "",
-                tripStatus: vehicle.tripStatus || "",
-                lastUpdate: formatLastUpdate(vehicle.trackingTime),
-                stoppedSince: vehicle.gpsStatus === "Stopped" ? calcStoppedSince(vehicle.trackingTime) : null,
-                alertCount: vehicle.alertCount ?? 0,
-            })),
+            vehicles: vehiclesWithStatus.map((vehicle) => {
+                const tripDetail = vehicle.tripDetail || null;
+                const segments = Array.isArray(tripDetail?.routeSegment) ? tripDetail.routeSegment : [];
+                const firstSeg = segments[0] || null;
+                const lastSeg = segments.length > 0 ? segments[segments.length - 1] : null;
+                const fromLoc = tripDetail?.route?.fromGoogleLoc || null;
+                const toLoc = tripDetail?.route?.toGoogleLoc || null;
+
+                const sourceLat = firstSeg?.lat ?? fromLoc?.lat ?? null;
+                const sourceLng = firstSeg?.lng ?? fromLoc?.lng ?? null;
+                const destinationLat = lastSeg?.lat ?? toLoc?.lat ?? null;
+                const destinationLng = lastSeg?.lng ?? toLoc?.lng ?? null;
+                const tripStatus = tripDetail?.status?.codeValue || vehicle.tripStatus || "";
+
+                const roundKm = (val) => Math.round(val * 100) / 100;
+                const hasCur = vehicle.lat != null && vehicle.lng != null;
+                const hasSrc = sourceLat != null && sourceLng != null;
+                const hasDest = destinationLat != null && destinationLng != null;
+
+                const totalKm = tripDetail?.routeKm != null && Number(tripDetail.routeKm) > 0
+                    ? roundKm(Number(tripDetail.routeKm))
+                    : (hasSrc && hasDest ? roundKm(haversine(sourceLat, sourceLng, destinationLat, destinationLng)) : null);
+                const rawCoveredKm = hasCur && hasSrc
+                    ? roundKm(haversine(sourceLat, sourceLng, vehicle.lat, vehicle.lng))
+                    : null;
+                const coveredKm = rawCoveredKm != null
+                    ? (totalKm != null ? roundKm(Math.min(totalKm, rawCoveredKm)) : rawCoveredKm)
+                    : null;
+                const remainingKm = totalKm != null && coveredKm != null
+                    ? roundKm(Math.max(0, totalKm - coveredKm))
+                    : (hasCur && hasDest ? roundKm(haversine(vehicle.lat, vehicle.lng, destinationLat, destinationLng)) : null);
+
+                return {
+                    id: String(vehicle.vehicleId),
+                    vehicleNo: vehicle.vehicleNumber || "",
+                    status: vehicle.vehicleStatus || "",
+                    lat: vehicle.lat ?? null,
+                    lng: vehicle.lng ?? null,
+                    speed: vehicle.speed ?? 0,
+                    ignition: vehicle.mainPower ?? false,
+                    heading: vehicle.heading ?? 0,
+                    vehicleType: vehicle.vehicleType || "",
+                    segment: vehicle.segment || "",
+                    container: vehicle.container || "",
+                    fleet: vehicle.fleetTraffic || "",
+                    owner: vehicle.ownershipType || "",
+                    customerName: vehicle.customerName || "",
+                    statusDate: formatDate(vehicle.statusDate || vehicle.trackingTime),
+                    gpsProvider: vehicle.gpsProvider || "",
+                    gpsStatus: vehicle.gpsStatus || "",
+                    gpsDateTime: formatDate(vehicle.trackingTime),
+                    receivedDateTime: formatDate(vehicle.createdTime || vehicle.trackingTime),
+                    lastLocationTime: formatDate(vehicle.trackingTime),
+                    address: vehicle.address || "",
+                    driver: vehicle.driverName || "",
+                    driverMobile: vehicle.driverContact || "",
+                    tripStatus,
+                    trip: vehicle.tripId ? {
+                        tripId: vehicle.tripId,
+                        tripNumber: tripDetail?.tripNumber || vehicle.tripNumber || "",
+                        status: tripStatus,
+                        source: tripDetail?.source || vehicle.tripSource || "",
+                        destination: tripDetail?.destination || vehicle.tripDest || "",
+                        sourceLat,
+                        sourceLng,
+                        destinationLat,
+                        destinationLng,
+                        totalKm,
+                        coveredKm,
+                        remainingKm,
+                    } : null,
+                    lastUpdate: formatLastUpdate(vehicle.trackingTime),
+                    stoppedSince: vehicle.gpsStatus === "Stopped" ? calcStoppedSince(vehicle.trackingTime) : null,
+                    alertCount: vehicle.alertCount ?? 0,
+                };
+            }),
         },
     };
 }
@@ -654,6 +701,56 @@ function buildPlaybackDetailResponse({ vehicleId, vehicleNo, fromDate, toDate, l
     };
 }
 
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+
+function buildLiveTripPathResponse({ vehicle, trip, locations = [] }) {
+    const segments = Array.isArray(trip?.routeSegment) ? trip.routeSegment : [];
+    const firstSeg = segments[0] || null;
+    const fromLoc = trip?.route?.fromGoogleLoc || null;
+    const lastGps = locations.length > 0 ? locations[locations.length - 1] : null;
+
+    const path = [];
+    let lastIncludedMs = null;
+    for (const loc of locations) {
+        const ts = new Date(loc.trackingTime).getTime();
+        if (Number.isNaN(ts)) continue;
+        if (lastIncludedMs === null || (ts - lastIncludedMs) >= TEN_MINUTES_MS) {
+            path.push({
+                lat: loc.latitude,
+                lng: loc.longitude,
+                speed: loc.speed ?? 0,
+                trackingTime: loc.trackingTime,
+            });
+            lastIncludedMs = ts;
+        }
+    }
+
+    return {
+        message: "Live trip path retrieved successfully",
+        data: {
+            vehicleNumber: vehicle.vehicleNumber,
+            tripId: trip.id,
+            tripNumber: trip.tripNumber,
+            tripStatus: trip.status?.codeValue || vehicle.tripStatus || "",
+            startPoint: {
+                location: trip.source || firstSeg?.location || "",
+                lat: firstSeg?.lat ?? fromLoc?.lat ?? locations[0]?.latitude ?? null,
+                lng: firstSeg?.lng ?? fromLoc?.lng ?? locations[0]?.longitude ?? null,
+                time: trip.startDate || trip.tripPlanStartDate || trip.createdAt || null,
+            },
+            currentPoint: {
+                lat: vehicle.lat ?? lastGps?.latitude ?? null,
+                lng: vehicle.lng ?? lastGps?.longitude ?? null,
+                speed: vehicle.speed ?? lastGps?.speed ?? 0,
+                address: vehicle.address || lastGps?.address || "",
+                trackingTime: vehicle.trackingTime || lastGps?.trackingTime || null,
+            },
+            path,
+            totalPoints: path.length,
+        },
+    };
+}
+
 module.exports = {
     processHistory,
     buildLiveTrackingResponse,
@@ -661,6 +758,7 @@ module.exports = {
     buildTripTrackingResponse,
     buildPlaybackResponse,
     buildPlaybackDetailResponse,
+    buildLiveTripPathResponse,
 };
 
 

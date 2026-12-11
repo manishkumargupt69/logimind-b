@@ -106,13 +106,24 @@ function buildCnInvData(existing, options = {}) {
         createdById: existing.createdById || null,
         createdByRole: existing.createdByRole || null,
         transactions: {
-            create: (existing.shipmentDetails || []).map((shipment) => ({
-                packageNumber: shipment.ghuSrNo || shipment.ghuCode || shipment.id,
-                weight: shipment.totalWeight ?? shipment.weight ?? 0,
-                volume: shipment.totalVolume ?? 0,
-                activityType: "receipt",
-                remarks: shipment.ghuDescription,
-            })),
+            create: (existing.shipmentDetails || []).flatMap((shipment) => {
+                const labelSerials = Array.isArray(shipment.labelSerials)
+                    ? shipment.labelSerials.map((ls) => ls?.serialNo && String(ls.serialNo).trim()).filter(Boolean)
+                    : [];
+                const pkgNumbers = labelSerials.length > 0
+                    ? labelSerials
+                    : [shipment.ghuSrNo || shipment.ghuCode || shipment.id];
+                const unitWeight = Math.round((Number(shipment.totalWeight ?? shipment.weight ?? 0) / pkgNumbers.length) * 1000) / 1000;
+                const unitVolume = Math.round((Number(shipment.totalVolume ?? 0) / pkgNumbers.length) * 1000) / 1000;
+
+                return pkgNumbers.map((packageNumber) => ({
+                    packageNumber,
+                    weight: unitWeight,
+                    volume: unitVolume,
+                    activityType: "receipt",
+                    remarks: shipment.ghuDescription,
+                }));
+            }),
         },
     };
 }

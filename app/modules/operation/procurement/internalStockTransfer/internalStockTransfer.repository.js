@@ -2,12 +2,25 @@ function findCompany(tx, id) {
     return tx.MST_ADM_Company.findUnique({ where: { id } });
 }
 
-function findCustomerByCompanyName(tx, name, companyId, clientId) {
+function findCustomerByCompanyName(tx, companyOrName, companyId, clientId) {
+    const company = typeof companyOrName === "string"
+        ? { name: companyOrName }
+        : (companyOrName || {});
+
+    const filters = [
+        company.name ? { name: { equals: company.name.trim(), mode: "insensitive" } } : null,
+        company.code ? { code: { equals: company.code.trim(), mode: "insensitive" } } : null,
+        company.nameCode ? { nameCode: { equals: company.nameCode.trim(), mode: "insensitive" } } : null,
+    ].filter(Boolean);
+
+    if (!filters.length) return Promise.resolve(null);
+
     return tx.MST_CC_Customer.findFirst({
         where: {
-            name: { equals: name },
             companyId,
             clientId,
+            deleted: false,
+            OR: filters,
         },
     });
 }
@@ -18,6 +31,7 @@ function findShipPointByBranch(tx, branchId, clientId, companyId) {
             branchId,
             clientId,
             companyId,
+            deleted: false,
         },
     });
 }
@@ -88,6 +102,23 @@ function createGoodsSerial(tx, data) {
     return tx.OM_CN_Goods_Serial.create({ data });
 }
 
+function findDefaultGhu(txOrPrisma, clientId, companyId) {
+    return txOrPrisma.MST_OPS_GHU.findFirst({
+        where: {
+            clientId,
+            ...(companyId ? { companyId } : {}),
+            deleted: false,
+        },
+        orderBy: { createdAt: "asc" },
+    });
+}
+
+function countShipmentDetailsByGcId(txOrPrisma, gcId) {
+    return txOrPrisma.OM_BR_Goods.count({
+        where: { gcId },
+    });
+}
+
 function updateGcHeader(tx, id, data) {
     return tx.OM_CN_Header.update({
         where: { id },
@@ -110,5 +141,7 @@ module.exports = {
     findGhuById,
     createShipmentDetail,
     createGoodsSerial,
+    findDefaultGhu,
+    countShipmentDetailsByGcId,
     updateGcHeader,
 };

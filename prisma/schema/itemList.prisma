@@ -121,6 +121,7 @@ model MST_INV_Item {
   internalStockDispatchSerial          INV_STN_Dispatch_Serial[]
   internalStockReceiveSerial           INV_STN_Receive_Serial[]
   internalStockLot                     INV_STN_Lot[]
+  internalStockPack                    INV_STN_Pack[]
   onHandInventoryDayWise               INV_OnHand_DayWise[]
   subServiceNameForItem                MST_OPS_Sub_Service[]
   contractRate                         CNB_Contract_Rate[]

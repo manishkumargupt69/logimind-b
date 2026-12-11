@@ -10,6 +10,7 @@ const { createMaterialAgainstJobSheet } = require("../../operation/fleet/jobShee
 const mrService = require("../../operation/procurement/materialRequest/materialRequest.service");
 const ormService = require("../../operation/fleet/onRoadMaintenance/onRoadMaintenance.service");
 const repairOrderService = require("../../operation/repairOrderManagement/repairOrder.service");
+const cycleCountService = require("../../operation/inventory/cycleCount/cycleCount.service");
 // ✅ Add transaction timeout constant
 const TRANSACTION_TIMEOUT = 2 * 60 * 1000; // 2 minutes
 
@@ -527,9 +528,12 @@ router.put('/approve/:id', requestHandler(async (req) => {
             else if (approval.orderTyreId) mandatoryCondition = { orderTyreId: approval.orderTyreId };
             else if (approval.materialRequestId) mandatoryCondition = { materialRequestId: approval.materialRequestId };
             else if (approval.tripDealId) mandatoryCondition = { tripDealId: approval.tripDealId };
+            else if (approval.depsIncidentId) mandatoryCondition = { depsIncidentId: approval.depsIncidentId };
+            else if (approval.bayMasterId) mandatoryCondition = { bayMasterId: approval.bayMasterId };
+            else if (approval.cycleCountId) mandatoryCondition = { cycleCountId: approval.cycleCountId };
             else
                 throw AppError.badRequest(
-                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder/ GatePass / OrderTyre/ MaterialRequest / TripDeal)'
+                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder/ GatePass / OrderTyre/ MaterialRequest / TripDeal / DepsIncident / BayMaster / CycleCount)'
                 );
 
             // 3️⃣ Validate previous level
@@ -545,6 +549,7 @@ router.put('/approve/:id', requestHandler(async (req) => {
                         level: previousLevel,
                         ...mandatoryCondition,
                     },
+                    ...((approval.bayMasterId || approval.depsIncidentId) ? { orderBy: { createdAt: 'desc' } } : {}),
                 });
 
                 if (!previousApproval || previousApproval.status !== 'APPROVED') {
@@ -622,6 +627,7 @@ router.put('/approve/:id', requestHandler(async (req) => {
                     workEngineId: approval.workEngineId,
                     level: nextLevel,
                     ...mandatoryCondition,
+                    ...((approval.bayMasterId || approval.depsIncidentId) ? { status: { in: ['Pending', 'PENDING'] } } : {}),
                 },
             });
 
@@ -751,9 +757,12 @@ router.put('/reject/:id', requestHandler(async (req) => {
             else if (approval.orderTyreId) mandatoryCondition = { orderTyreId: approval.orderTyreId };
             else if (approval.materialRequestId) mandatoryCondition = { materialRequestId: approval.materialRequestId };
             else if (approval.tripDealId) mandatoryCondition = { tripDealId: approval.tripDealId };
+            else if (approval.depsIncidentId) mandatoryCondition = { depsIncidentId: approval.depsIncidentId };
+            else if (approval.bayMasterId) mandatoryCondition = { bayMasterId: approval.bayMasterId };
+            else if (approval.cycleCountId) mandatoryCondition = { cycleCountId: approval.cycleCountId };
             else
                 throw AppError.badRequest(
-                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder / GatePass / MaterialRequest / TripDeal)'
+                    'One mandatory reference is required (PR / PO / GSRN / ORM / JobSheet / Contract / Vendor /TripExpense / Trip / TripAdvanceRequest / RepairOrder / GatePass / MaterialRequest / TripDeal / DepsIncident / BayMaster / CycleCount)'
                 );
 
             const remarks = req.body?.remarks ?? null;
@@ -870,6 +879,116 @@ router.put('/reject/:id', requestHandler(async (req) => {
 
 async function updateDocumentStatusCommon(approval, status, txPrisma = prisma, options = {}) {
     try {
+        if (approval.cycleCountId) {
+            const cycleCount = await txPrisma.INV_Cycle_Count_Header.findUnique({
+                where: { id: approval.cycleCountId },
+                select: { id: true, status: true },
+            });
+            if (!cycleCount) {
+                throw AppError.notFound('CycleCount record not found.');
+            }
+            if (status === 'Approved' && cycleCount.status !== 'Approved') {
+                await cycleCountService.applyStockAdjustmentOnApprove(txPrisma, approval.cycleCountId, {
+                    id: options?.actionById || approval.approverId,
+                    role: options?.actionByRole || approval.approverRole,
+                    name: options?.actionBy || approval.approverName,
+                });
+            }
+            await txPrisma.INV_Cycle_Count_Header.update({
+                where: { id: approval.cycleCountId },
+                data: {
+                    status,
+                    updateAt: new Date(),
+                },
+            });
+            return;
+        }
+
+        if (approval.depsIncidentId) {
+            const incident = await txPrisma.OM_DEPS_Incident.findUnique({
+                where: { id: approval.depsIncidentId },
+                select: { id: true, clientId: true, companyId: true },
+            });
+
+            if (!incident) {
+                throw AppError.notFound('DEPS incident record not found.');
+            }
+
+            const targetStatusMap = {
+                Approved: 'Approved',
+                'Partially Approved': 'Partially Approved',
+                Rejected: 'Rejected',
+            };
+            const targetStatusValue = targetStatusMap[status];
+            if (!targetStatusValue) {
+                return;
+            }
+
+            let incidentStatus = await txPrisma.MST_GBL_GeneralCode.findFirst({
+                where: {
+                    codeType: 'DepsIncidentStatus',
+                    codeValue: { equals: targetStatusValue, mode: 'insensitive' },
+                    deleted: false,
+                },
+                select: { id: true },
+            });
+
+            if (!incidentStatus) {
+                incidentStatus = await txPrisma.MST_GBL_GeneralCode.create({
+                    data: {
+                        codeType: 'DepsIncidentStatus',
+                        codeValue: targetStatusValue,
+                        description: `DepsIncidentStatus - ${targetStatusValue}`,
+                        clientId: incident.clientId || 1000,
+                        companyId: incident.companyId || null,
+                        createdBy: 'System',
+                        createdById: 'System',
+                        createdByRole: 'System',
+                        isActive: true,
+                    },
+                    select: { id: true },
+                });
+            }
+
+            await txPrisma.OM_DEPS_Incident.update({
+                where: { id: approval.depsIncidentId },
+                data: {
+                    depsIncidentStatusId: incidentStatus.id,
+                    updateAt: new Date(),
+                },
+            });
+
+            return;
+        }
+
+        if (approval.bayMasterId) {
+            const bay = await txPrisma.MST_HUB_BayMaster_Header.findUnique({
+                where: { id: approval.bayMasterId },
+                select: { id: true },
+            });
+
+            if (!bay) {
+                throw AppError.notFound('BayMaster record not found.');
+            }
+
+            const bayStatusMap = {
+                Approved: 'Active',
+                'Partially Approved': 'Partially Approved',
+                Rejected: 'Rejected',
+            };
+            const targetBayStatus = bayStatusMap[status];
+            if (!targetBayStatus) {
+                return;
+            }
+
+            await txPrisma.MST_HUB_BayMaster_Header.update({
+                where: { id: approval.bayMasterId },
+                data: { status: targetBayStatus },
+            });
+
+            return;
+        }
+
         if (approval.tripId) {
             const trip = await txPrisma.OPS_PE_TRIP_HEADER.findUnique({
                 where: { id: approval.tripId },

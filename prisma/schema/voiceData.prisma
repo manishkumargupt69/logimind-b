@@ -65,6 +65,15 @@ model VoiceData_CallLog {
   repeat_call_escalation_flag          String?
   agent_negotiation_effort             Json?
   same_call_booking_status             String?  
+  sentiment_customer_status            String?
+  sentiment_executive_status           String?
+  escalation_risk_status               String?
+  missed_opportunity_reason            String?
+  executive_interested_disinterested_status String?
+  executive_word_sharpness_status      String?
+  executive_speech_rate_status         String?
+  false_commitment_status              String?
+  risk_coverage_status                 String?
   clientId                             Int?
   createdAt                            DateTime  @default(now())
   agentAudits                          AI_Agent_Audit[]

@@ -277,18 +277,18 @@ const defaultInclude = {
  *               type: object
  *               required:
  *                 - toBayId
- *                 - ghuList
+ *                 - ghuLabelSerial
  *               properties:
  *                 toBayId:
  *                   type: string
  *                   format: uuid
  *                   description: Destination Bay ID
- *                 ghuList:
+ *                 ghuLabelSerial:
  *                   type: array
  *                   items:
  *                     type: string
- *                   description: List of GHU (package) numbers to transfer
- *                   example: ["GHU001", "GHU002"]
+ *                   description: List of GHU label serials to transfer
+ *                   example: ["GHUN200", "GHUN201"]
  *                 cnNumber:
  *                   type: string
  *                   description: Optional CN / Bilty document number
@@ -339,8 +339,11 @@ router.put('/update-bayMaster/:id', requestHandler(async (req) => {
     const { body } = req;
     body.updateAt = new Date();
     body.updateBy = req.user.name || req.user.id;
+    body.updatedById = req.user.id;
+    body.updatedByRole = req.user.role;
     body.clientId = req.user.clientId;
     body.role = req.user.role;
+    body.companyId = req.user.companyId || req.companyId || req.headers['companyid'] || req.headers['company'];
     return bayMasterService.updateBayMaster(body, id);
 }));
 

@@ -1,0 +1,23 @@
+model INV_STN_Pack {
+  id                      String         @id @default(uuid())
+  internalStockTransferId String
+  internalStockTransfer   INV_STN_Header @relation(fields: [internalStockTransferId], references: [id], onDelete: Cascade)
+  internalStockLineId     String
+  internalStockLine       INV_STN_Detail @relation(fields: [internalStockLineId], references: [id], onDelete: Cascade)
+  itemId                  String
+  item                    MST_INV_Item   @relation(fields: [itemId], references: [id])
+  ghuId                   String
+  ghu                     MST_OPS_GHU    @relation(fields: [ghuId], references: [id])
+  ghuCode                 String
+  ghuName                 String
+  ghuSerialNo             String?
+  packedQty               Float
+  serialNo                Json?
+  remarks                 String?
+  packDate                DateTime?
+  packedBy                String?
+  packedById              String?
+  createdAt               DateTime       @default(now())
+
+  @@schema("public")
+}

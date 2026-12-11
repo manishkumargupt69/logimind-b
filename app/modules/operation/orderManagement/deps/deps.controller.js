@@ -768,6 +768,37 @@ function parsePayload(data) {
     return data || {};
 }
 
+async function mapMediaArrayWithSignedUrl(items) {
+    if (!Array.isArray(items) || items.length === 0) return items;
+
+    const mapped = await Promise.all(
+        items.map(async (item) => {
+            if (typeof item === 'string') {
+                const trimmed = item.trim();
+                return trimmed ? { url: trimmed, signedUrl: await resolveSignedUrl(trimmed) } : null;
+            }
+            if (item && typeof item === 'object') {
+                const targetUrl =
+                    (typeof item.url === 'string' ? item.url : item.url?.gcsPath) ||
+                    item.path ||
+                    item.gcsPath ||
+                    (typeof item.attachmentUrl === 'string' ? item.attachmentUrl : item.attachmentUrl?.gcsPath) ||
+                    null;
+
+                if (!targetUrl) return null;
+
+                return {
+                    url: targetUrl,
+                    signedUrl: await resolveSignedUrl(targetUrl),
+                };
+            }
+            return null;
+        })
+    );
+
+    return mapped.filter(Boolean);
+}
+
 async function mapDepsIncidentsSignedUrl(incidents = []) {
     if (!Array.isArray(incidents) || incidents.length === 0) return incidents;
 
@@ -775,41 +806,11 @@ async function mapDepsIncidentsSignedUrl(incidents = []) {
         const mappedInc = { ...inc };
 
         if (Array.isArray(inc.photosVideos) && inc.photosVideos.length > 0) {
-            mappedInc.photosVideos = await Promise.all(
-                inc.photosVideos.map(async (item) => {
-                    if (typeof item === 'string') {
-                        return { url: item, signedUrl: await resolveSignedUrl(item) };
-                    }
-                    if (item && typeof item === 'object') {
-                        const targetUrl = item.url || item.path;
-                        return {
-                            ...item,
-                            url: targetUrl || item.url || null,
-                            signedUrl: targetUrl ? await resolveSignedUrl(targetUrl) : null,
-                        };
-                    }
-                    return item;
-                })
-            );
+            mappedInc.photosVideos = await mapMediaArrayWithSignedUrl(inc.photosVideos);
         }
 
         if (Array.isArray(inc.customerEvidence) && inc.customerEvidence.length > 0) {
-            mappedInc.customerEvidence = await Promise.all(
-                inc.customerEvidence.map(async (item) => {
-                    if (typeof item === 'string') {
-                        return { url: item, signedUrl: await resolveSignedUrl(item) };
-                    }
-                    if (item && typeof item === 'object') {
-                        const targetUrl = item.url || item.path;
-                        return {
-                            ...item,
-                            url: targetUrl || item.url || null,
-                            signedUrl: targetUrl ? await resolveSignedUrl(targetUrl) : null,
-                        };
-                    }
-                    return item;
-                })
-            );
+            mappedInc.customerEvidence = await mapMediaArrayWithSignedUrl(inc.customerEvidence);
         }
 
         if (inc.podAttachmentUrl) {
@@ -863,7 +864,8 @@ const getDepsByCnId = async (req) => {
         const uploadedFileUrls = await GCSUploader.uploadMultipleToGCS(req.files, `${uClientId}/DEPS/Manual/`);
 
         req.files.forEach((file, idx) => {
-            const gcsUrl = uploadedFileUrls[idx];
+            const uploaded = uploadedFileUrls[idx];
+            const gcsUrl = uploaded?.gcsPath || uploaded;
             const meta = filesMeta[idx] || filesMeta.find(m => m.name === file.originalname || m.uniqueId === file.originalname?.split('_')[0]) || {};
             const incIdx = meta.incidentIndex !== undefined ? Number(meta.incidentIndex) : 0;
 
@@ -1058,7 +1060,8 @@ async function addDeps(req) {
         const uploadedFileUrls = await GCSUploader.uploadMultipleToGCS(req.files, `${clientId}/DEPS/Manual/`);
 
         req.files.forEach((file, idx) => {
-            const gcsUrl = uploadedFileUrls[idx];
+            const uploaded = uploadedFileUrls[idx];
+            const gcsUrl = uploaded?.gcsPath || uploaded;
             const meta = filesMeta[idx] || filesMeta.find(m => m.name === file.originalname || m.uniqueId === file.originalname?.split('_')[0]) || {};
             const incIdx = meta.incidentIndex !== undefined ? Number(meta.incidentIndex) : 0;
 
@@ -1128,7 +1131,8 @@ async function updateDeps(req) {
         const uploadedFileUrls = await GCSUploader.uploadMultipleToGCS(req.files, `${clientId}/DEPS/Manual/`);
 
         req.files.forEach((file, idx) => {
-            const gcsUrl = uploadedFileUrls[idx];
+            const uploaded = uploadedFileUrls[idx];
+            const gcsUrl = uploaded?.gcsPath || uploaded;
             const meta = filesMeta[idx] || filesMeta.find(m => m.name === file.originalname || m.uniqueId === file.originalname?.split('_')[0]) || {};
             const incIdx = meta.incidentIndex !== undefined ? Number(meta.incidentIndex) : 0;
 
@@ -1188,8 +1192,9 @@ const saveInvestigationHandler = async (req) => {
 
 router.post('/search-deps', requestHandler(async (req, res, next) => {
     const result = await fetchAllData(req, res, next);
-    if (result?.data && Array.isArray(result.data)) {
-        for (const item of result.data) {
+    const rows = result?.data?.data;
+    if (Array.isArray(rows)) {
+        for (const item of rows) {
             if (item.incidents && Array.isArray(item.incidents)) {
                 item.incidents = await mapDepsIncidentsSignedUrl(item.incidents);
             }
@@ -1200,8 +1205,9 @@ router.post('/search-deps', requestHandler(async (req, res, next) => {
 
 router.post('/details-deps/:id', requestHandler(async (req, res, next) => {
     const result = await fetchById(req, res, next);
-    if (result?.data?.incidents && Array.isArray(result.data.incidents)) {
-        result.data.incidents = await mapDepsIncidentsSignedUrl(result.data.incidents);
+    const record = result?.data?.data;
+    if (record?.incidents && Array.isArray(record.incidents)) {
+        record.incidents = await mapDepsIncidentsSignedUrl(record.incidents);
     }
     return result;
 }));
